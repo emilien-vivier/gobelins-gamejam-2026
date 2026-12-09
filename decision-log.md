@@ -63,3 +63,4 @@ A lighter version of the Adonis ecommerce template rules, picked one by one.
 - Grass clumps are only placed where the terrain mask allows them (CPU), so the GPU never draws clumps that can't grow.
 - The post-processing panel gets a `scene` view (no post, no tone mapping) to compare raw colours with the final image.
 - Post-processing removed (Émilien): the renderer draws the scene directly, with no tone mapping, only the sRGB output conversion, so the game looks like the exploration (the old `scene` view). AO, bloom, shadow tint, saturation, vignette, SMAA and film grain are gone; the renderer's MSAA now anti-aliases the scene.
+- Docs for the presentation (Émilien, 2026-12-09): decisions and workflows are explained in `docs/` ([`workflow.md`](docs/workflow.md), [`decisions.md`](docs/decisions.md), [`presentation-outline.md`](docs/presentation-outline.md)). They summarise and link to `rules/` and this log, which stay the source of truth.
