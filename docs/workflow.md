@@ -23,7 +23,7 @@ How Projet Gob goes from an idea to code on `main`. This page explains the flow;
 5. **Work on a branch.** Humans use `feat/`, `fix/`, `art/`, `docs/`, `chore/`; agents use `claude/…` ([G1](../rules/dev.md#git)). Commits follow `type(scope): summary` ([G2](../rules/dev.md#git)) and agent commits carry the human's `Co-authored-by` trailer ([G6](../rules/dev.md#git)).
 6. **Commit only when asked.** An agent commits or pushes only when the request says so, and only that change ([G5](../rules/dev.md#git)).
 7. **One feature per PR.** Art and code go in separate PRs. The PR says What, Why, How I tested it, and shows a screenshot or GIF for anything visible ([P1 to P3](../rules/dev.md#pull-requests)).
-8. **Same-PR docs and decisions.** Docs change with the code ([D1](../rules/dev.md#docs)), and any new decision is added to `decision-log.md` in the same PR.
+8. **Same-PR docs and decisions.** Docs change with the code ([D1](../rules/dev.md#docs)), any new decision is added to `decision-log.md`, and today's [`journey/`](../journey/) log gets what was done and how, all in the same PR ([W4](../rules/dev.md#agent-workflow)).
 9. **Light review.** Code PRs get one light Claude review (`/code-review` at low effort, a few high-confidence findings); art and docs PRs skip it ([W1](../rules/dev.md#agent-workflow)).
 10. **Merge.** The author merges their own PR once the game builds and runs; no approval needed ([G3](../rules/dev.md#git)). No force-push or rebase on shared branches ([G4](../rules/dev.md#git)).
 11. **Report back.** The thread replies with the PR link; the coordinator summarises it in the project chat.

@@ -43,6 +43,7 @@ Status: agreed 2026-12-09. Every change to these rules is also recorded in [`dec
 - **W1 One light Claude review per code PR** (`/code-review low`: a few high-confidence findings only); art and docs PRs skip it.
 - **W2 Script repetitive work and tests** instead of doing them by hand; reusable scripts live in the repo.
 - **W3 Pick the model and effort per task** for each new agent thread: a lighter model for simple edits and docs, the strongest model for code reviews and hard debugging or design work.
+- **W4 Keep the journey and docs current.** Every PR that changes game behaviour, rules or the workflow also, in the same PR: appends what was done and how to today's log in [`journey/`](../journey/) (`journey/YYYY-MM-DD.md`, created if missing), and updates the docs it makes out of date (`README.md`, `CLAUDE.md`, `docs/`, `game/README.md`). Claude writes the log as a neutral observer: facts, decisions and who made them, problems and fixes, PR numbers. Documents that explain how something was made go in `journey/sources/` as history, not as rules.
 
 ## Docs
 

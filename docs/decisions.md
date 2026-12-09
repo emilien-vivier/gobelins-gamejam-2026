@@ -44,5 +44,6 @@ Rules: [`rules/dev.md`](../rules/dev.md). They are a lighter version of an exist
 - **One light review per code PR** (W1): `/code-review` at low effort, a few high-confidence findings, so reviews stay quick.
 - **Script repetitive work** (W2).
 - **Pick the model and effort per task** (W3): lighter for edits and docs, strongest for reviews and hard debugging or design.
+- **Keep the journey and docs current** (W4): every PR that changes behaviour, rules or workflow adds to today's [`journey/`](../journey/) log and updates the docs it affects. *Why:* the presentation needs the full story, and writing it as we go is cheaper than reconstructing it at the end.
 - **Short root `CLAUDE.md`** (D2) pointing to the rules; unclear game behaviour becomes a question to Émilien, never invented.
 - **English everywhere** (D3).
