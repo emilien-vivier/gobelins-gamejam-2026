@@ -7,6 +7,7 @@ Read the rules before working; this file only points to them and lists the conve
 
 - [`rules/dev.md`](rules/dev.md): git, PRs, code, tests, agent workflow, docs (rules G1 to D3).
 - [`rules/blender-models.md`](rules/blender-models.md): technical rules for every 3D model and its `.glb` export.
+- [`rules/blender-visual.md`](rules/blender-visual.md): visual rules for the Blender source (proportions, shapes, materials). The technical file wins for game assets.
 - [`decision-log.md`](decision-log.md): every project decision, dated. Check it before changing how something works.
 - [`README.md`](README.md): repo layout. [`game/README.md`](game/README.md): game code structure and commands.
 

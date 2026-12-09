@@ -63,3 +63,12 @@ A lighter version of the Adonis ecommerce template rules, picked one by one.
 - Grass clumps are only placed where the terrain mask allows them (CPU), so the GPU never draws clumps that can't grow.
 - The post-processing panel gets a `scene` view (no post, no tone mapping) to compare raw colours with the final image.
 - Post-processing removed (Émilien): the renderer draws the scene directly, with no tone mapping, only the sRGB output conversion, so the game looks like the exploration (the old `scene` view). AO, bloom, shadow tint, saturation, vignette, SMAA and film grain are gone; the renderer's MSAA now anti-aliases the scene.
+
+### 3D models: visual rules
+- Émilien's visual rules (proportions, shapes and details, materials) are the standard for the Blender source, in their own file [`rules/blender-visual.md`](rules/blender-visual.md). [`rules/blender-models.md`](rules/blender-models.md) stays the technical and game-export file and wins for game assets where they conflict (Émilien, 2026-12-09).
+- Game assets come from a separate, lighter export copy of the Blender source (section 12 of the technical rules).
+- Materials: the five roles (main paint, accent paint, dark structure, bare metal, matte soft) stay in Blender for the look; the game export bakes colour, including the per-object random variation, into one palette/atlas `BaseColor` texture plus a packed `ORM` texture, one material per model (two at most), no procedural nodes (Émilien, 2026-12-09).
+- Coat is dropped in the game export (it needs `MeshPhysicalMaterial` and a second material); subsurface and specular IOR level are Blender only, as they don't export.
+- Game export copy: 1 bevel segment, rods 8 sides, 16 to 32 sides only on round parts the camera sees. New Vehicle budget: 8,000 to 10,000 triangles, hard max 15,000, prefix `VH_` (Émilien accepted the budget, 2026-12-09; the `VH_` prefix is Claude's proposal).
+- Material names stay `M_Name`, no `I_` version prefix (Émilien, 2026-12-09).
+- Shading is smooth (Auto Smooth with beveled, hardened normals), not flat.
