@@ -51,3 +51,4 @@ A lighter version of the Adonis ecommerce template rules, picked one by one.
 - D1: docs updated in the same PR as the code.
 - D2: short root CLAUDE.md; unclear game behaviour becomes a question to Émilien.
 - D3: English everywhere.
+- D2 applied: root [`CLAUDE.md`](CLAUDE.md) added. It points to the rules files instead of copying them and lists only the key conventions.

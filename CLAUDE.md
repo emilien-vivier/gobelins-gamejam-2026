@@ -1,0 +1,33 @@
+# CLAUDE.md
+
+Projet Gob: a three.js video game for an arcade cabinet ("borne d'arcade"), made for the Gobelins Game Jam 2026.
+Read the rules before working; this file only points to them and lists the conventions that matter most.
+
+## Read first
+
+- [`rules/dev.md`](rules/dev.md): git, PRs, code, tests, agent workflow, docs (rules G1 to D3).
+- [`rules/blender-models.md`](rules/blender-models.md): technical rules for every 3D model and its `.glb` export.
+- [`decision-log.md`](decision-log.md): every project decision, dated. Check it before changing how something works.
+- [`README.md`](README.md): repo layout. [`game/README.md`](game/README.md): game code structure and commands.
+
+## Repo layout
+
+- `game/` game code (three.js, TypeScript, Vite, pnpm) 
+- `controller/` arcade controller code 
+- `models/source/` `.blend` files 
+- `models/production/` exported `.glb` the game loads 
+- `tests/` Python bot playtests 
+- `exploration/` prototypes 
+-`rules/` the rules
+
+## Key conventions
+
+- **Never invent game behaviour.** If how the game should behave is unclear (rules, controls, scoring, difficulty, art style), ask Émilien instead of guessing.
+- **Commit or push only when asked** in that message; the request covers that change only.
+- **Branches:** Claude works on its `claude/…` branch; people use `feat/`, `fix/`, `art/`, `docs/`, `chore/`. Everything reaches `main` through a PR. No force-push or rebase on `main` or shared branches.
+- **Conventional commits:** `type(scope): summary`, e.g. `feat(player): add dash`. Agent commits end with the human's trailer: `Co-authored-by: Émilien <72098290+emilien-vivier@users.noreply.github.com>`.
+- **One feature per PR**, no extras; art and code in separate PRs. Bugs found but not fixed become an issue. PR body: What, Why, How I tested it, Screenshot or GIF.
+- **English everywhere:** code, comments, docs, PRs and chat.
+- **Code:** TypeScript strict; match the surrounding code; comments explain why. Ask before adding a dependency. Tuning values (speeds, timings, scores, controls) live in one config file, editable from the debug GUI.
+- **Tests:** Vitest on pure logic only, next to the code in `game/` (`pnpm test`). Hand-written expected values.
+- **Docs and decisions:** update docs in the same PR as the code, and add every new project decision to `decision-log.md` as a dated bullet.
