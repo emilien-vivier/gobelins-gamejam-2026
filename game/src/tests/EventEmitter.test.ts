@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import EventEmitter from './EventEmitter'
+import EventEmitter from '../utils/EventEmitter'
 
 describe('EventEmitter', () => {
     it('calls the callback on trigger, passing args through', () => {
