@@ -1,7 +1,7 @@
 # Projet Gob: Blender model rules
 
-Version 0.1, 2026-12-08. Target: game in **three.js**, running on an arcade cabinet.
-This file holds the **technical** rules only. Design rules (art style, colours, camera view, screen orientation) will be given by Émilien and added in §11. Lines marked ⚠ depend on those design choices and will be adjusted then.
+Version 0.2, 2026-12-09. Target: game in **three.js**, running on an arcade cabinet.
+§1 to §10 are the **technical** (realtime) rules. Émilien's **design** rules, how a model looks in the Blender source, are in [`blender-visual.md`](blender-visual.md) (§11 points to it). §12 says how the two meet: the Blender source follows the visual rules, the game export copy follows §1 to §8. Lines marked ⚠ depend on design choices still open (camera view, screen orientation, gameplay grid).
 
 ---
 
@@ -24,6 +24,7 @@ Arcade hardware is fixed, so we budget for the weakest target. Counts are triang
 | Player character | 3,000 | 5,000 |
 | Enemy / NPC | 1,500 | 3,000 |
 | Boss | 5,000 | 8,000 |
+| Vehicle (e.g. the tractor) | 8,000 to 10,000 | 15,000 |
 | Weapon / pickup / small prop | 300 | 800 |
 | Medium prop (crate, barrel, tree) | 800 | 1,500 |
 | Large prop / building | 2,000 | 4,000 |
@@ -32,13 +33,14 @@ Arcade hardware is fixed, so we budget for the weakest target. Counts are triang
 
 - Draw calls matter more than triangles in three.js: aim for **under 150 draw calls per frame**. One mesh + one material = one draw call, so prefer **one material per model**.
 - No LODs at first (fixed camera distance). Add `_LOD1` only if profiling asks for it.
+- Budgets apply to the **game export copy** (§12), not to the Blender source, which may be heavier.
 
 ## 3. Topology
 
 - Quads while modelling, triangles are fine in the final mesh. No n-gons with more than 4 sides on deforming parts.
 - No hidden faces, no internal faces, no faces that are never seen by the fixed camera ⚠ (e.g. bottoms of static props sitting on the ground: delete them).
 - No non-manifold geometry, no loose vertices, no zero-area faces, no doubled vertices (Merge by Distance 0.0001).
-- Normals point outward (Recalculate Outside). Use **Shade Auto Smooth** (or flat shading, depending on the art style ⚠) and mark hard edges as sharp, not by splitting the mesh.
+- Normals point outward (Recalculate Outside). Use **Shade Auto Smooth** with the Bevel modifier's harden normals ([visual rules](blender-visual.md)), and mark hard edges as sharp, not by splitting the mesh. No flat-shaded style.
 - Characters that animate: edge loops at elbows, knees, shoulders, hips, mouth (3 loops per bending joint).
 - Modifiers (Mirror, Bevel, Array…) are allowed while working, but **applied** in the export copy (the exporter can apply them; see §8).
 
@@ -50,6 +52,7 @@ Pattern: `PREFIX_Name_Variant`, PascalCase, ASCII only, no spaces, no accents.
 |---|---|
 | `CH_` | Characters (player, enemies, bosses) |
 | `PR_` | Props |
+| `VH_` | Vehicles (tractor, carts) |
 | `EN_` | Environment / modular pieces |
 | `WP_` | Weapons |
 | `FX_` | Meshes used by effects |
@@ -58,19 +61,19 @@ Pattern: `PREFIX_Name_Variant`, PascalCase, ASCII only, no spaces, no accents.
 | `REF_` | Reference objects, never exported |
 
 - Object, mesh data and file share the same name: object `PR_Barrel_A`, mesh `PR_Barrel_A`, file `PR_Barrel_A.blend` / `PR_Barrel_A.glb`.
-- Materials: `M_Name` (e.g. `M_Palette`, `M_Glow_Red`). Textures: `T_Name_Type.png`, types: `BaseColor`, `Normal`, `ORM` (occlusion-roughness-metallic packed), `Emissive`.
+- Materials: `M_Name` (e.g. `M_Palette`, `M_Glow_Red`, `M_Rouge`). No version prefix such as `I_`: one look per model, so looks can't mix. Textures: `T_Name_Type.png`, types: `BaseColor`, `Normal`, `ORM` (occlusion-roughness-metallic packed), `Emissive`.
 - Bones: `DEF-` prefix for deform bones, `.L` / `.R` suffix for sides (Blender mirror convention).
 - Animations (actions): `CH_Name@Idle`, `CH_Name@Run`, `CH_Name@Attack01`.
 
 ## 5. Materials and textures
 
-- Only **Principled BSDF** (it exports to three.js `MeshStandardMaterial`). No procedural nodes: they don't export. Bake them to textures if needed.
+- Only **Principled BSDF** (it exports to three.js `MeshStandardMaterial`). No procedural nodes in the export: they don't export. Bake them to textures (§12). The Blender source may use them for the look ([visual rules](blender-visual.md)).
 - **One material per model** when possible (two at most, e.g. a second emissive one), to keep draw calls low.
 - Texture sizes are powers of two. Max: 1024 for characters and bosses, 512 for props, 256 for small items.
 - Textures are saved as PNG in source; compression to KTX2 happens at build time, not in Blender.
 - Pack occlusion, roughness and metallic into one `ORM` texture (R = occlusion, G = roughness, B = metallic), as glTF expects.
 - Transparency: avoid. If needed, use Alpha Clip (cutout), not Alpha Blend.
-- Shared textures (e.g. a common palette or atlas) are allowed and encouraged: models sharing a material can be batched. Which one we use is a design choice ⚠.
+- Every model bakes its material roles ([visual rules](blender-visual.md)) into **one palette/atlas `BaseColor` texture plus one `ORM` texture** (§12). Shared textures across models are allowed and encouraged: models sharing a material can be batched.
 
 ## 6. UVs
 
@@ -145,4 +148,22 @@ The Blender MCP lets Claude run Python in your open Blender (`execute_blender_co
 
 ## 11. Design rules
 
-To be provided by Émilien (art style, colours, camera view, screen orientation).
+The visual rules (proportions, shapes and details, materials in Blender) are in [`blender-visual.md`](blender-visual.md). They describe the Blender source; §12 says how the game export copy differs. For game assets, this file wins where the two conflict.
+
+## 12. Blender source versus game export
+
+The Blender source follows the visual rules ([`blender-visual.md`](blender-visual.md)) for the look. The game gets a **separate export copy** (in the `EXPORT` collection or its own file) that follows §1 to §8. Decided by Émilien, 2026-12-09.
+
+| Topic | Blender source ([visual rules](blender-visual.md)) | Game export copy |
+|---|---|---|
+| Materials | Five roles, one material each | **One material per model** (two at most, e.g. a second emissive one): the roles are baked into one palette/atlas `T_Name_BaseColor` texture plus one packed `T_Name_ORM` texture |
+| Colour variation | Object Info Random node, 4 to 8% (24% on natural surfaces) | Baked into the `BaseColor` texture. No procedural nodes in the export |
+| Coat | Per role (visual rules table) | **Dropped**: it would need three.js `MeshPhysicalMaterial`, too costly on the cabinet, and a second material per model. The baked roughness keeps the role differences |
+| Subsurface | Weight 0.18 on painted and metal roles | **Blender only**: it doesn't export to glTF |
+| Specular IOR level | 0.6 | Not exported; default specular in three.js |
+| Emission (lamps, glass) | Emission 1.0 to 1.2 | Kept, as an `Emissive` texture or the second (emissive) material |
+| Bevels | 1 to 3 segments | **1 segment**, applied |
+| Round parts | 16 to 32 sides | 16 to 32 sides only on round parts the camera sees (wheels, lamps, tanks); **rods 8 sides** |
+| Triangles | No limit | §2 budget for its category (vehicles: 8,000 to 10,000, hard max 15,000) |
+
+Workflow: finish and approve the look in the source, then make the export copy, lower bevels and sides, bake colour and roughness/metallic to the two textures, assign the single `M_Name` material, run `gob_check.py` on the copy and export.
