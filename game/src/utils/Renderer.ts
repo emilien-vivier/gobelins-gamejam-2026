@@ -8,7 +8,7 @@ import { bloom } from 'three/addons/tsl/display/BloomNode.js'
 import { smaa } from 'three/addons/tsl/display/SMAANode.js'
 import { film } from 'three/addons/tsl/display/FilmNode.js'
 
-type View = 'final' | 'normal' | "ao" | 'bloom' | "default" | "vignette"
+type View = 'final' | 'scene' | 'normal' | "ao" | 'bloom' | "default" | "vignette"
 
 export default class Renderer {
     public instance: THREE.WebGPURenderer
@@ -69,7 +69,7 @@ export default class Renderer {
         }
 
         this.createPipeline()
-
+        this.debug(experience.helpers.GUI)
 
         this.instance.init().then(() => {
             this.initialized = true
@@ -156,6 +156,9 @@ export default class Renderer {
 
         this.views = {
             final,
+            // The scene with no post-processing and no tone mapping, only the sRGB output
+            // conversion: what an unlit material's colours look like on their own.
+            scene: renderOutput(sceneColor, THREE.NoToneMapping, THREE.SRGBColorSpace),
             normal: vec4(sceneNormalTexture.rgb, 1),
             ao: vec4(vec3(aoRaw), 1),
             bloom: vec4(bloomPass.rgb, 1),
@@ -182,7 +185,7 @@ export default class Renderer {
 
     public debug(gui: GUI) {
         const folder = gui.addFolder('postprocessing')
-        folder.add(this.params, 'view', ['final', 'normal', "ao", "bloom", "default", "vignette"]).onChange((view: View) => this.setView(view))
+        folder.add(this.params, 'view', ['final', 'scene', 'normal', "ao", "bloom", "default", "vignette"]).onChange((view: View) => this.setView(view))
 
 
         folder.add(this.uniforms.exposure, 'value', 0, 1, 0.01).name('exposure')
