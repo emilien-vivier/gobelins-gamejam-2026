@@ -24,6 +24,7 @@ Read the rules before working; this file only points to them and lists the conve
 
 - **Never invent game behaviour.** If how the game should behave is unclear (rules, controls, scoring, difficulty, art style), ask Émilien instead of guessing.
 - **Commit or push only when asked** in that message; the request covers that change only.
+- **Agent threads:** pick the model and effort per task: lighter for simple edits and docs, strongest for code reviews and hard debugging or design (W3).
 - **Branches:** Claude works on its `claude/…` branch; people use `feat/`, `fix/`, `art/`, `docs/`, `chore/`. Everything reaches `main` through a PR. No force-push or rebase on `main` or shared branches.
 - **Conventional commits:** `type(scope): summary`, e.g. `feat(player): add dash`. Agent commits end with the human's trailer: `Co-authored-by: Émilien <72098290+emilien-vivier@users.noreply.github.com>`.
 - **One feature per PR**, no extras; art and code in separate PRs. Bugs found but not fixed become an issue. PR body: What, Why, How I tested it, Screenshot or GIF.
