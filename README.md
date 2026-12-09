@@ -8,6 +8,15 @@ Arcade cabinet ("borne d'arcade") video game made for the Gobelins Game Jam 2026
 
 > Status: early setup. The repo holds the folder structure, the rules and the decision log; no code or models yet.
 
+## Team
+
+- Adrien Gasquet
+- Ninon Loiseau
+- Baptiste Gaudron
+- Martin Cottrelle
+- Adrien Levieux
+- Émilien Vivier
+
 ## Repository layout
 
 ```

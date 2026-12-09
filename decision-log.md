@@ -22,6 +22,7 @@ Every project decision (game, code, 3D models, workflow) goes here as a dated bu
 - Structure: `models/` (`source/`, `production/`), `game/` (game code), `controller/` (controller code), `tests/` (Python bot playtests), `exploration/`. Folder names are lowercase.
 - All md rules live in `rules/`: [`rules/blender-models.md`](rules/blender-models.md) and [`rules/dev.md`](rules/dev.md). Decisions are logged in this file.
 - Blender files and source textures go in `models/source/<category>/`; exported `.glb` go in `models/production/<category>/`, which the game loads.
+- The README lists the team (names only): Adrien Gasquet, Ninon Loiseau, Baptiste Gaudron, Martin Cottrelle, Adrien Levieux, Émilien Vivier (Émilien, 2026-12-09).
 
 ### Dev rules ([`rules/dev.md`](rules/dev.md))
 A lighter version of the Adonis ecommerce template rules, picked one by one.
