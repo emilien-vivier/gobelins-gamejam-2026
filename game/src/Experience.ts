@@ -7,7 +7,7 @@ import Renderer from './utils/Renderer'
 import Ressources from './utils/Ressources'
 import sources from './common/sources'
 import type World from './classes/World'
-import CubeWorld from './worlds/CubeWorld'
+import TerrainWorld from './worlds/TerrainWorld'
 
 export default class Experience {
     public canvas: HTMLCanvasElement
@@ -32,7 +32,7 @@ export default class Experience {
 
         this.renderer.instance.setAnimationLoop(() => this.time.tick())
         this.ressources.on('ready', () => {
-            this.world = new CubeWorld(this)
+            this.world = new TerrainWorld(this)
         })
         this.ressources.startLoading()
     }
