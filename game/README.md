@@ -22,13 +22,17 @@ src/
   main.ts              entry point
   Experience.ts        wires everything together, owns the scene and the loop
   classes/World.ts     base class for worlds
-  worlds/CubeWorld.ts  the scene: floor + a cube — start here, swap in your own world
-  objects/             your own object classes go here
+  worlds/CubeWorld.ts  starter scene: floor + a cube
+  worlds/TerrainWorld.ts  the terrain map's ground, with grass on the plain (the world Experience loads)
+  objects/
+    grass/             painterly instanced grass (TSL port of exploration/grass): GrassField, scatter, atlas, noise nodes, palettes
+    terrain/           TerrainMask: which map pixels match a colour, as a texture + CPU lookup
+  common/terrainConfig.ts  terrain size and map legend (plain colour, tolerance)
   materials/           your own TSL/node materials go here
   common/sources.ts    assets to preload (textures, GLTF models) from /public
   utils/
     Camera.ts          perspective camera + OrbitControls (+ free-fly debug camera)
-    Renderer.ts        WebGPURenderer setup, TSL post-processing pipeline (AO, bloom, vignette, grain, SMAA)
+    Renderer.ts        WebGPURenderer setup; renders the scene directly (no post-processing, no tone mapping, MSAA on)
     Ressources.ts      asset loader, emits 'ready'
     Sizes.ts           viewport size, emits 'resize'
     Time.ts            rAF loop, emits 'tick'

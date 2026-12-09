@@ -55,3 +55,11 @@ A lighter version of the Adonis ecommerce template rules, picked one by one.
 - D2 applied: root [`CLAUDE.md`](CLAUDE.md) added. It points to the rules files instead of copying them and lists only the key conventions.
 - C7 strengthened (Émilien): every tunable property (gameplay values, camera, lighting, materials and shaders, post-processing, particles, audio) must be tweakable in the lil-gui debug panel, one folder per class. A feature that adds a tunable value adds its GUI control in the same PR; a missing control counts as a bug. Defaults stay in code or the config file; kept tweaks are copied back. C6 extended: visual values live as named properties in the class that owns them, never inline literals.
 - W3 (Émilien, 2026-12-09): pick the model and effort per task for each new agent thread: a lighter model for simple edits and docs, the strongest model for code reviews and hard debugging or design work.
+
+### Terrain and grass
+- The terrain is drawn from a map image (`game/public/ressources/utils/terrain.jpg`); tiles painted `#00ff00` are the grassy plain (colour and tolerance in `TERRAIN_CONFIG`).
+- Grass is the `exploration/grass` look ported to TSL for `WebGPURenderer` (its GLSL `RawShaderMaterial` can't run there), kept visually identical: same value noise, same sRGB shading maths, same painted ground under the blades.
+- Grass and the painted ground are unlit, like the exploration: their shading is painted in. Scene lights stay for future lit objects. To confirm with Émilien.
+- Grass clumps are only placed where the terrain mask allows them (CPU), so the GPU never draws clumps that can't grow.
+- The post-processing panel gets a `scene` view (no post, no tone mapping) to compare raw colours with the final image.
+- Post-processing removed (Émilien): the renderer draws the scene directly, with no tone mapping, only the sRGB output conversion, so the game looks like the exploration (the old `scene` view). AO, bloom, shadow tint, saturation, vignette, SMAA and film grain are gone; the renderer's MSAA now anti-aliases the scene.
