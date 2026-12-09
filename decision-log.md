@@ -1,0 +1,53 @@
+# Decision log
+
+Every project decision (game, code, 3D models, workflow) goes here as a dated bullet, newest day at the bottom. When a decision changes, add a new bullet that says so; don't edit the old one.
+
+## 2026-12-08
+
+### Project
+- Projet Gob is a video game for an arcade cabinet ("borne d'arcade").
+- Project tracking lives in a Notion page "Projet Gob", made from the "Project Template".
+- Every project decision is recorded in this log.
+
+### 3D models
+- The game is built in three.js.
+- 3D models are made in Blender, driven through the Blender MCP, following shared modelling rules for consistency.
+- Models are exported as glTF 2.0 binary (`.glb`), +Y up, 1 Blender unit = 1 metre.
+- Blender model rules v0.1 written ([`rules/blender-models.md`](rules/blender-models.md)), with a checker and export script `gob_check.py` (to be added to `models/scripts/`).
+- The Blender rules cover technical aspects only for now. Émilien will provide the design rules (art style, colours, camera view, screen orientation) later.
+
+## 2026-12-09
+
+### Repository
+- Structure: `models/` (`source/`, `production/`), `game/` (game code), `controller/` (controller code), `tests/` (Python bot playtests), `exploration/`. Folder names are lowercase.
+- All md rules live in `rules/`: [`rules/blender-models.md`](rules/blender-models.md) and [`rules/dev.md`](rules/dev.md). Decisions are logged in this file.
+- Blender files and source textures go in `models/source/<category>/`; exported `.glb` go in `models/production/<category>/`, which the game loads.
+
+### Dev rules ([`rules/dev.md`](rules/dev.md))
+A lighter version of the Adonis ecommerce template rules, picked one by one.
+
+- G1: short-lived branches named by type (`feat/`, `fix/`, `art/`, `docs/`, `chore/`), merged into main by PR. Claude keeps its `claude/` branches.
+- G2: conventional commit messages (`type(scope): summary`), a convention only, no commitlint hook.
+- G3: no direct push to main; authors merge their own PR once the game builds and runs, no approval needed.
+- G4: no force-push or rebase on main or on shared branches.
+- G5: Claude commits or pushes only when asked in that message.
+- G6: agent commits carry the responsible person's `Co-authored-by` trailer (GitHub no-reply address), convention only.
+- P1: short PR template (What, Why, How I tested it, Screenshot or GIF).
+- P2: screenshot or GIF in the PR for anything visible on screen.
+- P3: one feature per PR, no extras; art and code in separate PRs. "Draft until ready" dropped.
+- P4: bugs found but not fixed become an issue.
+- P5: PRs in plain words, linked to their issue.
+- C1: TypeScript strict, ESLint, Prettier, Vite.
+- C2: Husky + lint-staged pre-commit hook, formats and lints staged files only, under 10 s.
+- C3: match the surrounding code; comments explain why.
+- C4: ask before adding a dependency.
+- C5: no secrets in the repo.
+- C6: all tuning values (speeds, timings, scores, controls) in one config file.
+- C7: in-game debug GUI to tweak the tuning values live, hidden in the cabinet build. "Free tools only" left out.
+- T1: Vitest on pure logic only (scoring, collisions, timers), next to the code in `game/`, hand-written expected values, no coverage goal. "Print only failing tests" dropped.
+- T2: bot playtests in `tests/`: Python bots play the game and compare logs to check difficulty and balance autonomously.
+- W1: one light Claude review per code PR (`/code-review` at low effort, a few high-confidence findings); art and docs PRs skip it.
+- W2: script repetitive work and tests.
+- D1: docs updated in the same PR as the code.
+- D2: short root CLAUDE.md; unclear game behaviour becomes a question to Émilien.
+- D3: English everywhere.
