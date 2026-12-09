@@ -27,8 +27,11 @@ Status: agreed 2026-12-09. Every change to these rules is also recorded in [`dec
 - **C3 Match the surrounding code; comments explain why, not what.**
 - **C4 Ask before adding a dependency.**
 - **C5 No secrets in the repo.**
-- **C6 One home for tuning values:** speeds, timings, scores and controls live in one config file, never hard-coded in game code.
-- **C7 A debug GUI to tweak values live:** the values from C6 can be changed in game through a debug panel (e.g. lil-gui), hidden in the cabinet build.
+- **C6 One home for tuning values:** speeds, timings, scores and controls live in one config file, never hard-coded in game code. Visual values (camera, lights, materials) live in the class that owns them, as named properties, never as inline literals.
+- **C7 Every tunable property is tweakable in the debug GUI.** Any value someone might want to adjust while playing is exposed in the lil-gui debug panel (`experience.helpers.GUI`, see `game/src/utils/Helpers.ts`): gameplay values from C6, camera, lighting, materials and shaders, post-processing, particles, audio levels. Each class adds its own folder (e.g. `addFolder('camera')`) next to the code that owns the values.
+  - A feature PR that adds a tunable value adds its GUI control in the same PR. A value missing from the GUI is a bug.
+  - Defaults still come from code or the config file (C6); the GUI only changes them live. When a tweak is kept, copy the value back into the code.
+  - The panel shows in dev (`pnpm dev`), and in a production build only with `#debug` in the URL; hidden by default on the cabinet. `H` toggles it.
 
 ## Tests
 
