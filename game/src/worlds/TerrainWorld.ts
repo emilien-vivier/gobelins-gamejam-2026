@@ -42,6 +42,7 @@ export default class TerrainWorld extends World {
             depth: TERRAIN_CONFIG.depth,
             color: TERRAIN_CONFIG.plainColor,
             tolerance: TERRAIN_CONFIG.plainTolerance,
+            softness: TERRAIN_CONFIG.plainSoftness,
         })
         this.grass = new GrassField(experience, this.plain)
         scene.add(this.grass)
@@ -78,13 +79,12 @@ export default class TerrainWorld extends World {
 
     private setupGui(parent: GUI) {
         const folder = parent.addFolder('terrain')
-        folder
-            .add(this.plain, 'tolerance', 0, 255, 1)
-            .name('plain colour tolerance')
-            .onFinishChange(() => {
-                this.plain.update()
-                this.grass.scatter()
-            })
+        const rebuildPlain = () => {
+            this.plain.update()
+            this.grass.scatter()
+        }
+        folder.add(this.plain, 'tolerance', 0, 255, 1).name('plain colour tolerance').onFinishChange(rebuildPlain)
+        folder.add(this.plain, 'softness', 0, 8, 1).name('plain edge softness (px)').onFinishChange(rebuildPlain)
 
         const lights = folder.addFolder('lights')
         const { lighting } = this

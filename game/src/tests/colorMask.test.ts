@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { matchColor, parseHexColor, sampleBilinear } from '../objects/terrain/colorMask'
+import { blurMask, matchColor, parseHexColor, sampleBilinear } from '../objects/terrain/colorMask'
 
 describe('parseHexColor', () => {
     it('splits a hex colour into 0-255 channels', () => {
@@ -37,5 +37,21 @@ describe('sampleBilinear', () => {
     it('clamps outside the grid', () => {
         expect(sampleBilinear(grid, 2, 1, -1, 0.5)).toBe(0)
         expect(sampleBilinear(grid, 2, 1, 2, 0.5)).toBe(1)
+    })
+})
+
+describe('blurMask', () => {
+    it('leaves the mask unchanged with radius 0', () => {
+        expect(Array.from(blurMask([0, 1, 1], 3, 1, 0))).toEqual([0, 1, 1])
+    })
+
+    it('keeps a uniform mask uniform', () => {
+        expect(Array.from(blurMask([1, 1, 1, 1], 2, 2, 1))).toEqual([1, 1, 1, 1])
+    })
+
+    it('spreads a single pixel symmetrically (two 3-wide box passes: 1/9, 2/9, 3/9)', () => {
+        const row = Array.from(blurMask([0, 0, 0, 1, 0, 0, 0], 7, 1, 1))
+        const expected = [0, 1 / 9, 2 / 9, 3 / 9, 2 / 9, 1 / 9, 0]
+        row.forEach((v, i) => expect(v).toBeCloseTo(expected[i]))
     })
 })

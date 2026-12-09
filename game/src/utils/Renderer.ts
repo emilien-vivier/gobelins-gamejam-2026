@@ -202,6 +202,8 @@ export default class Renderer {
         bloomFolder.add(this.bloomPass.radius, 'value', 0, 1, 0.01).name('radius')
         bloomFolder.add(this.bloomPass.threshold, 'value', 0, 2, 0.01).name('threshold')
 
+        folder.add(this.uniforms.grain, 'value', 0, 0.5, 0.01).name('film grain')
+
         const vignetteFolder = folder.addFolder('vignette')
         vignetteFolder.add(
             this.uniforms.vignetteStart,

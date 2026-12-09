@@ -71,6 +71,9 @@ export default class GrassField extends THREE.Mesh<THREE.InstancedBufferGeometry
     public wind = { paused: false, speed: 1.9, direction: 20 }
     // Coverage boost per mip level, so strokes don't thin out at a distance.
     public alphaMipBoost = 0.28
+    // Cards seen edge-on hit very high mip levels; past this the boost turns the blurred
+    // atlas into a speckled sheet, so the boost stops growing.
+    public alphaMipBoostMaxLod = 1
     public alphaCutoff = 0.42
 
     public uniforms = {
@@ -79,6 +82,10 @@ export default class GrassField extends THREE.Mesh<THREE.InstancedBufferGeometry
         windStrength: uniform(0.8),
         windScale: uniform(0.5),
         windDirection: uniform(new THREE.Vector2(1, 0)),
+        // How much noise wobbles the plain's edge, and how wide the soil rim inside it is
+        // (in smoothed-mask units: the edge itself is where the mask crosses 0.5).
+        edgeNoise: uniform(0.3),
+        soilRim: uniform(0.3),
         // Advanced by update() at the wind speed, so changing the speed or pausing never
         // makes the field jump.
         windTime: uniform(0),
@@ -132,7 +139,9 @@ export default class GrassField extends THREE.Mesh<THREE.InstancedBufferGeometry
     scatter() {
         const { roots, randoms, count } = scatterGrass(
             { ...this.scatterParams, width: this.mask.width, depth: this.mask.depth },
-            (x, z) => this.mask.coverageAt(x, z),
+            // Blades only grow past the soil rim, and the edge noise moves it by at most
+            // ±edgeNoise / 2, so anything below this can never grow: don't emit it.
+            (x, z) => Math.max(0, this.mask.coverageAt(x, z) - 0.5 + this.uniforms.edgeNoise.value / 2 + 0.01),
         )
 
         const geometry = this.createCardGeometry()
@@ -158,14 +167,17 @@ export default class GrassField extends THREE.Mesh<THREE.InstancedBufferGeometry
         const p = this.palettes
         return Fn(() => {
             const xz = positionWorld.xz
-            const plain = texture(this.mask.texture, this.maskUv(xz)).r
+            const plain = this.plainEdge(texture(this.mask.texture, this.maskUv(xz)).r, xz)
             const dab = fbm(vec2(xz.x.mul(7).add(valueNoise(xz.mul(2)).mul(3)), xz.y.mul(3)))
             const grass = meadowColor(p, dab.mul(0.7).add(0.12), meadowNoise(xz))
             const soil = p.soil.mul(dab.mul(0.4).add(0.8))
-            const cover = smoothstep(0.08, 0.5, plain.add(fbm(xz.mul(3)).sub(0.5).mul(0.35)))
+            const cover = smoothstep(0.5, this.uniforms.soilRim.add(0.5), plain)
             const cloud = smoothstep(0.3, 0.7, valueNoise(xz.mul(0.22).sub(windDirection.mul(windTime).mul(0.12))))
             const painted = mix(soil, grass, cover).mul(cloud.mul(0.24).add(0.84))
-            return mix(base, sRGBTransferEOTF(painted) as THREE.Node<'vec3'>, smoothstep(0.02, 0.3, plain))
+            // A soil band just outside the edge hides the map's own plain-coloured pixels
+            // that the smoothed edge no longer covers (rounded corners, JPEG fringes).
+            const outside = mix(base, sRGBTransferEOTF(soil) as THREE.Node<'vec3'>, smoothstep(0.25, 0.42, plain))
+            return mix(outside, sRGBTransferEOTF(painted) as THREE.Node<'vec3'>, smoothstep(0.44, 0.56, plain))
         })()
     }
 
@@ -175,6 +187,11 @@ export default class GrassField extends THREE.Mesh<THREE.InstancedBufferGeometry
         this.atlas.dispose()
         this.gui.destroy()
         this.removeFromParent()
+    }
+
+    // Smoothed plain mask, wobbled by noise so its edge looks hand-painted.
+    private plainEdge(mask: THREE.Node<'float'>, xz: THREE.Node<'vec2'>) {
+        return mask.add(fbm(xz.mul(3)).sub(0.5).mul(this.uniforms.edgeNoise))
     }
 
     private maskUv(xz: THREE.Node<'vec2'>) {
@@ -231,8 +248,10 @@ export default class GrassField extends THREE.Mesh<THREE.InstancedBufferGeometry
 
         material.positionNode = Fn(() => {
             const card = positionGeometry
-            const grownMask = texture(this.mask.texture, this.maskUv(root.xz)).level(float(0)).r
-            const grow = smoothstep(rand.x.sub(0.08), rand.x.add(0.08), grownMask.mul(density).mul(1.16).sub(0.08))
+            const plain = this.plainEdge(texture(this.mask.texture, this.maskUv(root.xz)).level(float(0)).r, root.xz)
+            // Same soil-rim threshold as the ground, so blades stop where the painted grass does.
+            const inside = smoothstep(0.5, this.uniforms.soilRim.add(0.5), plain)
+            const grow = smoothstep(rand.x.sub(0.08), rand.x.add(0.08), inside.mul(density).mul(1.16).sub(0.08))
 
             // Camera-facing card whose up axis tips partly with the view.
             const toCam = normalize(cameraPosition.sub(root.xyz))
@@ -277,7 +296,7 @@ export default class GrassField extends THREE.Mesh<THREE.InstancedBufferGeometry
         const atlasSize = this.atlas.image.width as number
         const px = atlasUv.mul(atlasSize)
         const lod = max(0, log2(max(dot(dFdx(px), dFdx(px)), dot(dFdy(px), dFdy(px)))).mul(0.5))
-        material.opacityNode = sample.a.mul(lod.mul(this.alphaMipBoost).add(1))
+        material.opacityNode = sample.a.mul(lod.min(this.alphaMipBoostMaxLod).mul(this.alphaMipBoost).add(1))
         material.alphaTest = this.alphaCutoff
 
         material.colorNode = Fn(() => {
@@ -334,12 +353,17 @@ export default class GrassField extends THREE.Mesh<THREE.InstancedBufferGeometry
         wind.add(this.uniforms.windScale, 'value', 0.1, 1.5, 0.01).name('gust scale')
         wind.add(this.wind, 'direction', -180, 180, 1).name('direction (°)').onChange((d: number) => this.setWindDirection(d))
 
+        const edge = folder.addFolder('plain edge')
+        edge.add(this.uniforms.edgeNoise, 'value', 0, 0.6, 0.01).name('edge noise').onFinishChange(rescatter)
+        edge.add(this.uniforms.soilRim, 'value', 0.02, 0.5, 0.01).name('soil rim')
+
         const shading = folder.addFolder('alpha')
         shading.add(this, 'alphaCutoff', 0, 1, 0.01).name('cutoff').onChange((v: number) => {
                 this.material.alphaTest = v
                 this.material.needsUpdate = true
             })
         shading.add(this, 'alphaMipBoost', 0, 1, 0.01).name('mip boost').onFinishChange(() => this.setupMaterial())
+        shading.add(this, 'alphaMipBoostMaxLod', 0, 10, 0.1).name('mip boost max lod').onFinishChange(() => this.setupMaterial())
         return folder
     }
 }

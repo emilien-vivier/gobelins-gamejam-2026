@@ -39,3 +39,32 @@ export function sampleBilinear(values: ArrayLike<number>, cols: number, rows: nu
     const bottom = values[y1 * cols + x0] * (1 - fx) + values[y1 * cols + x1] * fx
     return top * (1 - fy) + bottom * fy
 }
+
+/**
+ * Two passes of a separable box blur (close to a gaussian), clamped at the borders.
+ * Turns the map's hard pixel mask into a smooth field whose 0.5 contour follows the
+ * painted shape with curves instead of the map's pixel staircase.
+ */
+export function blurMask(values: ArrayLike<number>, cols: number, rows: number, radius: number): Float32Array {
+    let current = Float32Array.from(values)
+    if (radius <= 0) return current
+    const r = Math.round(radius)
+    const size = 2 * r + 1
+    const pass = (source: Float32Array, horizontal: boolean) => {
+        const out = new Float32Array(source.length)
+        for (let y = 0; y < rows; y++) {
+            for (let x = 0; x < cols; x++) {
+                let sum = 0
+                for (let k = -r; k <= r; k++) {
+                    const sx = horizontal ? Math.min(cols - 1, Math.max(0, x + k)) : x
+                    const sy = horizontal ? y : Math.min(rows - 1, Math.max(0, y + k))
+                    sum += source[sy * cols + sx]
+                }
+                out[y * cols + x] = sum / size
+            }
+        }
+        return out
+    }
+    for (let i = 0; i < 2; i++) current = pass(pass(current, true), false)
+    return current
+}
