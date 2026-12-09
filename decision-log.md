@@ -52,3 +52,4 @@ A lighter version of the Adonis ecommerce template rules, picked one by one.
 - D2: short root CLAUDE.md; unclear game behaviour becomes a question to Émilien.
 - D3: English everywhere.
 - D2 applied: root [`CLAUDE.md`](CLAUDE.md) added. It points to the rules files instead of copying them and lists only the key conventions.
+- C7 strengthened (Émilien): every tunable property (gameplay values, camera, lighting, materials and shaders, post-processing, particles, audio) must be tweakable in the lil-gui debug panel, one folder per class. A feature that adds a tunable value adds its GUI control in the same PR; a missing control counts as a bug. Defaults stay in code or the config file; kept tweaks are copied back. C6 extended: visual values live as named properties in the class that owns them, never inline literals.

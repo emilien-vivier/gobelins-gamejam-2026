@@ -22,6 +22,7 @@ Read the rules before working; this file only points to them and lists the conve
 - **Conventional commits:** `type(scope): summary`, e.g. `feat(player): add dash`. Agent commits end with the human's trailer: `Co-authored-by: Émilien <72098290+emilien-vivier@users.noreply.github.com>`.
 - **One feature per PR**, no extras; art and code in separate PRs. Bugs found but not fixed become an issue. PR body: What, Why, How I tested it, Screenshot or GIF.
 - **English everywhere:** code, comments, docs, PRs and chat.
-- **Code:** TypeScript strict; match the surrounding code; comments explain why. Ask before adding a dependency. Tuning values (speeds, timings, scores, controls) live in one config file, editable from the debug GUI.
+- **Code:** TypeScript strict; match the surrounding code; comments explain why. Ask before adding a dependency. Tuning values (speeds, timings, scores, controls) live in one config file.
+- **Debug GUI (C7):** every tunable property (gameplay values, camera, lighting, materials, post-processing, audio) gets a control in the lil-gui panel (`experience.helpers.GUI`), in a folder per class. A feature that adds a tunable value adds its GUI control in the same PR.
 - **Tests:** Vitest on pure logic only, next to the code in `game/` (`pnpm test`). Hand-written expected values.
 - **Docs and decisions:** update docs in the same PR as the code, and add every new project decision to `decision-log.md` as a dated bullet.
