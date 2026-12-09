@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import Time from './Time'
+import Time from '../utils/Time'
 
 describe('Time', () => {
     beforeEach(() => {
