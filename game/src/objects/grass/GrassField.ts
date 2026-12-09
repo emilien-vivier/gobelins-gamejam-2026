@@ -181,8 +181,8 @@ export default class GrassField extends THREE.Mesh<THREE.InstancedBufferGeometry
         return vec2(xz.x.div(this.mask.width).add(0.5), xz.y.div(this.mask.depth).add(0.5))
     }
 
-    // One clump card, 4 vertical segments so it can bend. The up normal is only for the
-    // AO pass (the material is unlit): grass then shades like the ground it stands on.
+    // One clump card, 4 vertical segments so it can bend. The up normal keeps TSL from
+    // warning about a missing normal attribute; the material itself is unlit.
     private createCardGeometry() {
         const segments = 4
         const position: number[] = []

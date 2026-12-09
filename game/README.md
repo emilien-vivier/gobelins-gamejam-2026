@@ -32,7 +32,7 @@ src/
   common/sources.ts    assets to preload (textures, GLTF models) from /public
   utils/
     Camera.ts          perspective camera + OrbitControls (+ free-fly debug camera)
-    Renderer.ts        WebGPURenderer setup, TSL post-processing pipeline (AO, bloom, vignette, grain, SMAA); GUI `view` switches to `scene` for the image without post-processing
+    Renderer.ts        WebGPURenderer setup; renders the scene directly (no post-processing, no tone mapping, MSAA on)
     Ressources.ts      asset loader, emits 'ready'
     Sizes.ts           viewport size, emits 'resize'
     Time.ts            rAF loop, emits 'tick'
