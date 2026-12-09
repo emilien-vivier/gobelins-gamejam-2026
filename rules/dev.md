@@ -42,6 +42,7 @@ Status: agreed 2026-12-09. Every change to these rules is also recorded in [`dec
 
 - **W1 One light Claude review per code PR** (`/code-review low`: a few high-confidence findings only); art and docs PRs skip it.
 - **W2 Script repetitive work and tests** instead of doing them by hand; reusable scripts live in the repo.
+- **W3 Pick the model and effort per task** for each new agent thread: a lighter model for simple edits and docs, the strongest model for code reviews and hard debugging or design work.
 
 ## Docs
 
