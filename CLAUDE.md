@@ -12,7 +12,13 @@ Read the rules before working; this file only points to them and lists the conve
 
 ## Repo layout
 
-`game/` game code (three.js, TypeScript, Vite, pnpm) · `controller/` arcade controller code · `models/source/` `.blend` files · `models/production/` exported `.glb` the game loads · `tests/` Python bot playtests · `exploration/` prototypes · `rules/` the rules.
+- `game/` game code (three.js, TypeScript, Vite, pnpm) 
+- `controller/` arcade controller code 
+- `models/source/` `.blend` files 
+- `models/production/` exported `.glb` the game loads 
+- `tests/` Python bot playtests 
+- `exploration/` prototypes 
+- `rules/` the rules
 
 ## Key conventions
 
