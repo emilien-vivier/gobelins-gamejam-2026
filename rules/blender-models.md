@@ -1,0 +1,148 @@
+# Projet Gob: Blender model rules
+
+Version 0.1, 2026-12-08. Target: game in **three.js**, running on an arcade cabinet.
+This file holds the **technical** rules only. Design rules (art style, colours, camera view, screen orientation) will be given by Émilien and added in §11. Lines marked ⚠ depend on those design choices and will be adjusted then.
+
+---
+
+## 1. Scale and units
+
+- Scene units: **Metric, Unit Scale 1.0, 1 Blender unit = 1 metre**. three.js uses the same scale, so a 1.8 m character is 1.8 in the game.
+- Reference sizes (keep a `REF_scale` collection in the template file, never exported):
+  - Player character: 1.8 m tall
+  - Door: 1 × 2.1 m
+  - Gameplay grid tile: 1 × 1 m ⚠ (if the game uses a grid)
+- **Apply all transforms before export** (Ctrl+A → All Transforms). Object scale must be (1, 1, 1) and rotation (0, 0, 0).
+- Blender is Z-up, three.js is Y-up. Do **not** rotate by hand: model with Z up and **−Y as the front** (Blender "Front" view looks at the front of the model). The glTF exporter's "+Y Up" option converts it, and the model then faces **+Z** in three.js.
+
+## 2. Polycount budgets (triangles, per model, LOD0)
+
+Arcade hardware is fixed, so we budget for the weakest target. Counts are triangles after triangulation.
+
+| Category | Budget | Hard max |
+|---|---|---|
+| Player character | 3,000 | 5,000 |
+| Enemy / NPC | 1,500 | 3,000 |
+| Boss | 5,000 | 8,000 |
+| Weapon / pickup / small prop | 300 | 800 |
+| Medium prop (crate, barrel, tree) | 800 | 1,500 |
+| Large prop / building | 2,000 | 4,000 |
+| Environment tile / modular piece | 500 | 1,500 |
+| Whole visible scene | 150,000 | 250,000 |
+
+- Draw calls matter more than triangles in three.js: aim for **under 150 draw calls per frame**. One mesh + one material = one draw call, so prefer **one material per model**.
+- No LODs at first (fixed camera distance). Add `_LOD1` only if profiling asks for it.
+
+## 3. Topology
+
+- Quads while modelling, triangles are fine in the final mesh. No n-gons with more than 4 sides on deforming parts.
+- No hidden faces, no internal faces, no faces that are never seen by the fixed camera ⚠ (e.g. bottoms of static props sitting on the ground: delete them).
+- No non-manifold geometry, no loose vertices, no zero-area faces, no doubled vertices (Merge by Distance 0.0001).
+- Normals point outward (Recalculate Outside). Use **Shade Auto Smooth** (or flat shading, depending on the art style ⚠) and mark hard edges as sharp, not by splitting the mesh.
+- Characters that animate: edge loops at elbows, knees, shoulders, hips, mouth (3 loops per bending joint).
+- Modifiers (Mirror, Bevel, Array…) are allowed while working, but **applied** in the export copy (the exporter can apply them; see §8).
+
+## 4. Naming
+
+Pattern: `PREFIX_Name_Variant`, PascalCase, ASCII only, no spaces, no accents.
+
+| Prefix | Use |
+|---|---|
+| `CH_` | Characters (player, enemies, bosses) |
+| `PR_` | Props |
+| `EN_` | Environment / modular pieces |
+| `WP_` | Weapons |
+| `FX_` | Meshes used by effects |
+| `UI_` | 3D objects used in menus / attract mode |
+| `COL_` | Simplified collision mesh (not rendered) |
+| `REF_` | Reference objects, never exported |
+
+- Object, mesh data and file share the same name: object `PR_Barrel_A`, mesh `PR_Barrel_A`, file `PR_Barrel_A.blend` / `PR_Barrel_A.glb`.
+- Materials: `M_Name` (e.g. `M_Palette`, `M_Glow_Red`). Textures: `T_Name_Type.png`, types: `BaseColor`, `Normal`, `ORM` (occlusion-roughness-metallic packed), `Emissive`.
+- Bones: `DEF-` prefix for deform bones, `.L` / `.R` suffix for sides (Blender mirror convention).
+- Animations (actions): `CH_Name@Idle`, `CH_Name@Run`, `CH_Name@Attack01`.
+
+## 5. Materials and textures
+
+- Only **Principled BSDF** (it exports to three.js `MeshStandardMaterial`). No procedural nodes: they don't export. Bake them to textures if needed.
+- **One material per model** when possible (two at most, e.g. a second emissive one), to keep draw calls low.
+- Texture sizes are powers of two. Max: 1024 for characters and bosses, 512 for props, 256 for small items.
+- Textures are saved as PNG in source; compression to KTX2 happens at build time, not in Blender.
+- Pack occlusion, roughness and metallic into one `ORM` texture (R = occlusion, G = roughness, B = metallic), as glTF expects.
+- Transparency: avoid. If needed, use Alpha Clip (cutout), not Alpha Blend.
+- Shared textures (e.g. a common palette or atlas) are allowed and encouraged: models sharing a material can be batched. Which one we use is a design choice ⚠.
+
+## 6. UVs
+
+- Every exported mesh has **exactly one UV map** named `UVMap` (a second one, `UVMap_Lightmap`, only if we later bake lightmaps).
+- No overlapping UVs except on purpose (mirrored parts, palette cells).
+- Models using a shared palette/atlas: UV islands may be scaled down inside their colour cell (overlap allowed there).
+- Textured models: 4 px padding at 512, 8 px at 1024; consistent texel density across models of the same category.
+
+## 7. Origins and pivots
+
+- Characters, props, buildings: origin at **bottom centre** (on the floor, at the centre of the footprint).
+- Modular environment pieces: origin at a **grid corner** ⚠, so they snap.
+- Doors, levers, rotating parts: origin on the **hinge / axis**.
+- Weapons: origin at the **grip**.
+- The object sits at world origin (0, 0, 0) in its own file before export.
+
+## 8. Export (glTF 2.0 binary)
+
+File → Export → glTF 2.0, preset saved as **"Gob_GLB"**:
+- Format: **glTF Binary (.glb)**
+- Include: Selected Objects only (or the `EXPORT` collection); no cameras, no lights
+- Transform: **+Y Up** ✔
+- Data: Apply Modifiers ✔, UVs ✔, Normals ✔, Vertex Colours only if used, Materials: Export
+- Images: Automatic (PNG); compression is done in the build pipeline (KTX2 for textures, Meshopt or Draco for geometry with `gltf-transform`), not in Blender
+- Animation: actions exported as separate clips, "Always sample" off, NLA strips off unless needed
+- Collision meshes (`COL_`) are exported in the same file but hidden in game (three.js code finds them by prefix).
+
+## 9. Folder structure
+
+```
+rules/
+  blender-models.md           ← this file
+models/
+  scripts/
+    gob_check.py              ← validation + export script (see §10, to be added)
+  templates/
+    Gob_Template.blend        ← units, collections, REF_ scale guides, export preset (to be added)
+  source/                     ← .blend files (one asset per file) and source PNG textures
+    characters/  props/  environment/  weapons/  fx/
+  production/                 ← exported .glb (what three.js loads), same subfolders
+```
+
+The game loads models from `models/production/`; nothing in `production/` is edited by hand, it is always re-exported from `source/`.
+
+Inside every .blend: a collection `EXPORT` (what goes to the game) and a collection `WIP` (references, booleans, high-poly sources, never exported).
+
+## 10. Making models efficiently with the Blender MCP
+
+The Blender MCP lets Claude run Python in your open Blender (`execute_blender_code`), read the scene (`get_objects_summary`) and look at it (`get_screenshot_of_window_as_image`, `render_thumbnail_to_path`). What makes it fast and consistent is giving it the same starting point and the same checks every time.
+
+**Setup once**
+1. Build `Gob_Template.blend` (Claude can generate it through the MCP): metric units, `EXPORT` / `WIP` / `REF` collections, the 1.8 m scale dummy, the export preset.
+2. Put `gob_check.py` in `models/scripts/` (not in the repo yet). It checks a model against these rules and exports it.
+3. Keep this file in the repo so every Claude session reads it first.
+
+**Per model (loop of ~5 to 15 minutes)**
+1. **Brief**: one short request with: name with prefix, category (for the budget), size in metres, 1 to 3 reference images or a sketch, colours or materials to use.
+   Example: *"Make `PR_Barrel_A`: medium prop, 1.0 m tall, 0.6 m wide, wooden staves with two metal rings. Follow rules/blender-models.md."*
+2. **Blockout**: Claude builds primitive shapes at the right scale next to the `REF` dummy, then sends a screenshot from the game camera angle ⚠. You approve the silhouette before any detail: this is the cheapest moment to change things.
+3. **Detail**: Claude refines in small steps (one Python call per part, named parts), screenshotting after each big step. Ask for changes in plain words ("rings thicker, barrel more bulgy").
+4. **UV + material**: Claude unwraps and assigns the material, following §5, §6 and the design rules.
+5. **Check**: run `gob_check.py`. It reports scale, transforms, origin, triangle count against the budget, naming, UV map, material, non-manifold geometry. Fix until it says PASS.
+6. **Export**: the script exports the `.glb` to `models/production/<category>/`, then Claude renders a thumbnail for the asset list.
+
+**Tips**
+- One asset per .blend file, one request per asset: long sessions with many objects confuse the scene state.
+- Ask Claude to work in **small Python calls** (one part per call) instead of one huge script: errors are easier to fix and you can stop it early.
+- Give dimensions in metres, not "small" or "big".
+- For a family of assets (barrels A/B/C, enemy variants), make A first, approve it, then ask for variants by duplication and edits: much more consistent than starting over.
+- Always review from the **game camera angle** ⚠: details the camera never sees are wasted budget.
+- Keep a `models/assets.md` list (name, status, tris, who approved) so nothing gets lost.
+
+## 11. Design rules
+
+To be provided by Émilien (art style, colours, camera view, screen orientation).
