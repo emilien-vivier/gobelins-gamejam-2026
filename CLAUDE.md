@@ -18,7 +18,7 @@ Read the rules before working; this file only points to them and lists the conve
 - `models/production/` exported `.glb` the game loads 
 - `tests/` Python bot playtests 
 - `exploration/` prototypes 
-- `rules/` the rules
+-`rules/` the rules
 
 ## Key conventions
 
