@@ -32,8 +32,8 @@ export default class Camera {
         this.sizes = experience.sizes
         this.time = experience.time
 
-        this.instance = new THREE.PerspectiveCamera(35, this.sizes.width / this.sizes.height, 0.1, 100)
-        this.instance.position.set(4, 3, 6)
+        this.instance = new THREE.PerspectiveCamera(35, this.sizes.width / this.sizes.height, 0.1, 400)
+        this.instance.position.set(18, 14, 24)
         experience.scene.add(this.instance)
 
         this.controls = new OrbitControls(this.instance, experience.canvas)
