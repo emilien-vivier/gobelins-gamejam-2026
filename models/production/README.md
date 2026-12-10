@@ -24,12 +24,11 @@ Add a row for every new asset.
 
 ## Loading one in the game
 
-The game preloads assets listed in `game/src/common/sources.ts`, with paths relative to `game/public/`:
+The game preloads assets listed in `game/src/common/sources.ts`. A `.glb` is imported straight from this folder with Vite's `?url` suffix, so it is never copied into `game/public/` (Vite serves it in dev and copies it into the build):
 
 ```ts
-{ name: 'tractor', type: 'GLTFModel', path: ['models/vehicles/VH_Tractor_A.glb'] }
+import tractorUrl from '../../../models/production/vehicles/VH_Tractor_A.glb?url'
+{ name: 'tractor', type: 'GLTFModel', path: [tractorUrl] }
 ```
 
-Once loaded, the model is in `resources.items.tractor.scene`. Add it to the scene, then set its position and rotation (around Y) there, never by changing the file.
-
-**Not decided yet:** how files from `models/production/` reach `game/public/` (copy, symlink or a build step), so the path above is an example only. Ask Émilien before choosing one.
+Once loaded, the model is in `ressources.items.tractor.scene`. Add it to the scene, then set its position and rotation (around Y) there, never by changing the file. For the plastic gloss, apply a `PlasticLook` (`game/src/materials/plastic/`) with the asset's look file; see `game/src/objects/tractor/Tractor.ts`.

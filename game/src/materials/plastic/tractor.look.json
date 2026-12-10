@@ -1,0 +1,138 @@
+{
+ "version": 1,
+ "palette": {
+  "size": 16,
+  "roleKeys": {
+   "R": "red",
+   "C": "cream",
+   "D": "slate",
+   "S": "steel",
+   "B": "rubber",
+   "K": "soot",
+   "H": "headlamp",
+   "T": "taillamp"
+  },
+  "roleGrid": [
+  "SSSSSSSSSSSSSSSS",
+  "SSSSSSSSSSSSSSSS",
+  "SSSSSSSSSSSSSSSS",
+  "SSSSSSSSSSSSSSSS",
+  "SSSSSSSSSSSSSSSS",
+  "SSSRRRRDRSSSSSSS",
+  "SSSSRDDSSSSSSSSS",
+  "RHDDRBBBBSSSSSSS",
+  "KKKKKKKKKSSDSRHS",
+  "RCCCCDSDSDDRRRRK",
+  "TTRRRRSSSSSSDDSR",
+  "DDDDDKSSDDSSDDDD",
+  "SBBBBSSSSSSDDKDD",
+  "SSSSSSSSSCCCKRDD",
+  "SSSSSSSSSSSSSSSS",
+  "KKSSSSSDSSSSSSSS"
+ ]
+ },
+ "roles": {
+  "red": {
+   "roughness": 0.19,
+   "metalness": 0.35,
+   "clearcoat": 1,
+   "clearcoatRoughness": 0.58,
+   "specular": 0.22,
+   "sheen": 0
+  },
+  "cream": {
+   "roughness": 0.3,
+   "metalness": 0,
+   "clearcoat": 0.65,
+   "clearcoatRoughness": 0.08,
+   "specular": 1.2,
+   "sheen": 0.08
+  },
+  "slate": {
+   "roughness": 0.28,
+   "metalness": 0.15,
+   "clearcoat": 0.6,
+   "clearcoatRoughness": 0.08,
+   "specular": 1.2,
+   "sheen": 0.08
+  },
+  "steel": {
+   "roughness": 0.34,
+   "metalness": 0.5,
+   "clearcoat": 0.35,
+   "clearcoatRoughness": 0.08,
+   "specular": 1.2,
+   "sheen": 0.08
+  },
+  "rubber": {
+   "roughness": 0.7,
+   "metalness": 0,
+   "clearcoat": 0,
+   "clearcoatRoughness": 0.3,
+   "specular": 0.6,
+   "sheen": 0
+  },
+  "soot": {
+   "roughness": 0.95,
+   "metalness": 0,
+   "clearcoat": 0,
+   "clearcoatRoughness": 0.3,
+   "specular": 0.6,
+   "sheen": 0
+  },
+  "headlamp": {
+   "roughness": 0.3,
+   "metalness": 0,
+   "clearcoat": 0,
+   "clearcoatRoughness": 0.08,
+   "specular": 0.6,
+   "sheen": 0
+  },
+  "taillamp": {
+   "roughness": 0.3,
+   "metalness": 0,
+   "clearcoat": 0,
+   "clearcoatRoughness": 0.08,
+   "specular": 0.6,
+   "sheen": 0
+  }
+ },
+ "global": {
+  "clearcoatMultiplier": 0,
+  "clearcoatRoughnessOffset": 0.1,
+  "roughnessOffset": -0.13,
+  "specularMultiplier": 0.7,
+  "sheenColor": "#ffb878",
+  "sheenRoughness": 0.16,
+  "emissiveIntensity": 1.44,
+  "cheap": true,
+  "cheapCoatToRoughness": 0
+ },
+ "scene": {
+  "toneMapping": "AgX",
+  "exposure": 0.93,
+  "background": "#f1dcc0",
+  "envIntensity": 1,
+  "envRotation": 0,
+  "env": {
+   "horizon": "#f2b36b",
+   "sky": "#6685b3",
+   "ground": "#8a7a66",
+   "softboxes": 5
+  },
+  "sun": {
+   "color": "#ffb36b",
+   "intensity": 3.2,
+   "azimuth": -40,
+   "elevation": 42
+  },
+  "skyFill": {
+   "color": "#9ec0ff",
+   "intensity": 0.5
+  },
+  "bounce": {
+   "color": "#ffb86b",
+   "intensity": 0.45
+  }
+ }
+}
