@@ -32,6 +32,14 @@ How Projet Gob goes from an idea to code on `main`. This page explains the flow;
 
 Models are made in Blender, driven by Claude through the Blender MCP, with one asset per `.blend` file and one request per asset. The loop: brief (prefixed name, category, size in metres, references) → blockout at scale and approve the silhouette → detail in small steps → UV and material → run the checker until PASS → export `.glb` to `models/production/<category>/`. Details in [§10 of the Blender rules](../rules/blender-models.md#10-making-models-efficiently-with-the-blender-mcp).
 
+## Tools and the monorepo
+
+The repo is a pnpm monorepo, so each app starts on its own from the root: `apps/game` (`pnpm start:game`), dev tools in `tools/<name>` (`pnpm start:tools-<name>`) and code they share in `packages/<name>`. `pnpm test` and `pnpm build` run for every workspace.
+
+- **Plastic look tuner** (`tools/plastic-tuner`, `pnpm start:tools-plastic-tuner`): a dev page that loads every `.glb` of `models/production/`, lets us tune the plastic look on it (colour, gloss and light per part), and saves the result as `packages/plastic/src/looks/<AssetName>.look.json` straight into the repo, with no copy and paste. The game loads the same file. A `.glb` without a look file gets a starter look.
+- **Where it fits in the loop:** Blender MCP makes the `.glb` ([3D models](#3d-models-with-the-blender-mcp)), the tuner sets how it looks, the game shows it, and the debug GUI ([next section](#tuning-the-game-live)) fine-tunes it in place. The tuner and the game share one code path (`@gob/plastic`), so what we tune is what we see in game.
+- **A new tool** is a new folder under `tools/` with a `start:tools-<name>` script; code shared with the game goes in `packages/`, never copied.
+
 ## Tuning the game live
 
 Every tunable value (gameplay, camera, lighting, materials, post-processing, audio) gets a control in the lil-gui debug panel, one folder per class, in the same PR that adds the value ([C7](../rules/dev.md#code)). Defaults stay in code or the config file; kept tweaks are copied back.

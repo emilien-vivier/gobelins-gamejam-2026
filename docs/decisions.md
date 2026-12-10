@@ -19,6 +19,12 @@ Rules: [`rules/blender-models.md`](../rules/blender-models.md).
 - **A checker script (`gob_check.py`)** checks scale, transforms, origin, budget, naming, UVs and materials, then exports. It is planned at `models/scripts/`, not in the repo yet.
 - **Sources and exports apart:** `.blend` files in `models/source/<category>/`, exported `.glb` in `models/production/<category>/`.
 
+## Tools and monorepo
+
+- **A pnpm monorepo: `apps/`, `tools/`, `packages/`.** Each app starts alone (`pnpm start:game`, `pnpm start:tools-plastic-tuner`), and shared code lives once in `packages/` instead of being copied between the game and the tools. *Why:* the plastic tuner and the game must draw the same look, and one lockfile and one catalog of versions keep both on the same three.js.
+- **The plastic tuner saves look files into the repo.** It takes every `.glb` and writes `packages/plastic/src/looks/<AssetName>.look.json` itself, so tuned values never get lost in a chat or an artifact.
+- **Tools are dev-only.** They run on their own dev server (the tuner on port 5174, next to the game on 5173) and are not part of the cabinet build.
+
 ## Code quality
 
 Rules: [`rules/dev.md`](../rules/dev.md). They are a lighter version of an existing e-commerce template's rules, cherry-picked one by one for a game jam.
