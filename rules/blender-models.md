@@ -28,6 +28,7 @@ Arcade hardware is fixed, so we budget for the weakest target. Counts are triang
 | Weapon / pickup / small prop | 300 | 800 |
 | Medium prop (crate, barrel, tree) | 800 | 1,500 |
 | Large prop / building | 2,000 | 4,000 |
+| Hero building (e.g. the farmhouse) | 10,000 | 15,000 |
 | Environment tile / modular piece | 500 | 1,500 |
 | Whole visible scene | 150,000 | 250,000 |
 
@@ -174,3 +175,9 @@ Reducing triangles in the export copy (learned on `VH_Tractor_A`, 2026-12-10):
 - Round parts built as grids (tyres, rims, rings, pipes): Decimate Un-Subdivide, 1 or 2 iterations. Not on parts that aren't grids (lugs, domes, perforated parts): they turn spiky or serrated.
 - Collapse decimate only on small or dark parts the camera barely reads, and drop their custom normals.
 - Check the result by re-importing the `.glb` and looking at it under a strong light, not only by the triangle count.
+
+Learned on `EN_House_A` (2026-12-10), a source of 2,400 small parts:
+- Many small identical parts (stones, tiles): remove their bevel, then collapse them. A collapse keeps the outline, not the roundness: rounded tile tips become pointed.
+- More parts than the 256 palette cells: parts of the same material share cells, with the colour variation rounded to 4 shades per material.
+- Delete the faces a camera above the ground never sees (§3): undersides of roof tiles, backs of wall stones.
+- Thin out foliage (keep one leaf in three) and leave the garden (grass, ground flowers, bushes, path) to the game.

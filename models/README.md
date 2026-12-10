@@ -23,13 +23,13 @@ Inside a `.blend` file, the source parts are in the `SOURCE` collection, and the
 
 | Script | What it does |
 |---|---|
-| `scripts/build_<asset>_game.py` | The asset's settings: which parts get which reduction. One per asset (today: `build_vh_tractor_a_game.py`). This is the one you run. |
+| `scripts/build_<asset>_game.py` | The asset's settings: which parts get which reduction. One per asset or family (today: `build_vh_tractor_a_game.py`, `build_en_house_a_game.py`, and `build_pr_fence_game.py` for the three fences, which reads the asset name from the file name). This is the one you run. |
 | `scripts/gob_game_copy.py` | Builds the game copy: copies the parts, reduces them, makes the colour textures, joins everything into one mesh with one material, puts the model on the ground. |
 | `scripts/gob_check.py` | Checks the game copy against the rules (units, name, triangle budget, geometry, UVs, textures), then exports the `.glb`. |
 
 ## Rebuilding a game copy
 
-Run it from a terminal. It works in the background, so it never touches the file you have open in Blender:
+Run it from a terminal (examples: `models/source/environment/EN_House_A.blend` with `build_en_house_a_game.py`, `models/source/props/PR_Fence_B.blend` with `build_pr_fence_game.py`). It works in the background, so it never touches the file you have open in Blender:
 
 ```bash
 "/Applications/Blender 2.app/Contents/MacOS/Blender" -b models/source/vehicles/VH_Tractor_A.blend --python models/scripts/build_vh_tractor_a_game.py
@@ -56,6 +56,14 @@ What the tractor taught us:
 - **Small or dark things the camera barely reads** (tyre lugs, rivets, hub caps, a perforated muffler): a number such as `0.3`, which keeps 30 % of the triangles. It is rough, so only use it where nobody looks closely.
 - **Details that are only colour** (vents, strips, rivets, holes): the next step is to paint them into the texture instead of modelling them.
 
+What the house added (hundreds of small parts: 346 stones, 508 tiles, about 750 ivy leaves):
+
+- **Many small identical parts** (stones, tiles): a collapse number, and remove their bevel first (`bevel_keep` of `0`), or the bevel alone costs more than the part.
+- **More parts than palette cells** (256): `share_cells=True`. Parts with the same material and shade share a cell; each material gets `shades` (4) shades of its colour variation.
+- **Faces nobody sees**: `cull_faces` removes faces that point down (tile undersides) or towards the middle of the asset (backs of wall stones). `cull_hidden` removes faces with another surface a few centimetres in front of them. Only for a camera above the ground.
+- **Leaves, grass, flowers**: keep one in two or three (the build script's `THIN`), and collapse flowers hard.
+- **Small trims** (frames, shutters, arch stones with 5 to 15 mm bevels): drop the bevel. The game camera does not see it.
+
 ## Triangle budgets (game copy)
 
 | Prefix | Kind | Target | Hard max |
@@ -65,6 +73,8 @@ What the tractor taught us:
 | `PR_` | prop | 800 | 1,500 |
 | `EN_` | environment piece | 500 | 1,500 |
 | `WP_` | weapon | 300 | 800 |
+
+Buildings have no prefix of their own: rules §2 gives a large prop or building 2,000 (max 4,000). The farmhouse `EN_House_A` is a hero piece like the tractor, so its build script checks it against the vehicle budget (10,000, max 15,000) (Émilien, 2026-12-10).
 
 The whole scene should stay under 150,000 triangles. With about 25 assets planned, only the hero pieces (like the tractor, 14,330) should get near their hard max.
 
