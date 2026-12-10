@@ -32,6 +32,16 @@ How Projet Gob goes from an idea to code on `main`. This page explains the flow;
 
 Models are made in Blender, driven by Claude through the Blender MCP, with one asset per `.blend` file and one request per asset. The loop: brief (prefixed name, category, size in metres, references) → blockout at scale and approve the silhouette → detail in small steps → UV and material → run the checker until PASS → export `.glb` to `models/production/<category>/`. Details in [§10 of the Blender rules](../rules/blender-models.md#10-making-models-efficiently-with-the-blender-mcp).
 
+Game copies are built by a script (`models/scripts/gob_game_copy.py`), checked by `gob_check.py` and exported to `models/production/`. The Plastic look tuner (`pnpm start:tools-plastic-tuner`) then gives each `.glb` its plastic look file. Details: [`models/README.md`](../models/README.md).
+
+## Running the project
+
+The repo is a pnpm monorepo: `pnpm start:game`, `pnpm start:tools-plastic-tuner`, `pnpm test`, `pnpm build` from the root ([README](../README.md#getting-started)). A new tool gets its own folder in `tools/`.
+
+## Several threads, one PR
+
+Threads often stack: a thread branches from another thread's PR (the tuner on the tractor PR, the farmhouse on the tuner). When Émilien asks for one PR, the coordinator merges the stacked branches into one `claude/…` branch, resolves conflicts keeping both sides' log entries, and closes the other PRs in its favour. Their branches are kept. On 2026-12-10 PRs 14 to 17 became PR 18 this way.
+
 ## Tuning the game live
 
 Every tunable value (gameplay, camera, lighting, materials, post-processing, audio) gets a control in the lil-gui debug panel, one folder per class, in the same PR that adds the value ([C7](../rules/dev.md#code)). Defaults stay in code or the config file; kept tweaks are copied back.
