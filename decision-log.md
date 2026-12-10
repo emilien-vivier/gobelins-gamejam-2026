@@ -102,3 +102,13 @@ A lighter version of the Adonis ecommerce template rules, picked one by one.
 - The carrot `PR_Carrot_A` is two objects, `_Root` and `_Top`, sharing one origin at the crown, so the game can pull the top off. The field reuses it (24 carrots, linked meshes).
 - Sizes are real-world: house 6 x 4.6 m, ridge about 5 m; cow about 2.4 m long; fences 2 m long and about 1 m tall; carrot 0.3 m root.
 - These are source models only. Game copies (triangle budget, palette textures, `.glb`) come after Émilien approves them.
+
+## 2026-12-10
+
+### Plastic look tuner in the repo
+- The Plastic look tuner artifact is now a dev tool in the repo, `game/tools/plastic-tuner/` (Émilien's request). It runs in the game's dev server (`pnpm dev`, then `/tools/plastic-tuner/`) with the game's own `PlasticLook` and `StudioLighting` on `WebGPURenderer`, so the tuned look is what the game draws. It lists every `.glb` in `models/production/`.
+- One look file per asset, named like its `.glb`: `game/src/materials/plastic/looks/<AssetName>.look.json` (e.g. `VH_Tractor_A.look.json`, the former `tractor.look.json`, values unchanged). They live with the game code, not next to the `.glb`, because `models/production/` holds generated files only (Claude's choice, to confirm with Émilien). The game reads them with `lookFor('<AssetName>')` (`materials/plastic/looks.ts`).
+- "Save to repo" in the tuner, and "save look to repo" in the game's debug GUI, write the look file through a small dev-server route (`game/tools/plastic-tuner/lookFilesPlugin.mjs`): no copy and paste. Dev only; a production build can't write files. The route refuses other sites and asset names that are not `PREFIX_Name_Variant`-like.
+- An asset with no look file gets a starter look: used palette cells with a near colour and gloss become one role (colour tolerance 0.12, gloss 0.05, both in the tuner GUI), named after the colour (`c_b8322a`), starting from the `.glb`'s own roughness, metalness and coat; global gloss and lighting are copied from an existing look. On the tractor this finds the same 8 parts as the hand-made grid (Claude's choice, to confirm).
+- The route is plain JavaScript (`.mjs`) because the game has no Node type definitions; adding `@types/node` would let it be TypeScript (dependency, so Émilien's call, rule C4).
+- Dropped from the artifact: the clearcoat vs cheap benchmark (it relied on WebGL `readPixels`; the C key still toggles cheap mode). The look's `scene` block (lighting) stays per asset in the file, but the game still lights the whole scene with the tractor's; how several assets share lighting is open.

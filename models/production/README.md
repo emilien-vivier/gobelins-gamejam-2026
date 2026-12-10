@@ -31,4 +31,4 @@ import tractorUrl from '../../../models/production/vehicles/VH_Tractor_A.glb?url
 { name: 'tractor', type: 'GLTFModel', path: [tractorUrl] }
 ```
 
-Once loaded, the model is in `ressources.items.tractor.scene`. Add it to the scene, then set its position and rotation (around Y) there, never by changing the file. For the plastic gloss, apply a `PlasticLook` (`game/src/materials/plastic/`) with the asset's look file; see `game/src/objects/tractor/Tractor.ts`.
+Once loaded, the model is in `ressources.items.tractor.scene`. Add it to the scene, then set its position and rotation (around Y) there, never by changing the file. For the plastic gloss, apply a `PlasticLook` (`game/src/materials/plastic/`) with the asset's look file, `lookFor('<AssetName>')`; see `game/src/objects/tractor/Tractor.ts`. Look files live in `game/src/materials/plastic/looks/<AssetName>.look.json`, not here (this folder is generated only). Make or tune one with the Plastic look tuner (`pnpm dev` in `game/`, then `/tools/plastic-tuner/`; see `game/README.md`): it lists every `.glb` of this folder.

@@ -1,6 +1,5 @@
 import * as THREE from 'three/webgpu'
 import type GUI from 'lil-gui'
-import type Experience from '../../Experience'
 import { createStudioEnvScene } from '../../materials/plastic/studioEnv'
 import type { PlasticScene } from '../../materials/plastic/types'
 
@@ -30,18 +29,20 @@ export default class StudioLighting {
     public bounce = new THREE.DirectionalLight()
     public catcher: THREE.Mesh<THREE.PlaneGeometry, THREE.ShadowNodeMaterial>
 
-    private experience: Experience
+    private scene: THREE.Scene
     private settings: PlasticScene
     private pmrem: THREE.PMREMGenerator
     private envTarget: THREE.RenderTarget | null = null
     private envTimer = 0
     private disposed = false
 
-    /** `settings` is the look file's `scene` block, edited in place by the GUI. */
-    constructor(experience: Experience, settings: PlasticScene, ground: { width: number; depth: number }) {
-        this.experience = experience
+    /**
+     * `settings` is the look file's `scene` block, edited in place by the GUI. Takes the
+     * scene and renderer (not the Experience) so the Plastic look tuner can use it too.
+     */
+    constructor(scene: THREE.Scene, renderer: THREE.WebGPURenderer, settings: PlasticScene, ground: { width: number; depth: number }) {
+        this.scene = scene
         this.settings = settings
-        const scene = experience.scene
 
         const { sun, shadow } = this
         sun.castShadow = true
@@ -62,9 +63,9 @@ export default class StudioLighting {
         this.catcher.receiveShadow = true
         scene.add(this.catcher)
 
-        this.pmrem = new THREE.PMREMGenerator(experience.renderer.instance)
+        this.pmrem = new THREE.PMREMGenerator(renderer)
         // PMREM needs the WebGPU backend, which starts asynchronously.
-        experience.renderer.instance.init().then(() => this.rebuildEnv())
+        renderer.init().then(() => this.rebuildEnv())
         this.apply()
     }
 
@@ -76,7 +77,7 @@ export default class StudioLighting {
 
     public apply() {
         const s = this.settings
-        const scene = this.experience.scene
+        const scene = this.scene
         scene.environmentIntensity = s.envIntensity
         scene.environmentRotation.y = THREE.MathUtils.degToRad(s.envRotation)
 
@@ -110,7 +111,7 @@ export default class StudioLighting {
             object.geometry.dispose()
             object.material.dispose()
         })
-        this.experience.scene.environment = target.texture
+        this.scene.environment = target.texture
         this.envTarget?.dispose()
         this.envTarget = target
     }
@@ -158,7 +159,7 @@ export default class StudioLighting {
         this.catcher.geometry.dispose()
         this.catcher.material.dispose()
         this.catcher.removeFromParent()
-        if (this.experience.scene.environment === this.envTarget?.texture) this.experience.scene.environment = null
+        if (this.scene.environment === this.envTarget?.texture) this.scene.environment = null
         this.envTarget?.dispose()
         this.pmrem.dispose()
     }

@@ -77,4 +77,4 @@ The game copy has one material, `M_<Name>`, with small 256 px textures. Each par
 - `T_<Name>_Coat`: how much clear varnish each part has (red channel) and how sharp it is (green). Made when something is varnished.
 - `T_<Name>_Emissive`: what glows (headlights). Only made when something glows.
 
-The glossy plastic look is drawn by the game's code, not baked into the colours: three.js reads the Coat texture and adds the varnish and reflections. The slight translucency of the Blender render stays in Blender.
+The glossy plastic look is drawn by the game's code, not baked into the colours: three.js reads the Coat texture and adds the varnish and reflections. The slight translucency of the Blender render stays in Blender. Each `.glb` gets its gloss values in a look file, made and saved with the Plastic look tuner (`pnpm dev` in `game/`, then open `/tools/plastic-tuner/`; see [`game/README.md`](../game/README.md#tuning-a-look-the-plastic-look-tuner)).

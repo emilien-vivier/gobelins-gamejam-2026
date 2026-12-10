@@ -7,9 +7,8 @@ import { TERRAIN_CONFIG } from '../common/terrainConfig'
 import TerrainMask from '../objects/terrain/TerrainMask'
 import GrassField from '../objects/grass/GrassField'
 import StudioLighting from '../objects/lighting/StudioLighting'
-import Tractor from '../objects/tractor/Tractor'
-import tractorLook from '../materials/plastic/tractor.look.json'
-import type { PlasticLookConfig } from '../materials/plastic/types'
+import Tractor, { ASSET as TRACTOR_ASSET } from '../objects/tractor/Tractor'
+import { lookFor } from '../materials/plastic/looks'
 
 export default class TerrainWorld extends World {
     private experience: Experience
@@ -51,9 +50,9 @@ export default class TerrainWorld extends World {
         // The tractor is the first lit object. Its look file also holds the lighting it was
         // tuned under, so that lighting is the scene's (the grass and ground are unlit).
         // Placed at the centre for now: where it goes in the game is not decided yet.
-        this.tractor = new Tractor(experience.ressources.items.tractor, tractorLook as PlasticLookConfig)
+        this.tractor = new Tractor(experience.ressources.items.tractor, lookFor(TRACTOR_ASSET))
         scene.add(this.tractor.model)
-        this.lighting = new StudioLighting(experience, this.tractor.look.config.scene, TERRAIN_CONFIG)
+        this.lighting = new StudioLighting(scene, experience.renderer.instance, this.tractor.look.config.scene, TERRAIN_CONFIG)
         this.lighting.setTarget(this.tractor.model.position)
 
         this.gui = this.setupGui(experience.helpers.GUI)
