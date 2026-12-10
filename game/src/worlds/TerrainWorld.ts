@@ -6,21 +6,16 @@ import World from '../classes/World'
 import { TERRAIN_CONFIG } from '../common/terrainConfig'
 import TerrainMask from '../objects/terrain/TerrainMask'
 import GrassField from '../objects/grass/GrassField'
+import StudioLighting from '../objects/lighting/StudioLighting'
+import Tractor from '../objects/tractor/Tractor'
+import tractorLook from '../materials/plastic/tractor.look.json'
+import type { PlasticLookConfig } from '../materials/plastic/types'
 
 export default class TerrainWorld extends World {
-    // Lights stay for future lit objects; the grass and painted ground are unlit (see GrassField).
-    public lighting = {
-        ambientColor: '#ffffff',
-        ambientIntensity: 0.6,
-        sunColor: '#ffffff',
-        sunIntensity: 1.5,
-        sunPosition: new THREE.Vector3(4, 6, 3),
-    }
-
     private experience: Experience
     private ground: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicNodeMaterial>
-    private ambient: THREE.AmbientLight
-    private sun: THREE.DirectionalLight
+    private lighting: StudioLighting
+    private tractor: Tractor
     private plain: TerrainMask
     private grass: GrassField
     private gui: GUI
@@ -53,12 +48,13 @@ export default class TerrainWorld extends World {
         this.ground.receiveShadow = true
         scene.add(this.ground)
 
-        const { lighting } = this
-        this.ambient = new THREE.AmbientLight(lighting.ambientColor, lighting.ambientIntensity)
-        this.sun = new THREE.DirectionalLight(lighting.sunColor, lighting.sunIntensity)
-        this.sun.position.copy(lighting.sunPosition)
-        this.sun.castShadow = true
-        scene.add(this.ambient, this.sun)
+        // The tractor is the first lit object. Its look file also holds the lighting it was
+        // tuned under, so that lighting is the scene's (the grass and ground are unlit).
+        // Placed at the centre for now: where it goes in the game is not decided yet.
+        this.tractor = new Tractor(experience.ressources.items.tractor, tractorLook as PlasticLookConfig)
+        scene.add(this.tractor.model)
+        this.lighting = new StudioLighting(experience, this.tractor.look.config.scene, TERRAIN_CONFIG)
+        this.lighting.setTarget(this.tractor.model.position)
 
         this.gui = this.setupGui(experience.helpers.GUI)
     }
@@ -71,8 +67,8 @@ export default class TerrainWorld extends World {
         this.disposeObject(this.ground)
         this.grass.dispose()
         this.plain.dispose()
-        this.ambient.removeFromParent()
-        this.sun.removeFromParent()
+        this.tractor.dispose()
+        this.lighting.dispose()
         this.gui.destroy()
     }
 
@@ -86,15 +82,12 @@ export default class TerrainWorld extends World {
                 this.grass.scatter()
             })
 
-        const lights = folder.addFolder('lights')
-        const { lighting } = this
-        lights.addColor(lighting, 'ambientColor').name('ambient colour').onChange((c: string) => this.ambient.color.set(c))
-        lights.add(this.ambient, 'intensity', 0, 5, 0.01).name('ambient intensity')
-        lights.addColor(lighting, 'sunColor').name('sun colour').onChange((c: string) => this.sun.color.set(c))
-        lights.add(this.sun, 'intensity', 0, 10, 0.01).name('sun intensity')
-        lights.add(this.sun.position, 'x', -20, 20, 0.1).name('sun x')
-        lights.add(this.sun.position, 'y', 0, 20, 0.1).name('sun y')
-        lights.add(this.sun.position, 'z', -20, 20, 0.1).name('sun z')
+        const lights = this.lighting.addGui(folder)
+        this.tractor.addGui(folder, () => {
+            lights.controllersRecursive().forEach((controller) => controller.updateDisplay())
+            this.lighting.apply()
+            this.lighting.rebuildEnv()
+        })
         return folder
     }
 }

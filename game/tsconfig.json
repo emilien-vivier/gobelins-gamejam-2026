@@ -18,6 +18,7 @@
     "verbatimModuleSyntax": true,
     "moduleDetection": "force",
     "noEmit": true,
+    "resolveJsonModule": true,
     /* Linting */
     "strict": false,
     "noUnusedLocals": true,
