@@ -6,7 +6,7 @@ Arcade cabinet ("borne d'arcade") video game made for the Gobelins Game Jam 2026
 - **3D models:** made in [Blender](https://www.blender.org/), driven through the Blender MCP, exported as glTF 2.0 binary (`.glb`)
 - **Scale:** 1 Blender unit = 1 metre = 1 three.js unit
 
-> Status: early setup. The repo holds the folder structure, the rules and the decision log; no code or models yet.
+> Status: early development. The repo holds the rules, the decision log, the game (terrain, grass, plastic tractor), the Plastic look tuner and the first production models (tractor, farmhouse, three fences).
 
 ## Team
 

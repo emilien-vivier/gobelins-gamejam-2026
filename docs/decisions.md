@@ -19,6 +19,21 @@ Rules: [`rules/blender-models.md`](../rules/blender-models.md).
 - **A checker script (`gob_check.py`)** checks scale, transforms, origin, budget, naming, UVs and materials, then exports. It is planned at `models/scripts/`, not in the repo yet.
 - **Sources and exports apart:** `.blend` files in `models/source/<category>/`, exported `.glb` in `models/production/<category>/`.
 
+## Plastic look and materials
+
+Details: [`decision-log.md`](../decision-log.md#2026-12-10), [`packages/plastic/README.md`](../packages/plastic/README.md).
+
+- **The `.glb` stays simple, the gloss is drawn in three.js.** One material, a palette texture for colour and a baked coat map. *Why:* the code needs to know which parts are glossy, and the values can then be tuned live without re-exporting any model.
+- **Clearcoat is in the material, not in post-processing.** Post-processing was removed the day before; AgX tone mapping applies to the plastic materials only, so grass and ground keep their colours.
+- **Colours are baked, roles are tuned.** The game copy bakes colour (with a small per-object shift); a look file per asset maps palette cells to roles and holds the tuned values.
+- **A Plastic look tuner in the repo** (`tools/plastic-tuner/`) reads every `.glb` in `models/production/` and saves the look file straight into the repo. It reuses the game's own code, so what is tuned is what the game draws.
+- **Hero assets.** The tractor (14,330 triangles) and the farmhouse (14,229) go over their budgets on purpose, with Émilien's agreement; fences stay at about 400.
+
+## Repo structure
+
+- **pnpm monorepo:** `apps/game`, `tools/<name>`, `packages/<name>`. Each app starts alone from the root (`pnpm start:game`, `pnpm start:tools-plastic-tuner`). *Why:* the tuner and the game share code without copying it, and one lockfile and one catalog keep the same three.js everywhere.
+- **One PR for a day of connected work** when Émilien asks for it: PRs 14 to 17 became PR 18.
+
 ## Code quality
 
 Rules: [`rules/dev.md`](../rules/dev.md). They are a lighter version of an existing e-commerce template's rules, cherry-picked one by one for a game jam.
