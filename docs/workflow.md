@@ -30,7 +30,7 @@ How Projet Gob goes from an idea to code on `main`. This page explains the flow;
 
 ## 3D models with the Blender MCP
 
-Models are made in Blender, driven by Claude through the Blender MCP, with one asset per `.blend` file and one request per asset. The loop: brief (prefixed name, category, size in metres, references) → blockout at scale and approve the silhouette → detail in small steps → UV and material → run the checker until PASS → export `.glb` to `models/production/<category>/`. Details in [§10 of the Blender rules](../rules/blender-models.md#10-making-models-efficiently-with-the-blender-mcp).
+Models are made in Blender, driven by Claude through the Blender MCP, with one asset per `.blend` file and one request per asset. The loop: brief (prefixed name, category, size in metres, references) → blockout at scale and approve the silhouette → detail in small steps → UV and material → run the checker until PASS → export `.glb` to `models/production/<category>/`. The look (gloss, roles, lights) is then tuned per model in the [plastic look tuner](#tools-and-the-monorepo); how the material works is in [decisions](decisions.md#the-plastic-material). Details in [§10 of the Blender rules](../rules/blender-models.md#10-making-models-efficiently-with-the-blender-mcp).
 
 ## Tools and the monorepo
 

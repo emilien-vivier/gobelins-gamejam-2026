@@ -13,7 +13,7 @@ Related: [`decision-log.md`](../decision-log.md) is the short list of decisions 
 
 - [2026-12-08](2026-12-08.md): project kick-off, Notion page, first Blender model rules.
 - [2026-12-09](2026-12-09.md): repo, dev rules, game scaffold, CLAUDE.md, debug GUI and model-choice rules, tractor exploration, grass review and port, post-processing removed, team list, presentation docs, this journey.
-- [2026-12-10](2026-12-10.md): plastic tractor and its game copy, model pipeline docs, plastic look in the game, farm exploration set.
+- [2026-12-10](2026-12-10.md): plastic tractor and its game copy, model pipeline docs, plastic look and material pipeline, plastic look tuner, farmhouse and fences, pnpm monorepo, one PR for the day.
 
 ## Sources
 

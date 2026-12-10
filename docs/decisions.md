@@ -19,6 +19,16 @@ Rules: [`rules/blender-models.md`](../rules/blender-models.md).
 - **A checker script (`gob_check.py`)** checks scale, transforms, origin, budget, naming, UVs and materials, then exports. It is planned at `models/scripts/`, not in the repo yet.
 - **Sources and exports apart:** `.blend` files in `models/source/<category>/`, exported `.glb` in `models/production/<category>/`.
 
+## The plastic material
+
+Details: [journey 2026-12-10](../journey/2026-12-10.md#how-the-plastic-material-works), [`packages/plastic/README.md`](../packages/plastic/README.md).
+
+- **The gloss is drawn by three.js, not baked in Blender and not done in post-processing.** The `.glb` keeps one simple material; a `MeshPhysicalMaterial` adds clearcoat, sheen and a studio environment. *Why:* the cabinet's budget is fixed, post-processing cannot tell glossy paint from rubber, and the code can switch to a cheaper mode.
+- **A baked palette plus a fourth, coat texture (`T_<Name>_Coat`).** Blender bakes one cell per part, and the coat texture gives each cell a starting coat weight and roughness, so the code knows which parts are glossy.
+- **Roles, not per-part values.** Palette cells map to roles (red paint, rubber...) and the roles hold the values, so tuning one role retunes every part that uses it.
+- **One look JSON per model** in `packages/plastic/src/looks/`, saved by the tuner or the debug GUI and committed like code. Every value is also in the debug GUI (C7).
+- **AgX tone mapping on the plastic only** (Claude's choice, to confirm): the renderer has none, and grass and ground keep their colours.
+
 ## Tools and monorepo
 
 - **A pnpm monorepo: `apps/`, `tools/`, `packages/`.** Each app starts alone (`pnpm start:game`, `pnpm start:tools-plastic-tuner`), and shared code lives once in `packages/` instead of being copied between the game and the tools. *Why:* the plastic tuner and the game must draw the same look, and one lockfile and one catalog of versions keep both on the same three.js.
