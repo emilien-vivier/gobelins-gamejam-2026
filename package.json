@@ -1,0 +1,13 @@
+{
+  "name": "gob",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start:game": "pnpm --filter @gob/game dev",
+    "start:tools-plastic-tuner": "pnpm --filter @gob/plastic-tuner dev",
+    "build": "pnpm -r build",
+    "build:game": "pnpm --filter @gob/game build",
+    "preview:game": "pnpm --filter @gob/game preview",
+    "test": "pnpm -r test"
+  }
+}

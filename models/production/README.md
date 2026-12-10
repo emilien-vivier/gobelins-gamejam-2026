@@ -28,11 +28,11 @@ Add a row for every new asset.
 
 ## Loading one in the game
 
-The game preloads assets listed in `game/src/common/sources.ts`. A `.glb` is imported straight from this folder with Vite's `?url` suffix, so it is never copied into `game/public/` (Vite serves it in dev and copies it into the build):
+The game preloads assets listed in `apps/game/src/common/sources.ts`. A `.glb` is imported straight from this folder with Vite's `?url` suffix, so it is never copied into `apps/game/public/` (Vite serves it in dev and copies it into the build):
 
 ```ts
-import tractorUrl from '../../../models/production/vehicles/VH_Tractor_A.glb?url'
+import tractorUrl from '../../../../models/production/vehicles/VH_Tractor_A.glb?url'
 { name: 'tractor', type: 'GLTFModel', path: [tractorUrl] }
 ```
 
-Once loaded, the model is in `ressources.items.tractor.scene`. Add it to the scene, then set its position and rotation (around Y) there, never by changing the file. For the plastic gloss, apply a `PlasticLook` (`game/src/materials/plastic/`) with the asset's look file, `lookFor('<AssetName>')`; see `game/src/objects/tractor/Tractor.ts`. Look files live in `game/src/materials/plastic/looks/<AssetName>.look.json`, not here (this folder is generated only). Make or tune one with the Plastic look tuner (`pnpm dev` in `game/`, then `/tools/plastic-tuner/`; see `game/README.md`): it lists every `.glb` of this folder.
+Once loaded, the model is in `ressources.items.tractor.scene`. Add it to the scene, then set its position and rotation (around Y) there, never by changing the file. For the plastic gloss, apply a `PlasticLook` (`@gob/plastic/PlasticLook`, in `packages/plastic/`) with the asset's look file, `lookFor('<AssetName>')`; see `apps/game/src/objects/tractor/Tractor.ts`. Look files live in `packages/plastic/src/looks/<AssetName>.look.json`, not here (this folder is generated only). Make or tune one with the Plastic look tuner (`pnpm start:tools-plastic-tuner` at the repo root; see `packages/plastic/README.md`): it lists every `.glb` of this folder.

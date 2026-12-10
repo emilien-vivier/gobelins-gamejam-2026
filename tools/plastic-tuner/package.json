@@ -1,0 +1,20 @@
+{
+  "name": "@gob/plastic-tuner",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build"
+  },
+  "devDependencies": {
+    "@types/three": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:"
+  },
+  "dependencies": {
+    "@gob/plastic": "workspace:*",
+    "lil-gui": "catalog:",
+    "three": "catalog:"
+  }
+}

@@ -38,5 +38,5 @@ Every tunable value (gameplay, camera, lighting, materials, post-processing, aud
 
 ## Testing
 
-- **Unit tests:** Vitest on pure logic only, next to the code in `game/` ([T1](../rules/dev.md#tests)).
+- **Unit tests:** Vitest on pure logic only, next to the code in its workspace (`apps/`, `tools/`, `packages/`) ([T1](../rules/dev.md#tests)).
 - **Bot playtests:** Python bots in `tests/` play the game and compare logs to check difficulty and balance without a person playing ([T2](../rules/dev.md#tests)).

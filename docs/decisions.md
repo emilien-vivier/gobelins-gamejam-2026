@@ -4,7 +4,7 @@ A presentation-friendly summary of [`decision-log.md`](../decision-log.md), grou
 
 ## The game
 
-- **An arcade cabinet game in three.js.** It runs in the browser on the cabinet, built with TypeScript and Vite ([C1](../rules/dev.md#code)). The scaffold uses `WebGPURenderer` with a WebGL2 fallback ([`game/README.md`](../game/README.md)).
+- **An arcade cabinet game in three.js.** It runs in the browser on the cabinet, built with TypeScript and Vite ([C1](../rules/dev.md#code)). The scaffold uses `WebGPURenderer` with a WebGL2 fallback ([`apps/game/README.md`](../apps/game/README.md)).
 - **Every decision is logged, dated, and never rewritten.** A change is a new bullet, so the history of how we got here stays readable.
 
 ## Blender and the art pipeline

@@ -10,11 +10,14 @@ Read the rules before working; this file only points to them and lists the conve
 - [`rules/blender-visual.md`](rules/blender-visual.md): visual rules for the Blender source (proportions, shapes, materials). The technical file wins for game assets.
 - [`decision-log.md`](decision-log.md): every project decision, dated. Check it before changing how something works.
 - [`models/README.md`](models/README.md): how a Blender source becomes a game `.glb`; [`models/production/CLAUDE.md`](models/production/CLAUDE.md): how to use those assets.
-- [`journey/`](journey/): what we did each day and how. [`README.md`](README.md): repo layout. [`game/README.md`](game/README.md): game code structure and commands.
+- [`journey/`](journey/): what we did each day and how. [`README.md`](README.md): repo layout. [`apps/game/README.md`](apps/game/README.md): game code structure and commands; [`packages/plastic/README.md`](packages/plastic/README.md): the plastic look and its tuner.
 
 ## Repo layout
 
-- `game/` game code (three.js, TypeScript, Vite, pnpm) 
+- pnpm monorepo (`pnpm-workspace.yaml`): run `pnpm install` once at the root, then `pnpm start:game`, `pnpm start:tools-<name>`, `pnpm test`, `pnpm build`
+- `apps/game/` game code (three.js, TypeScript, Vite)
+- `tools/<name>/` dev tools, one app each (e.g. `tools/plastic-tuner/`)
+- `packages/<name>/` code shared by the game and the tools (e.g. `packages/plastic/`: plastic look and look files)
 - `controller/` arcade controller code 
 - `models/source/` `.blend` files 
 - `models/production/` exported `.glb` the game loads 
@@ -34,6 +37,6 @@ Read the rules before working; this file only points to them and lists the conve
 - **English everywhere:** code, comments, docs, PRs and chat.
 - **Code:** TypeScript strict; match the surrounding code; comments explain why. Ask before adding a dependency. Tuning values (speeds, timings, scores, controls) live in one config file.
 - **Debug GUI (C7):** every tunable property (gameplay values, camera, lighting, materials, post-processing, audio) gets a control in the lil-gui panel (`experience.helpers.GUI`), in a folder per class. A feature that adds a tunable value adds its GUI control in the same PR.
-- **Tests:** Vitest on pure logic only, next to the code in `game/` (`pnpm test`). Hand-written expected values.
+- **Tests:** Vitest on pure logic only, next to the code in its workspace (`apps/`, `tools/`, `packages/`; `pnpm test` at the root runs them all). Hand-written expected values.
 - **Docs and decisions:** update docs in the same PR as the code, and add every new project decision to `decision-log.md` as a dated bullet.
 - **Journey (W4):** a PR that changes behaviour, rules or workflow also appends to today's `journey/YYYY-MM-DD.md` (neutral observer narrative: what was done, how, problems and fixes) and updates the docs it affects.

@@ -1,0 +1,16 @@
+# pnpm workspaces: each app or tool starts on its own from the repo root
+# (`pnpm start:game`, `pnpm start:tools-<name>`, see package.json).
+packages:
+  - apps/*
+  - tools/*
+  - packages/*
+
+# One version of each shared dependency for every workspace ("catalog:" in their package.json),
+# so the game and the tools always draw with the same three.js.
+catalog:
+  '@types/three': ^0.187.0
+  lil-gui: ^0.21.0
+  three: ^0.187.0
+  typescript: ~7.0.2
+  vite: ^8.4.2
+  vitest: ^5.1.2

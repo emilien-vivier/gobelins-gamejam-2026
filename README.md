@@ -17,6 +17,20 @@ Arcade cabinet ("borne d'arcade") video game made for the Gobelins Game Jam 2026
 - Adrien Levieux
 - Émilien Vivier
 
+## Getting started
+
+The repo is a pnpm monorepo. From the root:
+
+```bash
+pnpm install                      # once, installs every workspace
+pnpm start:game                   # the game, http://localhost:5173/
+pnpm start:tools-plastic-tuner    # the Plastic look tuner, http://localhost:5174/
+pnpm test                         # Vitest in every workspace
+pnpm build                        # production build of every app
+```
+
+A new tool goes in `tools/<name>/` with its own `package.json` (`"name": "@gob/<name>"`, a `dev` script) and a `start:tools-<name>` script in the root `package.json`. Code both the game and a tool need goes in `packages/`, never copied.
+
 ## Repository layout
 
 ```
@@ -32,7 +46,13 @@ models/                 3D assets
   source/                 .blend files and source textures, one asset per file
   production/             exported .glb files the game loads (generated, never edited)
   scripts/                build, check and export the game copies
-game/                   game source code (three.js)
+apps/
+  game/                   game source code (three.js), `pnpm start:game`
+tools/                  dev tools, each its own app, `pnpm start:tools-<name>`
+  plastic-tuner/          Plastic look tuner, `pnpm start:tools-plastic-tuner`
+packages/               code shared by the game and the tools
+  plastic/                PlasticLook, StudioLighting, look files (looks/<Asset>.look.json)
+pnpm-workspace.yaml     the pnpm workspaces and the shared dependency versions (catalog)
 controller/             arcade controller source code
 tests/                  Python scripts that play the game with bots and compare logs,
                         to test it autonomously (difficulty, balance)

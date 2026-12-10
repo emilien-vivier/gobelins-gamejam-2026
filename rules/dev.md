@@ -28,14 +28,14 @@ Status: agreed 2026-12-09. Every change to these rules is also recorded in [`dec
 - **C4 Ask before adding a dependency.**
 - **C5 No secrets in the repo.**
 - **C6 One home for tuning values:** speeds, timings, scores and controls live in one config file, never hard-coded in game code. Visual values (camera, lights, materials) live in the class that owns them, as named properties, never as inline literals.
-- **C7 Every tunable property is tweakable in the debug GUI.** Any value someone might want to adjust while playing is exposed in the lil-gui debug panel (`experience.helpers.GUI`, see `game/src/utils/Helpers.ts`): gameplay values from C6, camera, lighting, materials and shaders, post-processing, particles, audio levels. Each class adds its own folder (e.g. `addFolder('camera')`) next to the code that owns the values.
+- **C7 Every tunable property is tweakable in the debug GUI.** Any value someone might want to adjust while playing is exposed in the lil-gui debug panel (`experience.helpers.GUI`, see `apps/game/src/utils/Helpers.ts`): gameplay values from C6, camera, lighting, materials and shaders, post-processing, particles, audio levels. Each class adds its own folder (e.g. `addFolder('camera')`) next to the code that owns the values.
   - A feature PR that adds a tunable value adds its GUI control in the same PR. A value missing from the GUI is a bug.
   - Defaults still come from code or the config file (C6); the GUI only changes them live. When a tweak is kept, copy the value back into the code.
-  - The panel shows in dev (`pnpm dev`), and in a production build only with `#debug` in the URL; hidden by default on the cabinet. `H` toggles it.
+  - The panel shows in dev (`pnpm start:game`), and in a production build only with `#debug` in the URL; hidden by default on the cabinet. `H` toggles it.
 
 ## Tests
 
-- **T1 Test pure logic only** (scoring, collisions, timers) with Vitest, next to the code in `game/`. Expected values written by hand, no coverage goal; a flaky test is fixed or deleted.
+- **T1 Test pure logic only** (scoring, collisions, timers) with Vitest, next to the code in its workspace (`apps/`, `tools/` or `packages/`); `pnpm test` at the root runs every workspace. Expected values written by hand, no coverage goal; a flaky test is fixed or deleted.
 - **T2 Bot playtests in `tests/`:** Python scripts run bots that play the game, read the game's logs and compare runs, so difficulty and balance are checked without a person playing. The game writes structured logs the bots can read; a balance change comes with a bot run before and after.
 
 ## Agent workflow

@@ -1,0 +1,27 @@
+{
+  "name": "@gob/plastic",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Plastic look shared by the game and the tools: PlasticLook, StudioLighting, look files and the dev-server route that saves them.",
+  "exports": {
+    "./looks/*": "./src/looks/*",
+    "./vite": "./vite/lookFilesPlugin.mjs",
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "lil-gui": "catalog:",
+    "three": "catalog:"
+  },
+  "devDependencies": {
+    "@types/three": "catalog:",
+    "lil-gui": "catalog:",
+    "three": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}
