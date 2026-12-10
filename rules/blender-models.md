@@ -28,6 +28,7 @@ Arcade hardware is fixed, so we budget for the weakest target. Counts are triang
 | Weapon / pickup / small prop | 300 | 800 |
 | Medium prop (crate, barrel, tree) | 800 | 1,500 |
 | Large prop / building | 2,000 | 4,000 |
+| Hero building (e.g. the farmhouse) | 10,000 | 15,000 |
 | Environment tile / modular piece | 500 | 1,500 |
 | Whole visible scene | 150,000 | 250,000 |
 

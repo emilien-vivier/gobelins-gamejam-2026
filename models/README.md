@@ -74,7 +74,7 @@ What the house added (hundreds of small parts: 346 stones, 508 tiles, about 750 
 | `EN_` | environment piece | 500 | 1,500 |
 | `WP_` | weapon | 300 | 800 |
 
-Buildings have no prefix of their own: rules §2 gives a large prop or building 2,000 (max 4,000). The farmhouse `EN_House_A` is a hero piece like the tractor, so its build script checks it against the vehicle budget (10,000, max 15,000) until Émilien decides (2026-12-10).
+Buildings have no prefix of their own: rules §2 gives a large prop or building 2,000 (max 4,000). The farmhouse `EN_House_A` is a hero piece like the tractor, so its build script checks it against the vehicle budget (10,000, max 15,000) (Émilien, 2026-12-10).
 
 The whole scene should stay under 150,000 triangles. With about 25 assets planned, only the hero pieces (like the tractor, 14,330) should get near their hard max.
 
