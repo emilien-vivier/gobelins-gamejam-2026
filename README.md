@@ -25,6 +25,9 @@ rules/                  how we work (read these first)
   blender-visual.md       visual rules: proportions, shapes, materials in Blender
   dev.md                  git, PRs, code, tests, agents
 decision-log.md         every project decision, dated (game, code, 3D models)
+docs/                   presentation-friendly docs: workflow, key decisions, talk outline
+journey/                one log per day: what we did and how (Claude as observer)
+  sources/                how-it-was-made documents kept as history, not rules
 models/                 3D assets
   source/                 .blend files and source textures, one asset per file
   production/             exported .glb files the game loads
@@ -79,3 +82,5 @@ Then: blockout at scale and approve the silhouette, detail in small steps, UV an
 
 - Git, pull request, code and test rules: [`rules/dev.md`](rules/dev.md).
 - Any decision about the game, the code or the models goes in [`decision-log.md`](decision-log.md) as a dated bullet.
+- For the presentation: [`docs/workflow.md`](docs/workflow.md) (how humans and Claude agents work together), [`docs/decisions.md`](docs/decisions.md) (key decisions and why), [`docs/presentation-outline.md`](docs/presentation-outline.md) (talking points).
+- The project history, day by day, is in [`journey/`](journey/README.md). Every PR that changes behaviour, rules or workflow adds to today's log and updates the docs it affects ([W4](rules/dev.md#agent-workflow)).

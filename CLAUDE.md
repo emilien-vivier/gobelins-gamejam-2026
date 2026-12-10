@@ -9,7 +9,7 @@ Read the rules before working; this file only points to them and lists the conve
 - [`rules/blender-models.md`](rules/blender-models.md): technical rules for every 3D model and its `.glb` export.
 - [`rules/blender-visual.md`](rules/blender-visual.md): visual rules for the Blender source (proportions, shapes, materials). The technical file wins for game assets.
 - [`decision-log.md`](decision-log.md): every project decision, dated. Check it before changing how something works.
-- [`README.md`](README.md): repo layout. [`game/README.md`](game/README.md): game code structure and commands.
+- [`journey/`](journey/): what we did each day and how. [`README.md`](README.md): repo layout. [`game/README.md`](game/README.md): game code structure and commands.
 
 ## Repo layout
 
@@ -19,7 +19,8 @@ Read the rules before working; this file only points to them and lists the conve
 - `models/production/` exported `.glb` the game loads 
 - `tests/` Python bot playtests 
 - `exploration/` prototypes 
--`rules/` the rules
+- `rules/` the rules
+- `journey/` daily history logs
 
 ## Key conventions
 
@@ -34,3 +35,4 @@ Read the rules before working; this file only points to them and lists the conve
 - **Debug GUI (C7):** every tunable property (gameplay values, camera, lighting, materials, post-processing, audio) gets a control in the lil-gui panel (`experience.helpers.GUI`), in a folder per class. A feature that adds a tunable value adds its GUI control in the same PR.
 - **Tests:** Vitest on pure logic only, next to the code in `game/` (`pnpm test`). Hand-written expected values.
 - **Docs and decisions:** update docs in the same PR as the code, and add every new project decision to `decision-log.md` as a dated bullet.
+- **Journey (W4):** a PR that changes behaviour, rules or workflow also appends to today's `journey/YYYY-MM-DD.md` (neutral observer narrative: what was done, how, problems and fixes) and updates the docs it affects.
