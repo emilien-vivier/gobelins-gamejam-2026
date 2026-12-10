@@ -26,6 +26,21 @@ settings (all optional):
                    edges from sharp_angle instead.
     sharp_angle    edges sharper than this get split normals (deg), default 50
     bevel_keep     {name prefix: segments} parts whose bevels keep more segments
+                   (0 removes the bevel, for small parts that get a collapse)
+    share_cells    False (default): one palette cell per part. True: parts whose
+                   baked values are the same share a cell, for assets with more
+                   parts than the 256 cells (a house with hundreds of stones).
+                   Each cell is then one material shade, which also makes the
+                   look file's cell-to-role map easy to fill.
+    shades         with share_cells, the per-part colour variation is rounded
+                   to this many shades per material, default 4
+    cull_hidden    0 (default): off. A distance in metres: delete the faces that
+                   have another surface closer than that straight in front of
+                   them (backs of stones on a wall, undersides of stacked tiles)
+    cull_faces     {name prefix: ("down", t) or ("inward", t)}: delete the faces
+                   of those parts that point down (normal z < -t) or towards
+                   the asset's vertical axis (dot < -t). For faces a camera
+                   above the ground never sees
     coat           True (default): also bake each part's clear coat into
                    T_<label>_Coat (R = coat weight, G = coat roughness) and wire
                    it to the material's Coat, so the .glb carries the glTF
@@ -50,7 +65,7 @@ def _principled(mat):
     return None
 
 
-def _role(mat, part_name):
+def _role(mat, part_name, shades=0):
     """Base colour (linear, variation applied), roughness, metallic, emission."""
     p = _principled(mat)
     nt = mat.node_tree
@@ -58,22 +73,62 @@ def _role(mat, part_name):
     lo, hi = 1.0, 1.0
     for n in nt.nodes:
         if n.type == 'HUE_SAT' and n.outputs[0].is_linked:
-            col = tuple(n.inputs["Color"].default_value[:3])
+            v = n.inputs["Value"]
+            if v.is_linked and v.links[0].from_node.type == 'MAP_RANGE':
+                mr = v.links[0].from_node
+                lo, hi = mr.inputs["To Min"].default_value, mr.inputs["To Max"].default_value
+            src = n.inputs["Color"]
+            if src.is_linked and src.links[0].from_node.type == 'VALTORGB':
+                # A noise-driven colour ramp: bake its middle colour, the
+                # average the noise gives over a part.
+                col = tuple(src.links[0].from_node.color_ramp.evaluate(0.5)[:3])
+            else:
+                col = tuple(src.default_value[:3])
         if n.type == 'RGB':
             col = col or tuple(n.outputs[0].default_value[:3])
-        if n.type == 'MAP_RANGE':
+        if n.type == 'MAP_RANGE' and lo == hi == 1.0 and n.outputs[0].is_linked and \
+                n.outputs[0].links[0].to_node.type == 'HUE_SAT':
             lo, hi = n.inputs["To Min"].default_value, n.inputs["To Max"].default_value
     if col is None:
         col = tuple(p.inputs["Base Color"].default_value[:3])
     r = (zlib.crc32(part_name.encode()) % 1000) / 999.0
+    if shades > 1:   # a few shades only, so parts can share palette cells
+        r = min(shades - 1, int(r * shades)) / (shades - 1)
     var = lo + (hi - lo) * r
     base = tuple(min(1.0, c * var) for c in col)
     emis = (0.0, 0.0, 0.0)
     if p.inputs["Emission Strength"].default_value > 0:
-        e = p.inputs["Emission Color"].default_value
+        # An emission wired to the base colour glows in the part's own colour.
+        e = base if p.inputs["Emission Color"].is_linked else p.inputs["Emission Color"].default_value
         emis = tuple(min(1.0, e[i] * p.inputs["Emission Strength"].default_value) for i in range(3))
     coat = (p.inputs["Coat Weight"].default_value, p.inputs["Coat Roughness"].default_value)
     return base, p.inputs["Roughness"].default_value, p.inputs["Metallic"].default_value, emis, coat
+
+
+def _cull_faces(me, rule, axis):
+    """Delete the faces of one part that the camera never sees (section 3).
+
+    rule is ("down", t): faces whose normal points down (z < -t), such as the
+    undersides of roof tiles; or ("inward", t): faces that point towards the
+    asset's vertical axis, such as the backs of stones against a wall.
+    """
+    kind, t = rule
+    bm = bmesh.new(); bm.from_mesh(me)
+    dead = []
+    for f in bm.faces:
+        n = f.normal
+        if kind == "down":
+            hide = n.z < -t
+        else:
+            out = f.calc_center_median() - axis
+            out.z = 0
+            hide = out.length > 1e-6 and n.dot(out.normalized()) < -t
+        if hide:
+            dead.append(f)
+    if dead:
+        bmesh.ops.delete(bm, geom=dead, context='FACES')
+        bm.to_mesh(me)
+    bm.free()
 
 
 def _image(name, cols, srgb, path):
@@ -101,26 +156,31 @@ def _image(name, cols, srgb, path):
 
 
 def game_copy(parts, obj_name, label, tex_dir, settings=None):
-    s = dict(bevel_min=0.02, bevel_segments=2, decimate={}, sharp_angle=50, bevel_keep={}, coat=True)
+    s = dict(bevel_min=0.02, bevel_segments=2, decimate={}, sharp_angle=50, bevel_keep={}, coat=True,
+             share_cells=False, shades=4, cull_hidden=0.0, cull_faces={})
     s.update(settings or {})
     exp = bpy.data.collections.get("EXPORT") or bpy.data.collections.new("EXPORT")
     if exp.name not in bpy.context.scene.collection.children:
         bpy.context.scene.collection.children.link(exp)
     parts = sorted([o for o in parts if o.type == 'MESH' and o.data.materials], key=lambda o: o.name)
-    if len(parts) > PER_ROW * PER_ROW:
-        raise ValueError("more parts than palette cells")
+    if len(parts) > PER_ROW * PER_ROW and not s.get("share_cells"):
+        raise ValueError("more parts than palette cells: use share_cells")
     base, orm, emis, tmp, per_part, coats = [], [], [], [], {}, []
-    dg = bpy.context.evaluated_depsgraph_get()
-    for i, src in enumerate(parts):
+    cells, cell_names = {}, []
+    # Pass 1: copy every part and set its reduction modifiers. The depsgraph
+    # is evaluated once for all copies (once per part is quadratic on assets
+    # with thousands of parts).
+    copies = []
+    for src in parts:
         o = src.copy()
         o.data = src.data.copy()
         exp.objects.link(o)
         for m in list(o.modifiers):
             if m.type == 'BEVEL':
-                if m.width < s["bevel_min"]:
+                segs = next((v for k, v in s["bevel_keep"].items() if src.name.startswith(k)), s["bevel_segments"])
+                if m.width < s["bevel_min"] or segs == 0:
                     o.modifiers.remove(m)
                 else:
-                    segs = next((v for k, v in s["bevel_keep"].items() if src.name.startswith(k)), s["bevel_segments"])
                     m.segments = min(m.segments, segs)
         decimated = False
         for prefix, mode in s["decimate"].items():
@@ -141,19 +201,47 @@ def game_copy(parts, obj_name, label, tex_dir, settings=None):
                         m.harden_normals = False
                 decimated = True
                 break
-        dg = bpy.context.evaluated_depsgraph_get()
+        copies.append((src, o, decimated))
+    # Pass 2: one mesh per part, UVs on its palette cell.
+    dg = bpy.context.evaluated_depsgraph_get()
+    axis = None
+    if s["cull_faces"]:   # the asset's vertical axis, for "inward"
+        pts = [o.matrix_world @ Vector(c) for _, o, _ in copies for c in o.bound_box]
+        axis = Vector(((min(p.x for p in pts) + max(p.x for p in pts)) / 2,
+                       (min(p.y for p in pts) + max(p.y for p in pts)) / 2, 0))
+    for src, o, decimated in copies:
         me = bpy.data.meshes.new_from_object(o.evaluated_get(dg))
         me.transform(o.matrix_world)
-        mat = src.data.materials[0]
-        b, rough, metal, e, c = _role(mat, src.name)
-        base.append(b); orm.append((1.0, rough, metal)); emis.append(e); coats.append((c[0], c[1], 0.0))
+        rule = next((v for k, v in s["cull_faces"].items() if src.name.startswith(k)), None)
+        if rule:
+            _cull_faces(me, rule, axis)
+        # One cell per material slot (most parts have one; a flower has
+        # petals, a heart and a stem).
+        slot_cells = []
+        for k, mat in enumerate(src.data.materials):
+            if mat is None:
+                slot_cells.append(slot_cells[0] if slot_cells else 0)
+                continue
+            b, rough, metal, e, c = _role(mat, src.name, s["shades"] if s.get("share_cells") else 0)
+            key = tuple(round(v, 4) for v in (*b, rough, metal, *e, *c)) if s.get("share_cells") else (src.name, k)
+            if key not in cells:
+                cells[key] = len(base)
+                cell_names.append("%s %s" % (mat.name, src.name))
+                base.append(b); orm.append((1.0, rough, metal)); emis.append(e); coats.append((c[0], c[1], 0.0))
+                if len(base) > PER_ROW * PER_ROW:
+                    raise ValueError("more shades than palette cells")
+            slot_cells.append(cells[key])
         for uvl in list(me.uv_layers):
             me.uv_layers.remove(uvl)
         uv = me.uv_layers.new(name="UVMap")
-        cx = (i % PER_ROW + 0.5) * CELL / TEX
-        cy = (i // PER_ROW + 0.5) * CELL / TEX
-        for l in uv.data:
-            l.uv = (cx, cy)
+        uvs = [0.0] * (2 * len(me.loops))
+        for poly in me.polygons:
+            cell = slot_cells[min(poly.material_index, len(slot_cells) - 1)]
+            cx = (cell % PER_ROW + 0.5) * CELL / TEX
+            cy = (cell // PER_ROW + 0.5) * CELL / TEX
+            for li in range(poly.loop_start, poly.loop_start + poly.loop_total):
+                uvs[2 * li] = cx; uvs[2 * li + 1] = cy
+        uv.data.foreach_set("uv", uvs)
         me.materials.clear()
         if decimated and me.has_custom_normals:
             for a in list(me.attributes):
@@ -161,11 +249,11 @@ def game_copy(parts, obj_name, label, tex_dir, settings=None):
                     me.attributes.remove(me.attributes[a.name])
         if decimated or not me.has_custom_normals:
             me.set_sharp_from_angle(angle=radians(s["sharp_angle"]))
-        bpy.data.objects.remove(o)
         per_part[src.name] = sum(len(f.vertices) - 2 for f in me.polygons)
         t = bpy.data.objects.new(src.name + "_G", me)
         exp.objects.link(t)
         tmp.append(t)
+    bpy.data.batch_remove([o for _, o, _ in copies])
     old = bpy.data.objects.get(obj_name)
     if old:
         bpy.data.objects.remove(old)
@@ -191,6 +279,37 @@ def game_copy(parts, obj_name, label, tex_dir, settings=None):
     if dbl:
         bmesh.ops.remove_doubles(bm, verts=[bm.verts[i] for i in dbl], dist=0.0001)
         bm.to_mesh(me)
+    culled = 0
+    if s["cull_hidden"] > 0:
+        # Hidden faces (rules section 3): a face with another surface right
+        # in front of it (the back of a stone against the wall, the underside
+        # of a tile on the tile below) is never seen. Cast a short ray along
+        # each face normal and delete the faces that hit something.
+        from mathutils.bvhtree import BVHTree
+        bm.faces.ensure_lookup_table()
+        bvh = BVHTree.FromBMesh(bm)
+        dead = []
+        for f in bm.faces:
+            n = f.normal
+            if n.length < 0.5:
+                continue
+            # The centre and every corner (pulled 15 % towards the centre)
+            # must be covered: a big panel with one small part in front of it
+            # (a round window on a gable) stays.
+            c = f.calc_center_median()
+            pts = [c] + [v.co.lerp(c, 0.15) for v in f.verts]
+            covered = True
+            for pt in pts:
+                hit = bvh.ray_cast(pt + n * 1e-4, n, s["cull_hidden"])
+                if hit[0] is None or hit[2] == f.index:
+                    covered = False
+                    break
+            if covered:
+                dead.append(f)
+        culled = sum(len(f.verts) - 2 for f in dead)
+        if dead:
+            bmesh.ops.delete(bm, geom=dead, context='FACES')
+            bm.to_mesh(me)
     loose = [v for v in bm.verts if not v.link_faces]
     bm.free()
     xs = [v.co.x for v in me.vertices]; ys = [v.co.y for v in me.vertices]; zs = [v.co.z for v in me.vertices]
@@ -227,5 +346,5 @@ def game_copy(parts, obj_name, label, tex_dir, settings=None):
         nt.links.new(sc.outputs[0], p.inputs["Coat Weight"])
         nt.links.new(sc.outputs[1], p.inputs["Coat Roughness"])
     me.materials.append(m)
-    return {"parts": len(parts), "tris": sum(len(f.vertices) - 2 for f in me.polygons),
-            "offset": [round(v, 4) for v in off], "loose": len(loose), "per_part": per_part}
+    return {"parts": len(parts), "cells": cell_names, "tris": sum(len(f.vertices) - 2 for f in me.polygons),
+            "offset": [round(v, 4) for v in off], "culled": culled, "loose": len(loose), "per_part": per_part}
