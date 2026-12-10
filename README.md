@@ -27,7 +27,8 @@ rules/                  how we work (read these first)
 decision-log.md         every project decision, dated (game, code, 3D models)
 models/                 3D assets
   source/                 .blend files and source textures, one asset per file
-  production/             exported .glb files the game loads
+  production/             exported .glb files the game loads (generated, never edited)
+  scripts/                build, check and export the game copies
 game/                   game source code (three.js)
 controller/             arcade controller source code
 tests/                  Python scripts that play the game with bots and compare logs,
@@ -35,7 +36,7 @@ tests/                  Python scripts that play the game with bots and compare 
 exploration/            prototypes and experiments
 ```
 
-Asset subfolders in `models/source/` and `models/production/`: `characters/ props/ environment/ weapons/ fx/`.
+Asset subfolders in `models/source/` and `models/production/`: `characters/ props/ environment/ weapons/ fx/ vehicles/`.
 
 ## 3D models: the short version
 
@@ -57,15 +58,7 @@ The visual rules (proportions, shapes, materials) are in [`rules/blender-visual.
 
 ### Checking and exporting a model
 
-The checker script (`models/scripts/gob_check.py`) is not in the repo yet. Once added, run it in Blender's Scripting tab or through the Blender MCP:
-
-```python
-exec(open("/path/to/repo/models/scripts/gob_check.py").read())
-report = gob_check()                                                     # check only
-report = gob_check(export_dir="/path/to/repo/models/production/props")  # check, and export if PASS
-```
-
-The script checks scale, transforms, origin, triangle count against the budget, naming, UV map, materials and non-manifold geometry.
+Each model has a game copy built from its Blender source by a script, which also checks it and exports the `.glb`. How it works, how to rerun it and how to make one for a new asset: [`models/README.md`](models/README.md). How the game loads the exported files: [`models/production/README.md`](models/production/README.md).
 
 ### Working with the Blender MCP
 

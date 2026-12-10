@@ -3,6 +3,8 @@
 Version 1.0, 2026-12-09, by Émilien. How a model **looks** in the Blender source: proportions, shapes and materials.
 The technical and realtime rules (scale, budgets, naming, UVs, export) are in [`blender-models.md`](blender-models.md). Its §12 says what the game export copy does where these rules can't run in three.js; for game assets, the technical file wins where the two conflict. Camera view and screen orientation are still to be decided.
 
+**Target look:** the plastic toy style in [`blender-visual-plastic.md`](blender-visual-plastic.md) (Émilien, 2026-12-09). Where the two files differ (proportions, bevels, materials), the plastic file wins; this file stays the base for anything it doesn't cover.
+
 ## Proportions
 
 1. Start from one real reference of the object and note its real dimensions in metres. Model at scale 1.0, front facing −Y, up is +Z, origin on the ground at the centre ([technical §1, §7](blender-models.md)).
