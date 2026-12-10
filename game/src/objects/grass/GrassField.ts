@@ -59,11 +59,11 @@ const srgbVector = (hex: string, target = new THREE.Vector3()) => {
 export default class GrassField extends THREE.Mesh<THREE.InstancedBufferGeometry, THREE.MeshBasicNodeMaterial> {
     // Placement (dev rule C6: visual values as named properties of the owning class).
     public scatterParams: Omit<ScatterOptions, 'width' | 'depth'> = {
-        perSquareMetre: 48,
+        perSquareMetre: 12,
         bunchRange: 0.5,
         bunchScale: 0.35,
         flowerMix: 0.5,
-        bladeSize: 0.56,
+        bladeSize: 0.8,
         rootSink: 0.02,
         seed: 500,
     }

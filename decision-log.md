@@ -102,6 +102,7 @@ A lighter version of the Adonis ecommerce template rules, picked one by one.
 - The carrot `PR_Carrot_A` is two objects, `_Root` and `_Top`, sharing one origin at the crown, so the game can pull the top off. The field reuses it (24 carrots, linked meshes).
 - Sizes are real-world: house 6 x 4.6 m, ridge about 5 m; cow about 2.4 m long; fences 2 m long and about 1 m tall; carrot 0.3 m root.
 - These are source models only. Game copies (triangle budget, palette textures, `.glb`) come after Émilien approves them.
+- The terrain plane is now 96 x 60 m (was 16 x 10) for a big zoom-out feel; default camera moved to (18, 14, 24), far plane 400, grass default 12 clumps per m² at clump size 0.8 so the count stays reasonable. Size lives in `TERRAIN_CONFIG`; grass, mask, ground and shadow catcher all follow it (Émilien's request, 2026-12-10).
 
 ## 2026-12-10
 
