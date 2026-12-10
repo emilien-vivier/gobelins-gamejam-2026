@@ -103,3 +103,13 @@ A lighter version of the Adonis ecommerce template rules, picked one by one.
 - Sizes are real-world: house 6 x 4.6 m, ridge about 5 m; cow about 2.4 m long; fences 2 m long and about 1 m tall; carrot 0.3 m root.
 - These are source models only. Game copies (triangle budget, palette textures, `.glb`) come after Émilien approves them.
 - The terrain plane is now 96 x 60 m (was 16 x 10) for a big zoom-out feel; default camera moved to (18, 14, 24), far plane 400, grass default 12 clumps per m² at clump size 0.8 so the count stays reasonable. Size lives in `TERRAIN_CONFIG`; grass, mask, ground and shadow catcher all follow it (Émilien's request, 2026-12-10).
+
+## 2026-12-10
+
+### 3D models: farmhouse and fences game copies
+- Émilien asked to prepare the house and the three fences for production like the tractor (2026-12-10). Sources copied from `exploration/` (untouched) to `models/source/environment/EN_House_A.blend` and `models/source/props/PR_Fence_A.blend`, `_B`, `_C`; the source collection is renamed `SOURCE`.
+- Names (Claude's choices, to confirm): the house is `EN_House_A` in `environment/` (a building, not a modular piece, so its origin is at the bottom centre per §7); the fences are `PR_Fence_A`, `_B`, `_C` in `props/`, as the models README already suggested.
+- House budget (Claude's choice, to confirm with Émilien): rules §2 gives a building 2,000 (max 4,000), but the source is 165,000 triangles in 2,400 parts and 4,000 would mean dropping the modelled stones and tiles. The game copy is 14,229 triangles and checked against the vehicle budget (10,000, max 15,000), as a hero piece like the tractor.
+- The house game copy is the building only: the garden (grass, ground flowers, bushes, the path slabs) stays out; the game places its own scenery. The window-box flowers and a third of the ivy stay.
+- Fences: nothing reduced (376 to 392 triangles, under the prop target of 800); their 6 mm bevels stay at one segment.
+- `gob_game_copy.py` gains `share_cells` and `shades` (parts of one material share palette cells, 4 shades of variation per material), one cell per material slot (multi-material parts such as flowers), colours read from noise colour ramps, `cull_faces` and `cull_hidden` (delete faces a camera above the ground never sees), and evaluates the scene once instead of once per part. The tractor rebuilds to the same 14,330 triangles and byte-identical textures.
