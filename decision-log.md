@@ -68,3 +68,12 @@ A lighter version of the Adonis ecommerce template rules, picked one by one.
 - Docs for the presentation (Émilien, 2026-12-09): decisions and workflows are explained in `docs/` ([`workflow.md`](docs/workflow.md), [`decisions.md`](docs/decisions.md), [`presentation-outline.md`](docs/presentation-outline.md)). They summarise and link to `rules/` and this log, which stay the source of truth.
 - W4 (Émilien, 2026-12-09): the docs, workflow and history are kept up to date automatically. A [`journey/`](journey/) folder holds one log per day (what we did and how), written by Claude as a neutral observer. Every PR that changes behaviour, rules or workflow appends to today's log and updates the docs it affects.
 - Tractor workflow (Émilien, 2026-12-09): the Blender workflow and style guide used to make the tractor exploration models is kept as history in [`journey/sources/tractor-workflow.md`](journey/sources/tractor-workflow.md). It is not merged into `rules/blender-models.md`.
+
+### 3D models: visual rules
+- Émilien's visual rules (proportions, shapes and details, materials) are the standard for the Blender source, in their own file [`rules/blender-visual.md`](rules/blender-visual.md). [`rules/blender-models.md`](rules/blender-models.md) stays the technical and game-export file and wins for game assets where they conflict (Émilien, 2026-12-09).
+- Game assets come from a separate, lighter export copy of the Blender source (section 12 of the technical rules).
+- Materials: the five roles (main paint, accent paint, dark structure, bare metal, matte soft) stay in Blender for the look; the game export bakes colour, including the per-object random variation, into one palette/atlas `BaseColor` texture plus a packed `ORM` texture, one material per model (two at most), no procedural nodes (Émilien, 2026-12-09).
+- Coat is dropped in the game export (it needs `MeshPhysicalMaterial` and a second material); subsurface and specular IOR level are Blender only, as they don't export.
+- Game export copy: 1 bevel segment, rods 8 sides, 16 to 32 sides only on round parts the camera sees. New Vehicle budget: 8,000 to 10,000 triangles, hard max 15,000, prefix `VH_` (Émilien accepted the budget, 2026-12-09; the `VH_` prefix is Claude's proposal).
+- Material names stay `M_Name`, no `I_` version prefix (Émilien, 2026-12-09).
+- Shading is smooth (Auto Smooth with beveled, hardened normals), not flat.

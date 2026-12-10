@@ -21,7 +21,8 @@ Arcade cabinet ("borne d'arcade") video game made for the Gobelins Game Jam 2026
 
 ```
 rules/                  how we work (read these first)
-  blender-models.md       technical rules for every 3D model
+  blender-models.md       technical rules for every 3D model and its game export
+  blender-visual.md       visual rules: proportions, shapes, materials in Blender
   dev.md                  git, PRs, code, tests, agents
 decision-log.md         every project decision, dated (game, code, 3D models)
 docs/                   presentation-friendly docs: workflow, key decisions, talk outline
@@ -49,13 +50,13 @@ The full rules are in [`rules/blender-models.md`](rules/blender-models.md). The 
 | Orientation | Model with Z up and the front facing −Y. Export with **+Y Up**; the model then faces +Z in three.js. |
 | Transforms | Apply all transforms before export: scale (1, 1, 1), rotation (0, 0, 0), object at world origin. |
 | Origin | Bottom centre for characters and props, hinge or axis for moving parts, grip for weapons. |
-| Naming | `PREFIX_Name_Variant` in PascalCase ASCII. Prefixes: `CH_` `PR_` `EN_` `WP_` `FX_` `UI_` `COL_` `REF_`. Object, mesh and file share the name. |
-| Polycount | e.g. player 3,000 tris, enemy 1,500, medium prop 800. Whole scene under 150,000 tris and 150 draw calls. |
-| Materials | Principled BSDF only, one material per model when possible, power-of-two PNG textures, no alpha blend. |
+| Naming | `PREFIX_Name_Variant` in PascalCase ASCII. Prefixes: `CH_` `PR_` `VH_` `EN_` `WP_` `FX_` `UI_` `COL_` `REF_`. Object, mesh and file share the name. |
+| Polycount | e.g. player 3,000 tris, enemy 1,500, medium prop 800, vehicle 8,000 to 10,000. Whole scene under 150,000 tris and 150 draw calls. |
+| Materials | Principled BSDF only. Five material roles in the Blender source, baked into one palette `BaseColor` + `ORM` texture and one material per model for the game. Power-of-two PNG textures, no alpha blend. |
 | UVs | Exactly one UV map, named `UVMap`. |
 | Export | `.glb`, selected objects or the `EXPORT` collection only, modifiers applied, no cameras or lights. Compression (KTX2, Meshopt/Draco) happens in the build, not in Blender. |
 
-Design rules (art style, colours, camera view, screen orientation) are still to come and will be added to section 11 of [the Blender rules](rules/blender-models.md).
+The visual rules (proportions, shapes, materials) are in [`rules/blender-visual.md`](rules/blender-visual.md). They describe the Blender source; the game gets a lighter export copy (section 12 of [the Blender rules](rules/blender-models.md)). Camera view and screen orientation are still to come.
 
 ### Checking and exporting a model
 
