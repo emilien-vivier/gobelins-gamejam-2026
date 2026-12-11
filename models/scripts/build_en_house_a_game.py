@@ -4,8 +4,9 @@ Runs headless, so it never touches the Blender session someone has open:
 
     Blender -b models/source/environment/EN_House_A.blend --python models/scripts/build_en_house_a_game.py
 
-The source (collection SOURCE, from exploration/house/maison_plastique.blend)
-is about 165,000 triangles in 2,400 parts: every stone, tile and ivy leaf is
+The source (collection SOURCE, first copied from
+exploration/house/maison_plastique.blend; models/source/ is now the source
+of truth) is about 165,000 triangles in 2,400 parts: every stone, tile and ivy leaf is
 its own object. Reduction plan (rules/blender-models.md section 12):
 - Only the building goes to the game. The garden (grass, flowers, ground,
   collection Jardin), the flowers at the foot of the walls, the bushes and the

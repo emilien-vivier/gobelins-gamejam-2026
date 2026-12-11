@@ -130,3 +130,8 @@ A lighter version of the Adonis ecommerce template rules, picked one by one.
 - Shared dependency versions (three, @types/three, lil-gui, vite, vitest, typescript) live once in the pnpm catalog of `pnpm-workspace.yaml`, so the game and the tools always use the same three.js. One lockfile at the root; resolved versions unchanged. No new dependency.
 - Tests stay next to the code, in each workspace (T1 updated); the plastic tests moved with the plastic code.
 - Émilien asked (2026-12-10) for one PR with everything: PR 14 (tractor, pipeline, docs, terrain scale), PR 15 (plastic look, already merged into PR 14's branch), PR 16 (plastic tuner), PR 17 (farmhouse and fences) and the monorepo are combined in one PR from Claude's branch; PRs 14, 16 and 17 are closed in its favour, their branches kept.
+
+### 3D models: `models/` is the source of truth
+- Émilien decided (2026-12-11): `models/source/` is the source of truth for model sources, not `exploration/`. Models are copied into `models/source/<category>/` and edited there from then on; `exploration/` keeps the originals as history and gets no new model sources ([`rules/blender-models.md`](rules/blender-models.md#9-folder-structure) §9).
+- The house, the fences and the plastic tractor were already in `models/source/`. The last exploration model, the realistic tractor `exploration/tractor/tracteur_realiste.blend`, is copied to `models/source/vehicles/VH_Tractor_B.blend` (name is Claude's choice, to confirm), as a source only, with no game copy. The `exploration/` files are kept, untouched.
+- The game copy scripts (`models/scripts/`) already read only `models/source/`; only their notes changed.

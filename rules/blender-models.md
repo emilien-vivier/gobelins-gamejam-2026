@@ -117,6 +117,8 @@ models/
   production/                 ← exported .glb (what three.js loads), same subfolders
 ```
 
+**`models/source/` is the source of truth for every model** (Émilien, 2026-12-11). A model's Blender source is saved and edited there, in `models/source/<category>/<Asset>.blend`, never in `exploration/`. A model made in `exploration/` is copied into `models/source/` once, and from then on only the `models/source/` copy changes; the `exploration/` file stays as history. The game copy scripts (`models/scripts/`) only read `models/source/`.
+
 The game loads models from `models/production/`; nothing in `production/` is edited by hand, it is always re-exported from `source/`.
 
 Inside every .blend: a collection `EXPORT` (what goes to the game) and a collection `WIP` (references, booleans, high-poly sources, never exported).
