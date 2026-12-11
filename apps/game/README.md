@@ -32,9 +32,11 @@ src/
   objects/
     tractor/           Tractor: the plastic tractor .glb with its plastic look and debug GUI
     grass/             painterly instanced grass (TSL port of exploration/grass): GrassField, scatter, atlas, noise nodes, palettes
+    cow/               Cows: the cows in the paddock, idle and walking to random points (herd.ts is the pure logic)
     paddock/           Paddocks: a fence paddock, the tractor and the house in three random blue-zone slots, from a seed drawn at start (layout.ts is the pure layout)
     terrain/           TerrainMask: which map pixels match a colour, as a texture + CPU lookup + its patches (regions)
   common/terrainConfig.ts  terrain size and map legend (plain and short-grass colours, tolerances)
+  common/cowConfig.ts  cow tuning: count, speeds, idle times, spacing, fence margin
   common/paddockConfig.ts  paddock tuning: blue zone colour, tractor angle, fence measurements, seed
   common/sources.ts    assets to preload (textures from /public, .glb straight from models/production/)
   utils/
