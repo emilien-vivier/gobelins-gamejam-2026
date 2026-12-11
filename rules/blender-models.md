@@ -181,3 +181,12 @@ Learned on `EN_House_A` (2026-12-10), a source of 2,400 small parts:
 - More parts than the 256 palette cells: parts of the same material share cells, with the colour variation rounded to 4 shades per material.
 - Delete the faces a camera above the ground never sees (§3): undersides of roof tiles, backs of wall stones.
 - Thin out foliage (keep one leaf in three) and leave the garden (grass, ground flowers, bushes, path) to the game.
+
+## 13. Compression: when and how
+
+Decided by Émilien, 2026-12-11.
+
+- **Never compress automatically while an asset is being worked on.** No decimate, dissolve, bevel reduction or other triangle cut runs on `.blend` source files during modelling or look work. The source stays full quality until the asset is approved.
+- **Compression happens at export, on request only.** When Émilien asks for a game copy, the export copy (§12) is made from the approved source. The source file itself is never reduced.
+- **Several versions to choose from.** Each compression produces a few levels (for example light, medium, heavy), each with its triangle count and a `.glb` file. Émilien picks one. The levels are previewed quickly in the GLB viewer tool (built in another thread, not yet in the repo), so the choice is made by looking at the result, not by the triangle count alone.
+- The chosen level is the one exported to `models/production/<category>/`. The other levels are not kept in the repo.
