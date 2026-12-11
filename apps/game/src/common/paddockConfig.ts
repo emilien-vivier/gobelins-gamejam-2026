@@ -18,6 +18,10 @@ export const PADDOCK_CONFIG = {
     tractorAngleMax: 0.8,
     // Distance the tractor centre keeps from its slot's edges (m): about half its diagonal, so any heading clears them.
     tractorMargin: 2.2,
+    // EN_House_A's footprint (m, models/production/README.md), and the largest random turn of its door away from the camera (radians).
+    houseWidth: 5.9,
+    houseDepth: 5.24,
+    houseAngleMax: 0.25,
     seed: 7,
     // A new random seed at every start, so the slots change each game; false keeps `seed` (to tune a layout).
     randomSeedOnStart: true,

@@ -8,7 +8,8 @@ import TerrainMask from '../objects/terrain/TerrainMask'
 import GrassField from '../objects/grass/GrassField'
 import StudioLighting from '@gob/plastic/StudioLighting'
 import Tractor, { ASSET as TRACTOR_ASSET } from '../objects/tractor/Tractor'
-import { lookFor } from '@gob/plastic/looks'
+import { lookFor, lookNames } from '@gob/plastic/looks'
+import PlasticLook from '@gob/plastic/PlasticLook'
 import Paddocks from '../objects/paddock/Paddocks'
 import type { PaddockLayout } from '../objects/paddock/layout'
 import { PADDOCK_CONFIG } from '../common/paddockConfig'
@@ -24,6 +25,8 @@ export default class TerrainWorld extends World {
     private blueZones: TerrainMask
     private paddocks: Paddocks
     private tractorGui?: GUI
+    private house: THREE.Object3D
+    private houseLook?: PlasticLook
     private gui: GUI
 
     constructor(experience: Experience) {
@@ -74,21 +77,40 @@ export default class TerrainWorld extends World {
         scene.add(this.tractor.model)
         this.lighting = new StudioLighting(scene, experience.renderer.instance, this.tractor.look.config.scene, TERRAIN_CONFIG)
 
-        // The map's blue zones are slots: one gets a fenced paddock, another the tractor, at random (Émilien, 2026-12-11).
+        // The farmhouse, placed in a slot of its own, with its plastic look when it has a look file.
         const items = experience.ressources.items
+        this.house = items.EN_House_A.scene as THREE.Object3D
+        this.house.traverse((object) => {
+            if (!(object instanceof THREE.Mesh)) return
+            object.castShadow = true
+            object.receiveShadow = true
+        })
+        if (lookNames.includes('EN_House_A')) {
+            this.houseLook = new PlasticLook(structuredClone(lookFor('EN_House_A')))
+            this.houseLook.apply(this.house)
+        }
+        scene.add(this.house)
+
+        // The map's blue zones are slots: one gets a fenced paddock, another the tractor, a third the house, at random (Émilien, 2026-12-11).
         this.paddocks = new Paddocks(
             { PR_Fence_A: items.PR_Fence_A, PR_Fence_B: items.PR_Fence_B },
             this.blueZones,
             experience.camera.instance,
-            (layout) => this.placeTractor(layout),
+            (layout) => this.placeModels(layout),
         )
         scene.add(this.paddocks)
 
         this.gui = this.setupGui(experience.helpers.GUI)
     }
 
-    /** Puts the tractor where the paddock layout says, and keeps the sun aimed at it. */
-    private placeTractor(layout: PaddockLayout) {
+    /** Puts the tractor and the house where the paddock layout says, and keeps the sun aimed at the tractor. */
+    private placeModels(layout: PaddockLayout) {
+        this.house.visible = layout.house !== null
+        if (layout.house) {
+            this.house.position.set(layout.house.x, 0, layout.house.z)
+            this.house.rotation.y = layout.house.rotation
+        }
+
         const model = this.tractor.model
         model.visible = layout.tractor !== null
         if (layout.tractor) {
@@ -110,6 +132,8 @@ export default class TerrainWorld extends World {
         this.shortGrass.dispose()
         this.tractor.dispose()
         this.paddocks.dispose()
+        this.disposeObject(this.house)
+        this.houseLook?.dispose()
         this.blueZones.dispose()
         this.lighting.dispose()
         this.gui.destroy()

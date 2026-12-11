@@ -4,6 +4,7 @@ import type { Source } from '../utils/Ressources'
 import tractorUrl from '../../../../models/production/vehicles/VH_Tractor_A.glb?url'
 import fenceAUrl from '../../../../models/production/props/PR_Fence_A.glb?url'
 import fenceBUrl from '../../../../models/production/props/PR_Fence_B.glb?url'
+import houseUrl from '../../../../models/production/environment/EN_House_A.glb?url'
 
 // Assets to preload before the world is created. Paths are relative to /public, or URLs
 // from a Vite `?url` import.
@@ -15,6 +16,7 @@ const sources: Source[] = [
     // Named like the .glb, so the paddock can find each fence variant by name.
     { name: 'PR_Fence_A', type: 'GLTFModel', path: [fenceAUrl] },
     { name: 'PR_Fence_B', type: 'GLTFModel', path: [fenceBUrl] },
+    { name: 'EN_House_A', type: 'GLTFModel', path: [houseUrl] },
 ]
 
 export default sources
