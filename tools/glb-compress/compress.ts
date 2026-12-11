@@ -11,6 +11,9 @@ export interface GlbStats {
     bytes: number
     triangles: number
     extensions: string[]
+    /** Animation clips, by name: compression must keep them all. */
+    animations: string[]
+    skinned: boolean
 }
 
 /** Names of the gltf-transform steps a version runs, in order. */
@@ -52,7 +55,14 @@ export function statsOf(document: Document, bytes: number): GlbStats {
             triangles += Math.floor(count / 3)
         }
     }
-    return { bytes, triangles, extensions: document.getRoot().listExtensionsUsed().map((extension) => extension.extensionName) }
+    const root = document.getRoot()
+    return {
+        bytes,
+        triangles,
+        extensions: root.listExtensionsUsed().map((extension) => extension.extensionName),
+        animations: root.listAnimations().map((animation) => animation.getName()),
+        skinned: root.listSkins().length > 0,
+    }
 }
 
 /** Reads a .glb's stats without changing it. */

@@ -24,9 +24,17 @@ Only when an asset is finished. **Never compress an asset that is still being wo
    | 6 | meshopt high + simplify 50% | keeps up to 50% |
    | 7 | custom | settings from the GUI's **custom version** folder (bits, level, simplify), **remake custom version** to apply |
 
-   Every version first runs the lossless clean-up (`dedup`, `prune`, `weld`). The table shows size, share of the original, triangles and time. The presets live in [`presets.ts`](presets.ts).
+   Every version first runs the lossless clean-up (`dedup`, `prune`, `weld`). The table shows size, share of the original, triangles, animation clips and time. The presets live in [`presets.ts`](presets.ts).
 2. Compare: **1-9** switch version, hold **Space** to see the original, **W** toggles wireframe. The camera stays put, so flicking between versions shows what changed. **plastic look** applies the asset's look file (if it has one); lighting comes from its look, or the first look in the repo.
 3. **use this version** replaces `models/production/<dir>/<Asset>.glb` with the selected version, and records the version and its settings in `models/production/compression.json`, so the same choice can be made again after the next export from Blender. **download this version** saves it without touching the repo.
+
+### Animated models
+
+For a `.glb` with animations (a rigged character), the **animation** folder lists its clips (e.g. `Idle`, `Walk`): pick one, play or pause (**P**), change the speed, or drag **time** to stop on a pose. The clip plays on every version at the same time, so switching version keeps the pose and shows what compression did to the skinning. Every version keeps the skin and all the clips (a unit test checks it, simplified versions included); a version missing a clip is reported in the status line. `(rest pose)` stops the animation.
+
+### A file not in the repo yet
+
+**open a .glb file…** loads a `.glb` from your disk (for example a character still in review) with the same versions and animation controls. It can only be downloaded, not written to the repo.
 
 A file that is already compressed shows a warning: versions then start from the compressed file. Export again from Blender to start from the plain file.
 

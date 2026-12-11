@@ -19,21 +19,33 @@ import { readManifest, useVersion, type ManifestEntry } from './store'
  * Space to see the original. Nothing is written until "use this version", which replaces
  * the .glb in models/production/ and records the choice in models/production/compression.json.
  * Assets are never compressed automatically: an asset still being worked on keeps its plain export.
+ *
+ * Animated .glb (skinned characters): the "animation" folder plays a clip on every version at
+ * the same time, so switching version keeps the pose and compression damage to the rig shows.
+ * "open a .glb file…" compares a file that is not in models/production/ yet (download only).
  */
 
 // Every production .glb, as URLs (Vite serves them from models/production/).
 const glbUrls = import.meta.glob<string>('../../models/production/**/*.glb', { query: '?url', import: 'default', eager: true })
-const assets = Object.entries(glbUrls)
+interface Asset {
+    name: string
+    /** Path under models/production/, or null for a local file opened with the file picker. */
+    file: string | null
+    url: string
+}
+const assets: Asset[] = Object.entries(glbUrls)
     .map(([file, url]) => ({ name: file.split('/').pop()!.replace(/\.glb$/, ''), file: file.replace('../../models/production/', ''), url }))
     .sort((a, b) => a.name.localeCompare(b.name))
 
 // View values of the tool itself.
-const VIEW = { fov: 32, ground: 40, frameDistance: 1.25, turntableSpeed: 0.4, maxPixelRatio: 2 }
+const VIEW = { fov: 32, ground: 40, frameDistance: 1.25, turntableSpeed: 0.4, maxPixelRatio: 2, maxAnimationSpeed: 3 }
+const NO_ANIMATION = '(rest pose)'
 
 const canvas = document.getElementById('view') as HTMLCanvasElement
 const statusEl = document.getElementById('status') as HTMLDivElement
 const tableEl = document.getElementById('versions') as HTMLTableSectionElement
 const warningEl = document.getElementById('warning') as HTMLDivElement
+const fileInput = document.getElementById('file') as HTMLInputElement
 
 // Renderer setup as in the game (apps/game/src/utils/Renderer.ts): no tone mapping, the look applies its own.
 const renderer = new THREE.WebGPURenderer({ canvas, antialias: true })
@@ -59,12 +71,14 @@ interface Version {
     glb: Uint8Array
     stats: GlbStats
     model: THREE.Object3D
+    mixer: THREE.AnimationMixer
+    clips: THREE.AnimationClip[]
     /** Milliseconds to make it (0 for the original). */
     time: number
 }
 
 interface Open {
-    asset: (typeof assets)[number]
+    asset: Asset
     versions: Version[]
     look: PlasticLook | null
     lighting: StudioLighting
@@ -82,10 +96,13 @@ const state = {
     wireframe: false,
     turntable: false,
 }
+// Shared by every version, so switching version shows the same frame.
+const animation = { clip: NO_ANIMATION, playing: true, speed: 1, time: 0 }
+let clipDuration = 1
 const custom: CompressSettings = { ...CUSTOM_DEFAULTS }
 
 const gui = new GUI({ title: 'GLB compression' })
-if (assets.length) gui.add(state, 'asset', assets.map((a) => a.name)).onChange((name: string) => open(name))
+let assetController = gui.add(state, 'asset', assets.map((a) => a.name)).onChange((name: string) => open(name))
 let versionController = gui.add(state, 'version', ['original'])
 gui.add(state, 'plasticLook').name('plastic look').onChange(() => current && open(current.asset.name))
 gui.add(state, 'wireframe').onChange(() => applyWireframe())
@@ -94,9 +111,19 @@ const actions = {
     use: () => pick(),
     download: () => download(),
     remakeCustom: () => remakeCustom(),
+    openFile: () => fileInput.click(),
 }
+gui.add(actions, 'openFile').name('open a .glb file…')
 gui.add(actions, 'use').name('✅ use this version (replaces the .glb)')
 gui.add(actions, 'download').name('download this version')
+
+const animationFolder = gui.addFolder('animation')
+let clipController = animationFolder.add(animation, 'clip', [NO_ANIMATION]).onChange(() => playClip())
+animationFolder.add(animation, 'playing').listen()
+animationFolder.add(animation, 'speed', 0, VIEW.maxAnimationSpeed, 0.05)
+const timeController = animationFolder.add(animation, 'time', 0, 1, 0.01).listen()
+timeController.onChange(() => (animation.playing = false))
+animationFolder.hide()
 
 const customFolder = gui.addFolder('custom version')
 customFolder.add(custom, 'geometry', ['none', 'quantize', 'meshopt'])
@@ -123,6 +150,7 @@ async function open(name: string) {
     try {
         manifest = await readManifest().catch(() => ({}))
         const original = new Uint8Array(await (await fetch(asset.url)).arrayBuffer())
+        if (token !== openToken) return
         const lookName = lookNames.includes(name) ? name : null
         const look = state.plasticLook && lookName ? new PlasticLook(structuredClone(lookFor(lookName))) : null
         const lightingConfig = lookFor(lookName ?? lookNames[0]).scene
@@ -135,11 +163,11 @@ async function open(name: string) {
             const start = performance.now()
             const made = settings ? await compressGlb(original, settings) : { glb: original, stats: await inspectGlb(original) }
             const time = settings ? performance.now() - start : 0
-            const model = await parse(made.glb, look)
+            const { model, clips } = await parse(made.glb, look)
             if (token !== openToken) return
             model.visible = false
             scene.add(model)
-            open.versions.push({ id, label, settings, glb: made.glb, stats: made.stats, model, time })
+            open.versions.push({ id, label, settings, glb: made.glb, stats: made.stats, model, mixer: new THREE.AnimationMixer(model), clips, time })
             renderTable()
         }
 
@@ -149,6 +177,7 @@ async function open(name: string) {
         lighting.setTarget(new THREE.Box3().setFromObject(open.versions[0].model).getCenter(new THREE.Vector3()))
         show(open.versions[0].id)
         showWarning(open.versions[0].stats)
+        setupAnimations(open.versions[0].clips)
 
         for (const [i, preset] of PRESETS.entries()) {
             setStatus(`${name}: making version ${i + 1} of ${PRESETS.length + 1}…`)
@@ -159,6 +188,7 @@ async function open(name: string) {
         if (token !== openToken) return
 
         versionController = versionController.options(open.versions.map((v) => v.id))
+                playClip()
         const picked = manifest[name]?.version
         show(open.versions.some((v) => v.id === picked) ? picked! : 'original')
         setStatus(`${name}: ${open.versions.length} versions ready. Nothing written yet.`)
@@ -178,12 +208,15 @@ async function parse(glb: Uint8Array, look: PlasticLook | null) {
         object.receiveShadow = true
     })
     look?.apply(model)
-    return model
+    return { model, clips: gltf.animations }
 }
 
 function close() {
     if (!current) return
-    for (const version of current.versions) disposeModel(version.model)
+    for (const version of current.versions) {
+        version.mixer.stopAllAction()
+        disposeModel(version.model)
+    }
     current.look?.dispose()
     current.lighting.dispose()
     current = null
@@ -237,11 +270,13 @@ async function remakeCustom() {
         const original = open.versions[0].glb
         const start = performance.now()
         const made = await compressGlb(original, { ...custom })
-        const model = await parse(made.glb, open.look)
+        const { model, clips } = await parse(made.glb, open.look)
         if (current !== open) return disposeModel(model)
         disposeModel(open.versions[index].model)
         scene.add(model)
-        open.versions[index] = { ...open.versions[index], settings: { ...custom }, glb: made.glb, stats: made.stats, model, time: performance.now() - start }
+        const mixer = new THREE.AnimationMixer(model)
+        open.versions[index] = { ...open.versions[index], settings: { ...custom }, glb: made.glb, stats: made.stats, model, mixer, clips, time: performance.now() - start }
+        playClip()
         show('custom')
         setStatus('Custom version remade.')
     } catch (error) {
@@ -254,6 +289,7 @@ async function pick() {
     const version = selected()
     if (!open || !version) return
     if (!version.settings) return setStatus('The original is already the file: nothing to write.')
+    if (!open.asset.file) return setStatus('This file is not in models/production/: use "download this version" instead.', true)
     try {
         const path = await useVersion(open.asset.file, version.glb, version.id, version.settings)
         setStatus(`Saved ${version.label} to ${path} and compression.json. Re-open the asset to compress again from it.`)
@@ -282,6 +318,38 @@ function showWarning(stats: GlbStats) {
         : ''
 }
 
+/** Lists the original's clips in the GUI and starts the first one. */
+function setupAnimations(clips: THREE.AnimationClip[]) {
+    const names = clips.map((clip) => clip.name)
+    clipController = clipController.options([NO_ANIMATION, ...names]).onChange(() => playClip())
+    animation.clip = names[0] ?? NO_ANIMATION
+    animation.time = 0
+    clipController.updateDisplay()
+    animationFolder.show(names.length > 0)
+    if (names.length) animationFolder.open()
+}
+
+/** Plays the picked clip on every version (by name), or puts them back in their rest pose. */
+function playClip() {
+    if (!current) return
+    const missing: string[] = []
+    for (const version of current.versions) {
+        version.mixer.stopAllAction()
+        const clip = version.clips.find((c) => c.name === animation.clip)
+        if (clip) version.mixer.clipAction(clip).play()
+        else {
+            if (animation.clip !== NO_ANIMATION) missing.push(version.label)
+            version.model.traverse((object) => {
+                if (object instanceof THREE.SkinnedMesh) object.skeleton.pose()
+            })
+        }
+    }
+    clipDuration = current.versions[0]?.clips.find((c) => c.name === animation.clip)?.duration || 1
+    timeController.max(clipDuration)
+    animation.time %= clipDuration
+    if (missing.length) setStatus(`"${animation.clip}" is missing from: ${missing.join(', ')}`, true)
+}
+
 const kb = (bytes: number) => `${(bytes / 1024).toFixed(bytes < 10240 ? 1 : 0)} KB`
 
 function renderTable() {
@@ -299,6 +367,7 @@ function renderTable() {
             kb(version.stats.bytes),
             original ? `${Math.round((version.stats.bytes / original.bytes) * 100)}%` : '',
             version.stats.triangles.toLocaleString('en'),
+            `${version.clips.length}`,
             version.time ? `${Math.round(version.time)} ms` : '',
         ]
         for (const text of cells) row.insertCell().textContent = text
@@ -330,6 +399,7 @@ addEventListener('keydown', (event) => {
         state.holdOriginal = true
         updateVisibility()
     }
+    if (event.key.toLowerCase() === 'p') animation.playing = !animation.playing
     if (event.key.toLowerCase() === 'w') {
         state.wireframe = !state.wireframe
         gui.controllersRecursive().forEach((controller) => controller.updateDisplay())
@@ -342,6 +412,21 @@ addEventListener('keyup', (event) => {
     updateVisibility()
 })
 versionController.onChange((id: string) => show(id))
+
+// Compare a .glb that is not in models/production/ yet (e.g. a character still in review).
+fileInput.addEventListener('change', () => {
+    const file = fileInput.files?.[0]
+    fileInput.value = ''
+    if (!file) return
+    const name = file.name.replace(/\.glb$/i, '')
+    const previous = assets.findIndex((a) => a.file === null)
+    if (previous >= 0) URL.revokeObjectURL(assets.splice(previous, 1)[0].url)
+    assets.push({ name: `${name} (local file)`, file: null, url: URL.createObjectURL(file) })
+    assetController = assetController.options(assets.map((a) => a.name)).onChange((n: string) => open(n))
+    state.asset = assets[assets.length - 1].name
+    assetController.updateDisplay()
+    open(state.asset)
+})
 
 function resize() {
     renderer.setSize(innerWidth, innerHeight, false)
@@ -356,6 +441,10 @@ renderer.setAnimationLoop((time) => {
     timer.update(time)
     const delta = timer.getDelta()
     if (current && state.turntable) for (const version of current.versions) version.model.rotation.y += delta * VIEW.turntableSpeed
+    if (current && animation.clip !== NO_ANIMATION) {
+        if (animation.playing) animation.time = (animation.time + delta * animation.speed) % clipDuration
+        for (const version of current.versions) version.mixer.setTime(animation.time)
+    }
     controls.update()
     renderer.render(scene, camera)
 })
