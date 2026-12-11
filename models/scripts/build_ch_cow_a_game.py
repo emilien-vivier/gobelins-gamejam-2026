@@ -210,7 +210,9 @@ def export(ob, path):
         export_apply=True, export_texcoords=True, export_normals=True,
         export_materials="EXPORT", export_cameras=False, export_lights=False,
         export_skins=True, export_animations=True, export_animation_mode="ACTIONS",
-        export_force_sampling=False, export_image_format="AUTO")
+        # Sampled, not Bezier: the Bezier export gave some keys huge cubic tangents,
+        # so the head flicked up for one frame in both clips in three.js.
+        export_force_sampling=True, export_frame_step=1, export_image_format="AUTO")
     ob.name = old; ob.data.name = old
 
 cam = scene.camera
