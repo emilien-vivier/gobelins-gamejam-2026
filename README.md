@@ -25,6 +25,7 @@ The repo is a pnpm monorepo. From the root:
 pnpm install                      # once, installs every workspace
 pnpm start:game                   # the game, http://localhost:5173/
 pnpm start:tools-plastic-tuner    # the Plastic look tuner, http://localhost:5174/
+pnpm start:tools-glb-compress     # compare and pick a compressed .glb, http://localhost:5176/
 pnpm test                         # Vitest in every workspace
 pnpm build                        # production build of every app
 ```
@@ -50,6 +51,7 @@ apps/
   game/                   game source code (three.js), `pnpm start:game`
 tools/                  dev tools, each its own app, `pnpm start:tools-<name>`
   plastic-tuner/          Plastic look tuner, `pnpm start:tools-plastic-tuner`
+  glb-compress/           GLB compression: compare versions, pick one, `pnpm start:tools-glb-compress`
 packages/               code shared by the game and the tools
   plastic/                PlasticLook, StudioLighting, look files (looks/<Asset>.look.json)
 pnpm-workspace.yaml     the pnpm workspaces and the shared dependency versions (catalog)
@@ -75,7 +77,7 @@ The full rules are in [`rules/blender-models.md`](rules/blender-models.md). The 
 | Polycount | e.g. player 3,000 tris, enemy 1,500, medium prop 800, vehicle 8,000 to 10,000. Whole scene under 150,000 tris and 150 draw calls. |
 | Materials | Principled BSDF only. Five material roles in the Blender source, baked into one palette `BaseColor` + `ORM` texture and one material per model for the game. Power-of-two PNG textures, no alpha blend. |
 | UVs | Exactly one UV map, named `UVMap`. |
-| Export | `.glb`, selected objects or the `EXPORT` collection only, modifiers applied, no cameras or lights. Compression (KTX2, Meshopt/Draco) happens in the build, not in Blender. |
+| Export | `.glb`, selected objects or the `EXPORT` collection only, modifiers applied, no cameras or lights. No compression in Blender or while the asset is being worked on: a finished asset is compressed on request with `pnpm start:tools-glb-compress` (pick one of several versions). |
 
 The visual rules (proportions, shapes, materials) are in [`rules/blender-visual.md`](rules/blender-visual.md). They describe the Blender source; the game gets a lighter export copy (section 12 of [the Blender rules](rules/blender-models.md)). Camera view and screen orientation are still to come.
 
