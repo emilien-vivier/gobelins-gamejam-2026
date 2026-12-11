@@ -7,4 +7,7 @@ export const TERRAIN_CONFIG = {
     plainColor: '#00ff00',
     // Max per-channel difference (0-255) still read as plain; absorbs JPEG noise.
     plainTolerance: 40,
+    // Pixels of this colour get the same grass with shorter blades (Émilien, 2026-12-11).
+    shortGrassColor: '#ff0000',
+    shortGrassTolerance: 40,
 }
