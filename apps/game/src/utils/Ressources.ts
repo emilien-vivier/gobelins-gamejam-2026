@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import EventEmitter from './EventEmitter'
 
 export interface Source {
@@ -15,7 +16,8 @@ export default class Ressources extends EventEmitter {
     public loaded = 0
 
     private textureLoader = new THREE.TextureLoader()
-    private gltfLoader = new GLTFLoader()
+    // Meshopt: .glb files compressed with tools/glb-compress use EXT_meshopt_compression.
+    private gltfLoader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
 
     constructor(sources: Source[]) {
         super()

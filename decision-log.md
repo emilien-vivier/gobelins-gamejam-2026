@@ -130,3 +130,15 @@ A lighter version of the Adonis ecommerce template rules, picked one by one.
 - Shared dependency versions (three, @types/three, lil-gui, vite, vitest, typescript) live once in the pnpm catalog of `pnpm-workspace.yaml`, so the game and the tools always use the same three.js. One lockfile at the root; resolved versions unchanged. No new dependency.
 - Tests stay next to the code, in each workspace (T1 updated); the plastic tests moved with the plastic code.
 - Émilien asked (2026-12-10) for one PR with everything: PR 14 (tractor, pipeline, docs, terrain scale), PR 15 (plastic look, already merged into PR 14's branch), PR 16 (plastic tuner), PR 17 (farmhouse and fences) and the monorepo are combined in one PR from Claude's branch; PRs 14, 16 and 17 are closed in its favour, their branches kept.
+
+## 2026-12-11
+
+### GLB compression tool
+- Émilien (2026-12-11): Blender assets are never compressed automatically while they are being worked on. Compression happens only on request, once an asset is finished. This replaces the earlier rule that compression (KTX2, Meshopt or Draco) happens in the build.
+- Émilien (2026-12-11): compressing proposes several versions, in a tool that shows the `.glb` rendering quickly, so he can pick one. The tool is `tools/glb-compress/` (`@gob/glb-compress`, `pnpm start:tools-glb-compress`, port 5176).
+- The versions (Claude's choices, to confirm): original, quantized (`KHR_mesh_quantization`), Meshopt, Meshopt high, Meshopt high plus simplification to 75% and to 50%, and a custom version tuned in the GUI. All are made in the browser with `gltf-transform` and `meshoptimizer` and stay in memory; every version first runs the lossless `dedup`, `prune`, `weld`. Draco is left out: Meshopt is as small here and its decoder ships with three.js, with no wasm files to serve.
+- "use this version" replaces the `.glb` in `models/production/` and records the version and its settings in `models/production/compression.json`, so the same choice can be made again after the next export (Claude's choice, to confirm: the plain export is then only in git history and in Blender).
+- Textures are not compressed: the palettes are 256 px PNG of a few KB, and lossy compression (WebP, KTX2) would blur the 16 px cells.
+- How it fits the Blender rule of PR 21 (§13, several levels at export): that rule is about the game copy's triangles in Blender; this tool works on the exported `.glb` (file compression, optional simplification) and is the quick GLB viewer it mentions. Whether "compression" means one, the other or both is Émilien's call.
+- New dependencies (rule C4, in the tool only): `@gltf-transform/core`, `@gltf-transform/extensions`, `@gltf-transform/functions`, `meshoptimizer`. The project's Blender rules already named `gltf-transform` for compression.
+- The game's `GLTFLoader` (and the plastic tuner's) gets three.js's `MeshoptDecoder`, so a compressed file loads like a plain one. A quantized file has a scale and offset on its node; the game places models through `gltf.scene`, so nothing else changes.

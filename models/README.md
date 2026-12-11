@@ -39,6 +39,10 @@ Use Blender 5.3, the version the source files are saved with. The path above is 
 
 Then **look at it**: open the `.glb` in Blender (File, Import, glTF) or any glTF viewer, under a strong light. A good triangle count does not prove good shading.
 
+## Compressing a finished asset
+
+The export is never compressed, so a model being worked on stays easy to inspect and re-export. Once an asset is finished, run `pnpm start:tools-glb-compress` at the repo root: it makes several compressed versions in memory (quantized, Meshopt, Meshopt plus simplification, or your own settings), lets you flick between them with the plastic look, and writes the one you pick over the `.glb` in `models/production/`. The choice is saved in `models/production/compression.json`; after a new export from Blender, compress again. See [`tools/glb-compress/README.md`](../tools/glb-compress/README.md).
+
 ## Making a game copy for a new asset
 
 1. Finish the source and get it approved. All its parts go in a `SOURCE` collection, with role materials (`M_Rouge`, `M_Creme`, …).
