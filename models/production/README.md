@@ -10,6 +10,7 @@ The `.glb` files the game loads. They are **generated**: never edit them, and ne
 | `environment/EN_House_A.glb` | Plastic farmhouse, warped walls, big tiles, one window and the door on the front (no garden). Light compression level | 14,268 | +Z (door) | 5.90 x 5.24 x 6.87 |
 | `props/PR_Fence_A.glb` | Wooden fence, two straight rails | 376 | +Z | 1.76 x 0.18 x 1.09 |
 | `props/PR_Fence_B.glb` | Wooden fence, two lower rails | 376 | +Z | 1.76 x 0.18 x 1.09 |
+| `characters/CH_Cow_A.glb` | White plastic cow with black spots, big pink muzzle and brass bell. Rigged, animations `CH_Cow_A@Idle` (4 s) and `CH_Cow_A@Walk` (1 s), both looping. 5k level | 5,560 | +Z (head) | 1.13 x 2.40 x 1.65 |
 | `props/PR_Fence_C.glb` | Broken wooden fence: a fallen rail and a plank on the ground | 392 | +Z | 2.12 x 0.62 x 1.10 |
 
 Add a row for every new asset.
@@ -24,7 +25,8 @@ Add a row for every new asset.
 - **Textures:** 256 px PNG palettes embedded in the file (the house shares a cell between parts of the same material shade, because it has more parts than cells): base colour, metallic-roughness (`ORM`: green roughness, blue metallic), coat (glTF `KHR_materials_clearcoat`: red weight, green roughness) and emissive (only if something glows). Each part is one flat 16 px square, sampled with nearest filtering.
 - **Plastic gloss is the game's job:** because of the clearcoat extension, `GLTFLoader` returns a `MeshPhysicalMaterial`. The game adds an environment map and tunes the gloss in code (and may swap to `MeshStandardMaterial` if the cabinet is slow).
 - **Single-sided:** back faces are culled. Some assets also have the faces a camera above the ground never sees removed (the house: tile undersides, backs of the wall stones), so they are open from below and from inside.
-- **No** cameras, lights, animations or collision meshes yet.
+- **No** cameras, lights or collision meshes yet. Only the cow is animated: a skinned mesh, its armature and two clips (play them with `THREE.AnimationMixer`). Its origin is on the ground between its legs, not at the centre of the whole footprint, so the rig's root stays under the body.
+- **The cow's base colour** is a 1024 px texture with linear filtering (its painted spots), not a 256 px palette.
 
 ## Loading one in the game
 

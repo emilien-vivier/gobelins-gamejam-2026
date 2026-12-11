@@ -23,7 +23,7 @@ Inside a `.blend` file, the source parts are in the `SOURCE` collection, and the
 
 | Script | What it does |
 |---|---|
-| `scripts/build_<asset>_game.py` | The asset's settings: which parts get which reduction. One per asset or family (today: `build_vh_tractor_a_game.py`, `build_en_house_a_game.py`, and `build_pr_fence_game.py` for the three fences, which reads the asset name from the file name). This is the one you run. |
+| `scripts/build_<asset>_game.py` | The asset's settings: which parts get which reduction. One per asset or family (today: `build_vh_tractor_a_game.py`, `build_en_house_a_game.py`, `build_pr_fence_game.py` for the three fences, which reads the asset name from the file name, and `build_ch_cow_a_game.py` for the cow, which keeps its painted spots and its rig, see below). This is the one you run. |
 | `scripts/gob_game_copy.py` | Builds the game copy: copies the parts, reduces them, makes the colour textures, joins everything into one mesh with one material, puts the model on the ground. |
 | `scripts/gob_check.py` | Checks the game copy against the rules (units, name, triangle budget, geometry, UVs, textures), then exports the `.glb`. |
 
@@ -90,3 +90,17 @@ The game copy has one material, `M_<Name>`, with small 256 px textures. Each par
 - `T_<Name>_Emissive`: what glows (headlights). Only made when something glows.
 
 The glossy plastic look is drawn by the game's code, not baked into the colours: three.js reads the Coat texture and adds the varnish and reflections. The slight translucency of the Blender render stays in Blender. Each `.glb` gets its gloss values in a look file, made and saved with the Plastic look tuner (`pnpm start:tools-plastic-tuner` at the repo root; see [`packages/plastic/README.md`](../packages/plastic/README.md#tuning-a-look-the-plastic-look-tuner)).
+
+## The cow: a textured, animated asset
+
+`CH_Cow_A` doesn't fit the palette script: its black spots are painted into a texture, and it has a rig with two animations. `scripts/build_ch_cow_a_game.py` makes its game copy instead:
+
+- **One material** `M_Cow_A`. `T_Cow_A_BaseColor` (1024 px) holds the white coat with its spots in its bottom-left 7/8, and one 128 px cell per other colour (pink, horns, hooves, collar, bell, nostrils) along the top. `T_Cow_A_ORM` and `T_Cow_A_Coat` (256 px) use the same layout.
+- **Triangles:** the body, head, muzzle and legs are never reduced. Each small part (ears, eyes, horns, hooves, bell, udder, collar) is collapsed on its own with its own ratio. That gives 5,560 triangles (Émilien's pick) instead of 10,604, and it looks almost the same.
+- **Rig and animations** are exported with the mesh: the `CH_Cow_A_Rig` armature, and the actions `CH_Cow_A@Idle` and `CH_Cow_A@Walk`.
+
+```bash
+"/Applications/Blender 2.app/Contents/MacOS/Blender" -b models/source/characters/CH_Cow_A.blend --python models/scripts/build_ch_cow_a_game.py
+```
+
+This exports `models/production/characters/CH_Cow_A.glb` and doesn't save the `.blend`, so the source stays as you left it. To compare levels first, add `-- <folder> 10k 5k`: both levels are exported there with renders, and production is left alone.
