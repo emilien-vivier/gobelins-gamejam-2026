@@ -37,6 +37,8 @@ Run it from a terminal (examples: `models/source/environment/EN_House_A.blend` w
 
 Use Blender 5.3, the version the source files are saved with. The path above is Émilien's Mac, where `Blender.app` is an older 4.5. The terminal prints the triangle count, a list of the heaviest parts, and the check result (`PASS` or `FAIL`, with `WARN` lines worth a look). The script saves the `.blend`, writes the textures next to it, and exports the `.glb` to `models/production/`.
 
+The house script builds three compression levels to choose from: add `GOB_LEVEL=light` (the default, Émilien's pick), `medium` or `heavy` in front of the command. With `GOB_OUT=/path/to/file.glb` the level is exported there for review and nothing is saved; without it, it goes to `models/production/` like the others.
+
 Then **look at it**: open the `.glb` in Blender (File, Import, glTF) or any glTF viewer, under a strong light. A good triangle count does not prove good shading.
 
 ## Making a game copy for a new asset
@@ -56,7 +58,7 @@ What the tractor taught us:
 - **Small or dark things the camera barely reads** (tyre lugs, rivets, hub caps, a perforated muffler): a number such as `0.3`, which keeps 30 % of the triangles. It is rough, so only use it where nobody looks closely.
 - **Details that are only colour** (vents, strips, rivets, holes): the next step is to paint them into the texture instead of modelling them.
 
-What the house added (hundreds of small parts: 346 stones, 508 tiles, about 750 ivy leaves):
+What the first house added (hundreds of small parts: 346 stones, 508 tiles, about 750 ivy leaves; the house was reworked on 2026-12-10 with far fewer, bigger parts, see [Buildings](../rules/blender-visual-plastic.md#buildings)):
 
 - **Many small identical parts** (stones, tiles): a collapse number, and remove their bevel first (`bevel_keep` of `0`), or the bevel alone costs more than the part.
 - **More parts than palette cells** (256): `share_cells=True`. Parts with the same material and shade share a cell; each material gets `shades` (4) shades of its colour variation.
