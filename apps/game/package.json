@@ -3,6 +3,9 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "exports": {
+    "./Experience": "./src/Experience.ts"
+  },
   "scripts": {
     "dev": "vite",
     "build": "vite build",
@@ -19,6 +22,7 @@
   },
   "dependencies": {
     "@gob/plastic": "workspace:*",
+    "@gob/post": "workspace:*",
     "howler": "^2.2.4",
     "three": "catalog:"
   }

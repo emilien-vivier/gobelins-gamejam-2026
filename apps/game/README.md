@@ -37,7 +37,7 @@ src/
   common/sources.ts    assets to preload (textures from /public, .glb straight from models/production/)
   utils/
     Camera.ts          perspective camera + OrbitControls (+ free-fly debug camera)
-    Renderer.ts        WebGPURenderer setup; renders the scene directly (no post-processing, no tone mapping, MSAA on)
+    Renderer.ts        WebGPURenderer setup, no tone mapping, MSAA on; draws through PostFx (@gob/post), which renders the scene directly while the preset is off
     Ressources.ts      asset loader, emits 'ready'
     Sizes.ts           viewport size, emits 'resize'
     Time.ts            rAF loop, emits 'tick'
@@ -46,7 +46,7 @@ src/
     EventEmitter.ts    tiny event emitter
 ```
 
-Shared code comes from the monorepo's packages, never copied here: `@gob/plastic` ([`packages/plastic/`](../../packages/plastic/README.md)) has `PlasticLook`, `StudioLighting` (env map, sun, sky fill, bounce and shadow catcher the plastic look was tuned under) and the look files. `vite.config.ts` adds its dev-server route, so "save look to repo" in the debug GUI writes the look file.
+Shared code comes from the monorepo's packages, never copied here: `@gob/plastic` ([`packages/plastic/`](../../packages/plastic/README.md)) has `PlasticLook`, `StudioLighting` (env map, sun, sky fill, bounce and shadow catcher the plastic look was tuned under) and the look files. `vite.config.ts` adds its dev-server route, so "save look to repo" in the debug GUI writes the look file. `@gob/post` ([`packages/post/`](../../packages/post/README.md)) has `PostFx` and the post-processing preset; its route lets "save preset to repo" (debug GUI, `post-processing` folder) write it. The package exports `Experience` so the post tuner can run the game itself.
 
 ## Plastic look
 

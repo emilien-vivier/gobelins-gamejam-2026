@@ -25,6 +25,7 @@ The repo is a pnpm monorepo. From the root:
 pnpm install                      # once, installs every workspace
 pnpm start:game                   # the game, http://localhost:5173/
 pnpm start:tools-plastic-tuner    # the Plastic look tuner, http://localhost:5174/
+pnpm start:tools-post-tuner       # the post tuner (bloom, colour grading), http://localhost:5175/
 pnpm test                         # Vitest in every workspace
 pnpm build                        # production build of every app
 ```
@@ -50,8 +51,10 @@ apps/
   game/                   game source code (three.js), `pnpm start:game`
 tools/                  dev tools, each its own app, `pnpm start:tools-<name>`
   plastic-tuner/          Plastic look tuner, `pnpm start:tools-plastic-tuner`
+  post-tuner/             post-processing tuner on the game scene, `pnpm start:tools-post-tuner`
 packages/               code shared by the game and the tools
   plastic/                PlasticLook, StudioLighting, look files (looks/<Asset>.look.json)
+  post/                   PostFx (bloom, colour grading, vignette) and its preset (game.post.json)
 pnpm-workspace.yaml     the pnpm workspaces and the shared dependency versions (catalog)
 controller/             arcade controller source code
 tests/                  Python scripts that play the game with bots and compare logs,

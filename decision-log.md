@@ -130,3 +130,12 @@ A lighter version of the Adonis ecommerce template rules, picked one by one.
 - Shared dependency versions (three, @types/three, lil-gui, vite, vitest, typescript) live once in the pnpm catalog of `pnpm-workspace.yaml`, so the game and the tools always use the same three.js. One lockfile at the root; resolved versions unchanged. No new dependency.
 - Tests stay next to the code, in each workspace (T1 updated); the plastic tests moved with the plastic code.
 - Émilien asked (2026-12-10) for one PR with everything: PR 14 (tractor, pipeline, docs, terrain scale), PR 15 (plastic look, already merged into PR 14's branch), PR 16 (plastic tuner), PR 17 (farmhouse and fences) and the monorepo are combined in one PR from Claude's branch; PRs 14, 16 and 17 are closed in its favour, their branches kept.
+
+## 2026-12-11
+
+### Post-processing tuner
+- Émilien asked (2026-12-11) for a tool to rebalance the colours and add bloom and other effects that suit a cosy game. It is `tools/post-tuner` (`pnpm start:tools-post-tuner`, port 5175): it runs the game scene itself, with sliders and a raw / post split view, and saves one preset, `packages/post/src/game.post.json`, which the game loads. The code lives in the shared package `@gob/post` (`PostFx`, preset, GUI, dev-server save route).
+- Effects (Claude's choices, to confirm): bloom, exposure, white balance (warmth, tint), contrast around mid grey, saturation, shadow lift towards a colour, vignette with a colour. All in the game's debug GUI too (C7), folder `post-processing`.
+- The preset has an `enabled` switch, saved **off** for now: the game keeps drawing its scene directly, as decided on 2026-12-09, until Émilien turns it on. The starter values (warm, slightly saturated, plum shadows, soft bloom, brown vignette) are Claude's.
+- The plastic varnish stays in the three.js materials, not in post-processing (earlier decision); grading runs after them, on linear colours, with the renderer still without tone mapping.
+- `@gob/game` exports its `Experience` so a tool can run the game itself.

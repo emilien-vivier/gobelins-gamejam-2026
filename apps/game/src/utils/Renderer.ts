@@ -1,13 +1,20 @@
 import * as THREE from 'three/webgpu'
 import { Inspector } from 'three/addons/inspector/Inspector.js'
+import PostFx from '@gob/post/PostFx'
+import { addPostGui } from '@gob/post/postGui'
+import { withDefaults } from '@gob/post/preset'
+import { savePreset } from '@gob/post/presetStore'
+import presetFile from '@gob/post/game.post.json'
 import type Experience from '../Experience'
 
-// Renders the scene straight to the canvas: no post-processing and no tone mapping, only
-// the sRGB output conversion, so the painted (unlit) materials show their colours as
-// authored. The renderer's own MSAA (antialias) applies, since there is no offscreen pass.
+// No tone mapping, only the sRGB output conversion, so the painted (unlit) materials show their
+// colours as authored. The post-processing preset (packages/post/src/game.post.json, tuned with
+// `pnpm start:tools-post-tuner`) adds bloom, colour grading and a vignette when it is enabled;
+// when it is off the scene is drawn straight to the canvas, as before.
 export default class Renderer {
     public instance: THREE.WebGPURenderer
     public initialized = false
+    public post: PostFx
 
     // Visual values (dev rule C6), each with a GUI control (C7).
     public params = {
@@ -33,6 +40,13 @@ export default class Renderer {
         const folder = experience.helpers.GUI.addFolder('renderer')
         folder.addColor(this.params, 'clearColor').name('clear colour').onChange((hex: string) => this.instance.setClearColor(hex))
 
+        this.post = new PostFx(this.instance, experience.scene, experience.camera.instance, withDefaults(presetFile as never))
+        const postFolder = addPostGui(experience.helpers.GUI, this.post)
+        if (import.meta.env.DEV) {
+            const save = { 'save preset to repo': () => savePreset(this.post.preset).then((path) => console.info(`[post] saved ${path}`), console.error) }
+            postFolder.add(save, 'save preset to repo')
+        }
+
         if (experience.helpers.active) {
             const inspector = new Inspector()
             this.instance.inspector = inspector
@@ -54,6 +68,6 @@ export default class Renderer {
 
     public update() {
         if (!this.initialized) return
-        this.instance.render(this.experience.scene, this.experience.camera.instance)
+        this.post.render()
     }
 }
