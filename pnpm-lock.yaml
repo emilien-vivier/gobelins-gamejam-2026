@@ -34,6 +34,9 @@ importers:
       '@gob/plastic':
         specifier: workspace:*
         version: link:../../packages/plastic
+      '@gob/post':
+        specifier: workspace:*
+        version: link:../../packages/post
       howler:
         specifier: ^2.2.4
         version: 2.2.4
@@ -61,6 +64,27 @@ importers:
         version: 5.1.2(vite@8.4.2(esbuild@0.27.7))
 
   packages/plastic:
+    devDependencies:
+      '@types/three':
+        specifier: 'catalog:'
+        version: 0.187.0
+      lil-gui:
+        specifier: 'catalog:'
+        version: 0.21.0
+      three:
+        specifier: 'catalog:'
+        version: 0.187.0
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vite:
+        specifier: 'catalog:'
+        version: 8.4.2(esbuild@0.27.7)
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(vite@8.4.2(esbuild@0.27.7))
+
+  packages/post:
     devDependencies:
       '@types/three':
         specifier: 'catalog:'
@@ -123,6 +147,34 @@ importers:
       '@gob/plastic':
         specifier: workspace:*
         version: link:../../packages/plastic
+      lil-gui:
+        specifier: 'catalog:'
+        version: 0.21.0
+      three:
+        specifier: 'catalog:'
+        version: 0.187.0
+    devDependencies:
+      '@types/three':
+        specifier: 'catalog:'
+        version: 0.187.0
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vite:
+        specifier: 'catalog:'
+        version: 8.4.2(esbuild@0.27.7)
+
+  tools/post-tuner:
+    dependencies:
+      '@gob/game':
+        specifier: workspace:*
+        version: link:../../apps/game
+      '@gob/plastic':
+        specifier: workspace:*
+        version: link:../../packages/plastic
+      '@gob/post':
+        specifier: workspace:*
+        version: link:../../packages/post
       lil-gui:
         specifier: 'catalog:'
         version: 0.21.0

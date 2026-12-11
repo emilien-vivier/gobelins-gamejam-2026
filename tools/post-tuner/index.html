@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Post tuner</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; overflow: hidden; background: #c9cdd3; color: #2a2118; font: 13px/1.4 system-ui, sans-serif; }
+    canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+    #hud { position: fixed; left: 12px; bottom: 12px; max-width: min(340px, 60vw); padding: 10px 12px; background: rgba(255, 250, 242, .92); border: 1px solid rgba(42, 33, 24, .15); border-radius: 10px; }
+    #hud h1 { font-size: 14px; margin-bottom: 4px; }
+    #hud p { opacity: .75; }
+    #status { margin-top: 8px; font-weight: 600; }
+    #status.dirty { color: #c8431f; }
+    #split { position: fixed; top: 0; bottom: 0; width: 2px; background: rgba(255, 250, 242, .8); pointer-events: none; display: none; }
+    #split span { position: absolute; top: 12px; white-space: nowrap; padding: 2px 6px; border-radius: 4px; background: rgba(255, 250, 242, .9); font-size: 11px; font-weight: 600; }
+  </style>
+</head>
+
+<body>
+  <canvas id="view"></canvas>
+  <div id="split"><span style="right: 8px">post</span><span style="left: 8px">raw</span></div>
+  <div id="hud">
+    <h1>Post tuner</h1>
+    <p>The real game scene, with the game's post-processing. Move the sliders, compare with the raw scene, then <b>save to repo</b>: the game reads <code>packages/post/src/game.post.json</code>. Tick <b>enabled (in game)</b> to turn it on in the game.</p>
+    <div id="status">Loading…</div>
+  </div>
+  <script type="module" src="./main.ts"></script>
+</body>
+
+</html>
