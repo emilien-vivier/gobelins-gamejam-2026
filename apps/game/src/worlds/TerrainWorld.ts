@@ -16,6 +16,7 @@ export default class TerrainWorld extends World {
     private lighting: StudioLighting
     private tractor: Tractor
     private plain: TerrainMask
+    private shortGrass: TerrainMask
     private grass: GrassField
     private gui: GUI
 
@@ -37,7 +38,14 @@ export default class TerrainWorld extends World {
             color: TERRAIN_CONFIG.plainColor,
             tolerance: TERRAIN_CONFIG.plainTolerance,
         })
-        this.grass = new GrassField(experience, this.plain)
+        // Tiles painted in the short-grass colour get the same grass, with lower blades.
+        this.shortGrass = new TerrainMask(map, {
+            width: TERRAIN_CONFIG.width,
+            depth: TERRAIN_CONFIG.depth,
+            color: TERRAIN_CONFIG.shortGrassColor,
+            tolerance: TERRAIN_CONFIG.shortGrassTolerance,
+        })
+        this.grass = new GrassField(experience, this.plain, this.shortGrass)
         scene.add(this.grass)
 
         const groundMaterial = new THREE.MeshBasicNodeMaterial()
@@ -66,6 +74,7 @@ export default class TerrainWorld extends World {
         this.disposeObject(this.ground)
         this.grass.dispose()
         this.plain.dispose()
+        this.shortGrass.dispose()
         this.tractor.dispose()
         this.lighting.dispose()
         this.gui.destroy()
@@ -78,6 +87,13 @@ export default class TerrainWorld extends World {
             .name('plain colour tolerance')
             .onFinishChange(() => {
                 this.plain.update()
+                this.grass.scatter()
+            })
+        folder
+            .add(this.shortGrass, 'tolerance', 0, 255, 1)
+            .name('short grass colour tolerance')
+            .onFinishChange(() => {
+                this.shortGrass.update()
                 this.grass.scatter()
             })
 

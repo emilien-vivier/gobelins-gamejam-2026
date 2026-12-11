@@ -28,12 +28,12 @@ src/
   Experience.ts        wires everything together, owns the scene and the loop
   classes/World.ts     base class for worlds
   worlds/CubeWorld.ts  starter scene: floor + a cube
-  worlds/TerrainWorld.ts  the terrain map's ground, with grass on the plain (the world Experience loads)
+  worlds/TerrainWorld.ts  the terrain map's ground, with grass on the plain and short grass on the red area (the world Experience loads)
   objects/
     tractor/           Tractor: the plastic tractor .glb with its plastic look and debug GUI
     grass/             painterly instanced grass (TSL port of exploration/grass): GrassField, scatter, atlas, noise nodes, palettes
     terrain/           TerrainMask: which map pixels match a colour, as a texture + CPU lookup
-  common/terrainConfig.ts  terrain size and map legend (plain colour, tolerance)
+  common/terrainConfig.ts  terrain size and map legend (plain and short-grass colours, tolerances)
   common/sources.ts    assets to preload (textures from /public, .glb straight from models/production/)
   utils/
     Camera.ts          perspective camera + OrbitControls (+ free-fly debug camera)

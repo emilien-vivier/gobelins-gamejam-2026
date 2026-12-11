@@ -130,3 +130,8 @@ A lighter version of the Adonis ecommerce template rules, picked one by one.
 - Shared dependency versions (three, @types/three, lil-gui, vite, vitest, typescript) live once in the pnpm catalog of `pnpm-workspace.yaml`, so the game and the tools always use the same three.js. One lockfile at the root; resolved versions unchanged. No new dependency.
 - Tests stay next to the code, in each workspace (T1 updated); the plastic tests moved with the plastic code.
 - Émilien asked (2026-12-10) for one PR with everything: PR 14 (tractor, pipeline, docs, terrain scale), PR 15 (plastic look, already merged into PR 14's branch), PR 16 (plastic tuner), PR 17 (farmhouse and fences) and the monorepo are combined in one PR from Claude's branch; PRs 14, 16 and 17 are closed in its favour, their branches kept.
+
+## 2026-12-11
+
+### Short grass on the red map area
+- Émilien asked (2026-12-11) for the same grass on the terrain map's red area (`#ff0000`), with lower blades. One `GrassField` grows on the plain and the red area together (a second `TerrainMask`), so the grass is continuous across their border; only the blade height drops on red, to 45% by default (`short grass height` in the grass GUI, `short grass colour tolerance` in the terrain GUI). Width and density stay the same (Claude's choice: shrinking the whole clump would thin the field). The ground under it is painted like the plain.

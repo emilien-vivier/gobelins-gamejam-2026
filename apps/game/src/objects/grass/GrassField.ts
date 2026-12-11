@@ -50,8 +50,9 @@ const srgbVector = (hex: string, target = new THREE.Vector3()) => {
 /**
  * Painterly instanced grass: camera-facing clump cards textured with a painted atlas,
  * gusting wind, bunch placement. TSL port of exploration/grass (WebGPURenderer cannot
- * run its RawShaderMaterial GLSL). Blades only grow where `mask` covers the ground, and
- * `paintGround()` gives the ground under them the same painted look.
+ * run its RawShaderMaterial GLSL). Blades grow where `mask` or `shortMask` covers the
+ * ground (shorter where `shortMask` does), and `paintGround()` gives the ground under them
+ * the same painted look.
  *
  * Unlit on purpose, like the exploration: the shading is painted in (gradient, cloud
  * shadows, gust sheen), so scene lights would only flatten it.
@@ -82,6 +83,9 @@ export default class GrassField extends THREE.Mesh<THREE.InstancedBufferGeometry
         // Advanced by update() at the wind speed, so changing the speed or pausing never
         // makes the field jump.
         windTime: uniform(0),
+        // Blade height where the short-grass mask covers the ground, as a fraction of the
+        // normal height. Only the height shrinks, so the field stays as dense.
+        shortHeight: uniform(0.45),
     }
     public paletteUniforms = {
         deep: uniform(new THREE.Vector3()),
@@ -93,12 +97,14 @@ export default class GrassField extends THREE.Mesh<THREE.InstancedBufferGeometry
     }
 
     private mask: TerrainMask
+    private shortMask: TerrainMask
     private atlas: THREE.CanvasTexture
     private gui: GUI
 
-    constructor(experience: Experience, mask: TerrainMask) {
+    constructor(experience: Experience, mask: TerrainMask, shortMask: TerrainMask) {
         super(new THREE.InstancedBufferGeometry(), new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide }))
         this.mask = mask
+        this.shortMask = shortMask
         this.atlas = createClumpAtlas()
         // Positions live in instance data, so the card geometry's bounds mean nothing.
         this.frustumCulled = false
@@ -132,7 +138,7 @@ export default class GrassField extends THREE.Mesh<THREE.InstancedBufferGeometry
     scatter() {
         const { roots, randoms, count } = scatterGrass(
             { ...this.scatterParams, width: this.mask.width, depth: this.mask.depth },
-            (x, z) => this.mask.coverageAt(x, z),
+            (x, z) => Math.max(this.mask.coverageAt(x, z), this.shortMask.coverageAt(x, z)),
         )
 
         const geometry = this.createCardGeometry()
@@ -158,7 +164,7 @@ export default class GrassField extends THREE.Mesh<THREE.InstancedBufferGeometry
         const p = this.palettes
         return Fn(() => {
             const xz = positionWorld.xz
-            const plain = texture(this.mask.texture, this.maskUv(xz)).r
+            const plain = this.coverage(xz)
             const dab = fbm(vec2(xz.x.mul(7).add(valueNoise(xz.mul(2)).mul(3)), xz.y.mul(3)))
             const grass = meadowColor(p, dab.mul(0.7).add(0.12), meadowNoise(xz))
             const soil = p.soil.mul(dab.mul(0.4).add(0.8))
@@ -179,6 +185,17 @@ export default class GrassField extends THREE.Mesh<THREE.InstancedBufferGeometry
 
     private maskUv(xz: THREE.Node<'vec2'>) {
         return vec2(xz.x.div(this.mask.width).add(0.5), xz.y.div(this.mask.depth).add(0.5))
+    }
+
+    // 0..1 grass cover at world point xz: either mask grows grass. Both masks come from the
+    // same map, so they share maskUv. `lod0` reads mip 0 (vertex stage has no derivatives).
+    private coverage(xz: THREE.Node<'vec2'>, lod0 = false) {
+        return max(this.maskSample(this.mask, xz, lod0), this.maskSample(this.shortMask, xz, lod0))
+    }
+
+    private maskSample(mask: TerrainMask, xz: THREE.Node<'vec2'>, lod0: boolean) {
+        const sample = texture(mask.texture, this.maskUv(xz))
+        return (lod0 ? sample.level(float(0)) : sample).r
     }
 
     // One clump card, 4 vertical segments so it can bend. The up normal keeps TSL from
@@ -212,7 +229,7 @@ export default class GrassField extends THREE.Mesh<THREE.InstancedBufferGeometry
         const attributes = this.geometry.attributes
         if (!attributes.aRoot) return
         const material = this.material
-        const { density, chaos, windStrength, windScale, windDirection, windTime } = this.uniforms
+        const { density, chaos, windStrength, windScale, windDirection, windTime, shortHeight } = this.uniforms
         const p = this.palettes
         const root = instancedBufferAttribute<'vec4'>(attributes.aRoot as THREE.InstancedBufferAttribute, 'vec4')
         const rand = instancedBufferAttribute<'vec4'>(attributes.aRand as THREE.InstancedBufferAttribute, 'vec4')
@@ -231,7 +248,9 @@ export default class GrassField extends THREE.Mesh<THREE.InstancedBufferGeometry
 
         material.positionNode = Fn(() => {
             const card = positionGeometry
-            const grownMask = texture(this.mask.texture, this.maskUv(root.xz)).level(float(0)).r
+            const grownMask = this.coverage(root.xz, true)
+            // 1 on the plain, shortHeight on short grass, blended across their border.
+            const tall = mix(float(1), shortHeight, this.maskSample(this.shortMask, root.xz, true))
             const grow = smoothstep(rand.x.sub(0.08), rand.x.add(0.08), grownMask.mul(density).mul(1.16).sub(0.08))
 
             // Camera-facing card whose up axis tips partly with the view.
@@ -244,14 +263,14 @@ export default class GrassField extends THREE.Mesh<THREE.InstancedBufferGeometry
             const roll = rand.w.mul(chaos).mul(1.5)
             const cardX = card.x.mul(cos(roll)).sub(card.y.mul(sin(roll)))
             const cardY = card.x.mul(sin(roll)).add(card.y.mul(cos(roll)))
-            const p = root.xyz.add(right.mul(cardX).mul(size)).add(up.mul(cardY).mul(size)).toVar()
+            const p = root.xyz.add(right.mul(cardX).mul(size)).add(up.mul(cardY).mul(size).mul(tall)).toVar()
             p.addAssign(right.mul(rand.w).mul(h).mul(h).mul(size).mul(0.5))
             p.addAssign(vec3(toCam.x, 0, toCam.z).mul(fract(rand.z.mul(3.17)).sub(0.5)).mul(h).mul(size).mul(chaos))
 
             const sway = sin(windTime.mul(2.3).add(rand.z.mul(6.283)).add(q.x.mul(3)))
             const flutter = sin(windTime.mul(7).add(rand.z.mul(40)).add(card.x.mul(mirror).mul(5))).mul(0.12)
             const amount = windStrength.mul(gust.mul(0.85).add(sway.mul(0.14)).add(flutter.mul(gust.add(0.3))))
-            const bend = h.mul(h).mul(size)
+            const bend = h.mul(h).mul(size).mul(tall)
             const push = windDirection.mul(amount).add(side.mul(flutter).mul(windStrength).mul(0.35)).mul(bend).mul(0.75)
             p.addAssign(vec3(push.x, amount.mul(amount).mul(bend).mul(-0.22), push.y))
             return p
@@ -312,6 +331,7 @@ export default class GrassField extends THREE.Mesh<THREE.InstancedBufferGeometry
         scatter.add(this.scatterParams, 'bunchScale', 0, 1, 0.01).name('bunch scale').onFinishChange(rescatter)
         scatter.add(this.scatterParams, 'flowerMix', 0, 1, 0.01).name('flower mix').onFinishChange(rescatter)
         scatter.add(this.scatterParams, 'rootSink', 0, 0.2, 0.005).name('root sink').onFinishChange(rescatter)
+        scatter.add(this.uniforms.shortHeight, 'value', 0.05, 1, 0.01).name('short grass height')
         scatter.add(this.uniforms.chaos, 'value', 0, 1, 0.01).name('fluff / chaos')
         const seed = scatter.add(this.scatterParams, 'seed', 0, 9999, 1).name('seed').onFinishChange(rescatter)
         scatter
