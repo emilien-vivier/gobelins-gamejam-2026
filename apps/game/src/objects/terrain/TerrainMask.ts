@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { matchColor, sampleBilinear } from './colorMask'
+import { findRegions, matchColor, sampleBilinear } from './colorMask'
 
 export interface TerrainMaskOptions {
     // World-space size the terrain plane is rendered at (see TERRAIN_CONFIG).
@@ -62,6 +62,22 @@ export default class TerrainMask {
     // 0..1, how much of the colour is under world point (x, z), filtered like the GPU does.
     coverageAt(x: number, z: number) {
         return sampleBilinear(this.matches, this.cols, this.rows, x / this.width + 0.5, z / this.depth + 0.5)
+    }
+
+    /**
+     * Patches of the colour as world rectangles on the ground (m), e.g. to place things in
+     * them. Patches under `minPixels` map pixels, or under `minSide` pixels across, are ignored
+     * (JPEG specks, and the bottom row of terrain.jpg, which reads as cyan at a wide tolerance).
+     */
+    regions(minPixels = 4, minSide = 4) {
+        const pixelW = this.width / this.cols
+        const pixelD = this.depth / this.rows
+        return findRegions(this.matches, this.cols, this.rows, minPixels, minSide).map((r) => ({
+            minX: r.minCol * pixelW - this.width / 2,
+            maxX: (r.maxCol + 1) * pixelW - this.width / 2,
+            minZ: r.minRow * pixelD - this.depth / 2,
+            maxZ: (r.maxRow + 1) * pixelD - this.depth / 2,
+        }))
     }
 
     dispose() {

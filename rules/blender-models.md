@@ -71,7 +71,7 @@ Pattern: `PREFIX_Name_Variant`, PascalCase, ASCII only, no spaces, no accents.
 - Only **Principled BSDF** (it exports to three.js `MeshStandardMaterial`). No procedural nodes in the export: they don't export. Bake them to textures (§12). The Blender source may use them for the look ([visual rules](blender-visual.md)).
 - **One material per model** when possible (two at most, e.g. a second emissive one), to keep draw calls low.
 - Texture sizes are powers of two. Max: 1024 for characters and bosses, 512 for props, 256 for small items.
-- Textures are saved as PNG in source; compression to KTX2 happens at build time, not in Blender.
+- Textures are saved as PNG in source and stay PNG in the game copy (256 px palettes: lossy compression would blur the cells).
 - Pack occlusion, roughness and metallic into one `ORM` texture (R = occlusion, G = roughness, B = metallic), as glTF expects.
 - Transparency: avoid. If needed, use Alpha Clip (cutout), not Alpha Blend.
 - Every model bakes its material roles ([visual rules](blender-visual.md)) into **one palette/atlas `BaseColor` texture plus one `ORM` texture** (§12). Shared textures across models are allowed and encouraged: models sharing a material can be batched.
@@ -98,7 +98,7 @@ File → Export → glTF 2.0, preset saved as **"Gob_GLB"**:
 - Include: Selected Objects only (or the `EXPORT` collection); no cameras, no lights
 - Transform: **+Y Up** ✔
 - Data: Apply Modifiers ✔, UVs ✔, Normals ✔, Vertex Colours only if used, Materials: Export
-- Images: Automatic (PNG); compression is done in the build pipeline (KTX2 for textures, Meshopt or Draco for geometry with `gltf-transform`), not in Blender
+- Images: Automatic (PNG). No compression in Blender, and never automatically while an asset is being worked on: once the asset is finished, compress its `.glb` on request with the GLB compression tool (`pnpm start:tools-glb-compress`, `tools/glb-compress/`), which shows several versions (quantized, Meshopt, simplified) to compare and writes the one picked
 - Animation: actions exported as separate clips, "Always sample" off, NLA strips off unless needed
 - Collision meshes (`COL_`) are exported in the same file but hidden in game (three.js code finds them by prefix).
 
@@ -181,3 +181,4 @@ Learned on `EN_House_A` (2026-12-10), a source of 2,400 small parts:
 - More parts than the 256 palette cells: parts of the same material share cells, with the colour variation rounded to 4 shades per material.
 - Delete the faces a camera above the ground never sees (§3): undersides of roof tiles, backs of wall stones.
 - Thin out foliage (keep one leaf in three) and leave the garden (grass, ground flowers, bushes, path) to the game.
+- Better still, model fewer and bigger parts in the source (the house rework, 2026-12-10): about 800 parts and 40,000 triangles instead of 2,400 and 165,000, and it reads better from the game camera. Parts deformed by a lattice keep the lattice as their first modifier; the game copy applies it like any other modifier.

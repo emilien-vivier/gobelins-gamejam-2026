@@ -9,6 +9,9 @@ import GrassField from '../objects/grass/GrassField'
 import StudioLighting from '@gob/plastic/StudioLighting'
 import Tractor, { ASSET as TRACTOR_ASSET } from '../objects/tractor/Tractor'
 import { lookFor } from '@gob/plastic/looks'
+import Paddocks from '../objects/paddock/Paddocks'
+import type { PaddockLayout } from '../objects/paddock/layout'
+import { PADDOCK_CONFIG } from '../common/paddockConfig'
 
 export default class TerrainWorld extends World {
     private experience: Experience
@@ -16,7 +19,11 @@ export default class TerrainWorld extends World {
     private lighting: StudioLighting
     private tractor: Tractor
     private plain: TerrainMask
+    private shortGrass: TerrainMask
     private grass: GrassField
+    private blueZones: TerrainMask
+    private paddocks: Paddocks
+    private tractorGui?: GUI
     private gui: GUI
 
     constructor(experience: Experience) {
@@ -37,7 +44,21 @@ export default class TerrainWorld extends World {
             color: TERRAIN_CONFIG.plainColor,
             tolerance: TERRAIN_CONFIG.plainTolerance,
         })
-        this.grass = new GrassField(experience, this.plain)
+        // Tiles painted in the short-grass colour get the same grass, with lower blades.
+        this.shortGrass = new TerrainMask(map, {
+            width: TERRAIN_CONFIG.width,
+            depth: TERRAIN_CONFIG.depth,
+            color: TERRAIN_CONFIG.shortGrassColor,
+            tolerance: TERRAIN_CONFIG.shortGrassTolerance,
+        })
+        // The blue zones are the paddock and tractor slots, covered with the red area's short grass (Émilien, 2026-12-11).
+        this.blueZones = new TerrainMask(map, {
+            width: TERRAIN_CONFIG.width,
+            depth: TERRAIN_CONFIG.depth,
+            color: PADDOCK_CONFIG.zoneColor,
+            tolerance: PADDOCK_CONFIG.zoneTolerance,
+        })
+        this.grass = new GrassField(experience, this.plain, [this.shortGrass, this.blueZones])
         scene.add(this.grass)
 
         const groundMaterial = new THREE.MeshBasicNodeMaterial()
@@ -49,13 +70,33 @@ export default class TerrainWorld extends World {
 
         // The tractor is the first lit object. Its look file also holds the lighting it was
         // tuned under, so that lighting is the scene's (the grass and ground are unlit).
-        // Placed at the centre for now: where it goes in the game is not decided yet.
         this.tractor = new Tractor(experience.ressources.items.tractor, lookFor(TRACTOR_ASSET))
         scene.add(this.tractor.model)
         this.lighting = new StudioLighting(scene, experience.renderer.instance, this.tractor.look.config.scene, TERRAIN_CONFIG)
-        this.lighting.setTarget(this.tractor.model.position)
+
+        // The map's blue zones are slots: one gets a fenced paddock, another the tractor, at random (Émilien, 2026-12-11).
+        const items = experience.ressources.items
+        this.paddocks = new Paddocks(
+            { PR_Fence_A: items.PR_Fence_A, PR_Fence_B: items.PR_Fence_B },
+            this.blueZones,
+            experience.camera.instance,
+            (layout) => this.placeTractor(layout),
+        )
+        scene.add(this.paddocks)
 
         this.gui = this.setupGui(experience.helpers.GUI)
+    }
+
+    /** Puts the tractor where the paddock layout says, and keeps the sun aimed at it. */
+    private placeTractor(layout: PaddockLayout) {
+        const model = this.tractor.model
+        model.visible = layout.tractor !== null
+        if (layout.tractor) {
+            model.position.set(layout.tractor.x, 0, layout.tractor.z)
+            model.rotation.y = layout.tractor.rotation
+        }
+        this.lighting.setTarget(model.position)
+        this.tractorGui?.controllersRecursive().forEach((controller) => controller.updateDisplay())
     }
 
     update() {
@@ -66,7 +107,10 @@ export default class TerrainWorld extends World {
         this.disposeObject(this.ground)
         this.grass.dispose()
         this.plain.dispose()
+        this.shortGrass.dispose()
         this.tractor.dispose()
+        this.paddocks.dispose()
+        this.blueZones.dispose()
         this.lighting.dispose()
         this.gui.destroy()
     }
@@ -80,9 +124,26 @@ export default class TerrainWorld extends World {
                 this.plain.update()
                 this.grass.scatter()
             })
+        folder
+            .add(this.shortGrass, 'tolerance', 0, 255, 1)
+            .name('short grass colour tolerance')
+            .onFinishChange(() => {
+                this.shortGrass.update()
+                this.grass.scatter()
+            })
+
+        folder
+            .add(this.blueZones, 'tolerance', 0, 255, 1)
+            .name('blue zone colour tolerance')
+            .onFinishChange(() => {
+                this.blueZones.update()
+                this.grass.scatter()
+                this.paddocks.build()
+            })
 
         const lights = this.lighting.addGui(folder)
-        this.tractor.addGui(folder, () => {
+        this.paddocks.addGui(folder)
+        this.tractorGui = this.tractor.addGui(folder, () => {
             lights.controllersRecursive().forEach((controller) => controller.updateDisplay())
             this.lighting.apply()
             this.lighting.rebuildEnv()

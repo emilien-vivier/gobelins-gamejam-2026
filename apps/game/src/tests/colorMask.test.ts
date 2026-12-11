@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { matchColor, parseHexColor, sampleBilinear } from '../objects/terrain/colorMask'
+import { findRegions, matchColor, parseHexColor, sampleBilinear } from '../objects/terrain/colorMask'
 
 describe('parseHexColor', () => {
     it('splits a hex colour into 0-255 channels', () => {
@@ -37,5 +37,31 @@ describe('sampleBilinear', () => {
     it('clamps outside the grid', () => {
         expect(sampleBilinear(grid, 2, 1, -1, 0.5)).toBe(0)
         expect(sampleBilinear(grid, 2, 1, 2, 0.5)).toBe(1)
+    })
+})
+
+describe('findRegions', () => {
+    // 4 x 3 mask: a 2 x 2 patch top-left, a lone pixel bottom-right.
+    const mask = [1, 1, 0, 0, 1, 1, 0, 0, 0, 0, 0, 1]
+
+    it('finds each connected patch with its bounding box', () => {
+        expect(findRegions(mask, 4, 3)).toEqual([
+            { minCol: 0, maxCol: 1, minRow: 0, maxRow: 1, pixels: 4 },
+            { minCol: 3, maxCol: 3, minRow: 2, maxRow: 2, pixels: 1 },
+        ])
+    })
+
+    it('drops patches smaller than minPixels', () => {
+        expect(findRegions(mask, 4, 3, 2).length).toBe(1)
+    })
+
+    it('drops patches thinner than minSide, like a one-pixel line along the edge', () => {
+        // 4 x 4: a 2 x 2 patch top-left, a full-width line on the bottom row.
+        const mask = [1, 1, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1]
+        expect(findRegions(mask, 4, 4, 1, 2)).toEqual([{ minCol: 0, maxCol: 1, minRow: 0, maxRow: 1, pixels: 4 }])
+    })
+
+    it('does not join pixels that only touch at a corner', () => {
+        expect(findRegions([1, 0, 0, 1], 2, 2).length).toBe(2)
     })
 })

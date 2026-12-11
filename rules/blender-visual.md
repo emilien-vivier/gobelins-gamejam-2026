@@ -18,7 +18,7 @@ The technical and realtime rules (scale, budgets, naming, UVs, export) are in [`
 - Show the real structure: frame, supports, axles, hinges, bolts and brackets are visible and attached to something. Nothing floats.
 - Every opening or panel gets a frame, ledge or lip.
 - Bevel width is 2 to 5% of a part's smallest dimension, between 0.004 and 0.07 m, 1 to 3 segments, angle limit 40°, harden normals on. Large soft shapes (tanks, hulls) take the top of that range.
-- Straight by default. Any tilt is under 2°, and surfaces are flat, never wobbly. The crooked look belongs to the older toy versions only.
+- Straight by default. Any tilt is under 2°, and surfaces are flat, never wobbly. The crooked look belongs to the older toy versions only. Exception: buildings may be warped as a whole (bulging walls, a slight lean, a sagging ridge), see the plastic style's [Buildings](blender-visual-plastic.md#buildings) (Émilien, 2026-12-10).
 - Repeated parts (lugs, slats, bolts, tiles) are real geometry, spaced evenly, with small random size or colour offsets.
 - Functional detail beats decoration: one believable control, gauge or latch is worth more than ten random greebles.
 

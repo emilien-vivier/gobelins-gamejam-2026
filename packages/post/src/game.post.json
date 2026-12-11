@@ -11,7 +11,7 @@
     "liftColor": "#5a4a6b"
   },
   "bloom": {
-    "enabled": true,
+    "enabled": false,
     "strength": 0.35,
     "radius": 0.6,
     "threshold": 0.8

@@ -7,9 +7,10 @@ The `.glb` files the game loads. They are **generated**: never edit them, and ne
 | File | What | Triangles | Front | Size (m, W x L x H) |
 |---|---|---|---|---|
 | `vehicles/VH_Tractor_A.glb` | Old red plastic tractor, no cab | 14,330 | +Z | 2.23 x 3.16 x 2.47 |
-| `environment/EN_House_A.glb` | Plastic stone farmhouse, tiled roof, door with steps (no garden) | 14,229 | +Z (door) | 5.68 x 4.90 x 5.98 |
+| `environment/EN_House_A.glb` | Plastic farmhouse, warped walls, big tiles, one window and the door on the front (no garden). Light compression level | 14,268 | +Z (door) | 5.90 x 5.24 x 6.87 |
 | `props/PR_Fence_A.glb` | Wooden fence, two straight rails | 376 | +Z | 1.76 x 0.18 x 1.09 |
 | `props/PR_Fence_B.glb` | Wooden fence, two lower rails | 376 | +Z | 1.76 x 0.18 x 1.09 |
+| `characters/CH_Cow_A.glb` | White plastic cow with black spots, big pink muzzle and brass bell. Rigged, animations `CH_Cow_A@Idle` (4 s) and `CH_Cow_A@Walk` (1 s), both looping. 5k level | 5,560 | +Z (head) | 1.13 x 2.40 x 1.65 |
 | `props/PR_Fence_C.glb` | Broken wooden fence: a fallen rail and a plank on the ground | 392 | +Z | 2.12 x 0.62 x 1.10 |
 
 Add a row for every new asset.
@@ -19,12 +20,14 @@ Add a row for every new asset.
 - **Units:** 1 unit = 1 metre.
 - **Axes:** +Y up. The model's front faces **+Z** (it was modelled facing -Y in Blender, and the export turns Z up into Y up).
 - **Origin:** centre of the footprint, on the ground. The lowest point is at y = 0, so placing the model at y = 0 puts it on the ground.
-- **Transforms:** none. One node, named like the file, at the origin with no rotation or scale.
+- **Transforms:** none. One node, named like the file, at the origin with no rotation or scale. Exception: a compressed file (see below) has a scale and offset on that node, which undo the quantization; place the model through `gltf.scene`, never through its child node.
+- **Compression:** none while an asset is being worked on. A finished asset may be compressed on request with the GLB compression tool (`pnpm start:tools-glb-compress`, [`tools/glb-compress/`](../../tools/glb-compress/README.md)): its `.glb` here is then replaced by the picked version (`KHR_mesh_quantization`, often `EXT_meshopt_compression`), and `compression.json` records which version and settings, to redo the choice after the next export.
 - **One mesh, one material** `M_<Name>`, standard glTF metallic-roughness plus clearcoat.
 - **Textures:** 256 px PNG palettes embedded in the file (the house shares a cell between parts of the same material shade, because it has more parts than cells): base colour, metallic-roughness (`ORM`: green roughness, blue metallic), coat (glTF `KHR_materials_clearcoat`: red weight, green roughness) and emissive (only if something glows). Each part is one flat 16 px square, sampled with nearest filtering.
 - **Plastic gloss is the game's job:** because of the clearcoat extension, `GLTFLoader` returns a `MeshPhysicalMaterial`. The game adds an environment map and tunes the gloss in code (and may swap to `MeshStandardMaterial` if the cabinet is slow).
 - **Single-sided:** back faces are culled. Some assets also have the faces a camera above the ground never sees removed (the house: tile undersides, backs of the wall stones), so they are open from below and from inside.
-- **No** cameras, lights, animations or collision meshes yet.
+- **No** cameras, lights or collision meshes yet. Only the cow is animated: a skinned mesh, its armature and two clips (play them with `THREE.AnimationMixer`). Its origin is on the ground between its legs, not at the centre of the whole footprint, so the rig's root stays under the body.
+- **The cow's base colour** is a 1024 px texture with linear filtering (its painted spots), not a 256 px palette.
 
 ## Loading one in the game
 
@@ -35,4 +38,4 @@ import tractorUrl from '../../../../models/production/vehicles/VH_Tractor_A.glb?
 { name: 'tractor', type: 'GLTFModel', path: [tractorUrl] }
 ```
 
-Once loaded, the model is in `ressources.items.tractor.scene`. Add it to the scene, then set its position and rotation (around Y) there, never by changing the file. For the plastic gloss, apply a `PlasticLook` (`@gob/plastic/PlasticLook`, in `packages/plastic/`) with the asset's look file, `lookFor('<AssetName>')`; see `apps/game/src/objects/tractor/Tractor.ts`. Look files live in `packages/plastic/src/looks/<AssetName>.look.json`, not here (this folder is generated only). Make or tune one with the Plastic look tuner (`pnpm start:tools-plastic-tuner` at the repo root; see `packages/plastic/README.md`): it lists every `.glb` of this folder.
+The game's `GLTFLoader` has `MeshoptDecoder` set, so compressed files load like plain ones. Once loaded, the model is in `ressources.items.tractor.scene`. Add it to the scene, then set its position and rotation (around Y) there, never by changing the file. For the plastic gloss, apply a `PlasticLook` (`@gob/plastic/PlasticLook`, in `packages/plastic/`) with the asset's look file, `lookFor('<AssetName>')`; see `apps/game/src/objects/tractor/Tractor.ts`. Look files live in `packages/plastic/src/looks/<AssetName>.look.json`, not here (this folder is generated only). Make or tune one with the Plastic look tuner (`pnpm start:tools-plastic-tuner` at the repo root; see `packages/plastic/README.md`): it lists every `.glb` of this folder.

@@ -44,8 +44,9 @@ export default class Tractor {
 
         const placement = folder.addFolder('placement')
         placement.add(model, 'visible')
-        placement.add(model.position, 'x', -8, 8, 0.01)
-        placement.add(model.position, 'z', -5, 5, 0.01)
+        // The whole terrain (96 x 60 m): the paddock layout can put it anywhere on the map.
+        placement.add(model.position, 'x', -48, 48, 0.01)
+        placement.add(model.position, 'z', -30, 30, 0.01)
         placement.add(model.rotation, 'y', -Math.PI, Math.PI, 0.01).name('rotation y')
 
         const actions = {

@@ -39,3 +39,48 @@ export function sampleBilinear(values: ArrayLike<number>, cols: number, rows: nu
     const bottom = values[y1 * cols + x0] * (1 - fx) + values[y1 * cols + x1] * fx
     return top * (1 - fy) + bottom * fy
 }
+
+/** A patch of matching pixels: its bounding box (inclusive, in pixels) and its size. */
+export interface MaskRegion {
+    minCol: number
+    maxCol: number
+    minRow: number
+    maxRow: number
+    pixels: number
+}
+
+/**
+ * Connected patches (4-neighbour) of 1s in a cols x rows mask, row-major from the top-left.
+ * Patches under `minPixels`, or thinner than `minSide` pixels either way, are dropped: JPEG
+ * noise leaves stray matching pixels at borders, and whole one-pixel lines at the image's edge.
+ */
+export function findRegions(matches: ArrayLike<number>, cols: number, rows: number, minPixels = 1, minSide = 1): MaskRegion[] {
+    const seen = new Uint8Array(cols * rows)
+    const regions: MaskRegion[] = []
+    const stack: number[] = []
+    for (let start = 0; start < cols * rows; start++) {
+        if (!matches[start] || seen[start]) continue
+        const region: MaskRegion = { minCol: cols, maxCol: -1, minRow: rows, maxRow: -1, pixels: 0 }
+        seen[start] = 1
+        stack.push(start)
+        while (stack.length) {
+            const i = stack.pop()!
+            const col = i % cols
+            const row = (i - col) / cols
+            region.pixels++
+            region.minCol = Math.min(region.minCol, col)
+            region.maxCol = Math.max(region.maxCol, col)
+            region.minRow = Math.min(region.minRow, row)
+            region.maxRow = Math.max(region.maxRow, row)
+            const next = [col > 0 ? i - 1 : -1, col < cols - 1 ? i + 1 : -1, row > 0 ? i - cols : -1, row < rows - 1 ? i + cols : -1]
+            for (const n of next) {
+                if (n < 0 || !matches[n] || seen[n]) continue
+                seen[n] = 1
+                stack.push(n)
+            }
+        }
+        const thick = region.maxCol - region.minCol + 1 >= minSide && region.maxRow - region.minRow + 1 >= minSide
+        if (region.pixels >= minPixels && thick) regions.push(region)
+    }
+    return regions
+}

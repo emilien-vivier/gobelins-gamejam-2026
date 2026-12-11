@@ -16,7 +16,7 @@ Read the rules before working; this file only points to them and lists the conve
 
 - pnpm monorepo (`pnpm-workspace.yaml`): run `pnpm install` once at the root, then `pnpm start:game`, `pnpm start:tools-<name>`, `pnpm test`, `pnpm build`
 - `apps/game/` game code (three.js, TypeScript, Vite)
-- `tools/<name>/` dev tools, one app each (e.g. `tools/plastic-tuner/`)
+- `tools/<name>/` dev tools, one app each (e.g. `tools/plastic-tuner/`, `tools/glb-compress/`)
 - `packages/<name>/` code shared by the game and the tools (e.g. `packages/plastic/`: plastic look and look files)
 - `controller/` arcade controller code 
 - `models/source/` `.blend` files 

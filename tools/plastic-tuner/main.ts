@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import GUI from 'lil-gui'
 import PlasticLook from '@gob/plastic/PlasticLook'
 import StudioLighting from '@gob/plastic/StudioLighting'
@@ -51,7 +52,8 @@ const camera = new THREE.PerspectiveCamera(VIEW.fov, 1, 0.1, 100)
 const controls = new OrbitControls(camera, canvas)
 controls.enableDamping = true
 controls.maxPolarAngle = Math.PI * 0.495
-const loader = new GLTFLoader()
+// Meshopt: .glb files compressed with tools/glb-compress use EXT_meshopt_compression.
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
 // How near two palette cells must be to share a role in a starter look.
 const starter = { ...STARTER_DEFAULTS }
 

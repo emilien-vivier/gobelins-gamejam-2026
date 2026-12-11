@@ -41,6 +41,16 @@ This is the **target look** for game objects. Where it differs from [`blender-vi
 - Mud lugs are real geometry: 32 per rear tyre.
 - Openings and insides (grille back, vents, exhaust core and opening) use the black soot role, so they read as depth.
 
+## Buildings
+
+Learned on the farmhouse `EN_House_A` (Émilien, 2026-12-10). A building is seen from above and from far away, next to the chunky tractor, so it follows the tractor's logic: few details, each one big.
+
+- **Few, oversized details.** No small repeated parts the camera cannot read: big roof tiles (10 across a 5.4 m roof, not 40), a handful of large stones (big corner stones, a few loose ones under the windows) instead of hundreds of wall stones, a tall chimney with big pots. No flower boxes, ivy, lanterns, hinges or nails.
+- **Middle level for joinery:** a square door of 3 vertical planks in one stone frame that goes all the way round; shutters as solid panels with 2 horizontal battens; windows keep their cross and the wooden lintel above.
+- **Warped as a whole:** one lattice (`Lat_Maison`, first modifier on every part) bulges the walls, widens the base and sags the ridge. The lean stays mild: about 0.1 m at the eaves.
+- **Nothing pokes through:** stones stay clear of windows, shutters and the door; the top tile rows stop under the ridge tiles.
+- Steps are rectangular slabs with round corners in plan.
+
 ## Materials
 
 The finish is glossy plastic: saturated clean colour, a strong clear coat and a slight translucency. There's no noise or texture on the object. Six roles plus two lamp colours. Colours are linear RGB.

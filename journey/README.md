@@ -14,7 +14,7 @@ Related: [`decision-log.md`](../decision-log.md) is the short list of decisions 
 - [2026-12-08](2026-12-08.md): project kick-off, Notion page, first Blender model rules.
 - [2026-12-09](2026-12-09.md): repo, dev rules, game scaffold, CLAUDE.md, debug GUI and model-choice rules, tractor exploration, grass review and port, post-processing removed, team list, presentation docs, this journey.
 - [2026-12-10](2026-12-10.md): plastic tractor and its game copy, model pipeline docs, plastic look and material pipeline, plastic look tuner, farmhouse and fences, pnpm monorepo, one PR for the day.
-- [2026-12-11](2026-12-11.md): post-processing tuner.
+- [2026-12-11](2026-12-11.md): short grass on the red map area, tractor and fence paddocks in the blue zones, rigged plastic cow, farmhouse rework (fewer, bigger details, warped walls) and its game copy in three compression levels, GLB compression tool, post-processing tuner.
 
 ## Sources
 
