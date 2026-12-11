@@ -90,6 +90,9 @@ export default class Paddocks extends THREE.Group {
         folder.add(this.params, 'panelDepth', 0, 0.5, 0.005).name('panel depth (m)').onFinishChange(rebuild)
         folder.add(this.params, 'postInset', 0, 0.3, 0.0025).name('post inset (m)').onFinishChange(rebuild)
         folder.add(this.params, 'tractorMargin', 0, 4, 0.05).name('tractor margin (m)').onFinishChange(rebuild)
+        folder.add(this.params, 'houseAngleMax', 0, Math.PI / 2, 0.01).name('house angle max (rad)').onFinishChange(rebuild)
+        folder.add(this.params, 'houseWidth', 1, 10, 0.01).name('house width (m)').onFinishChange(rebuild)
+        folder.add(this.params, 'houseDepth', 1, 10, 0.01).name('house depth (m)').onFinishChange(rebuild)
         return folder
     }
 

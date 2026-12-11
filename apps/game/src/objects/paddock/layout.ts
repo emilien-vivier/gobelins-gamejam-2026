@@ -25,6 +25,11 @@ export interface PaddockParams {
     tractorAngleMax: number
     /** Distance the tractor centre keeps from its slot's edges (m). */
     tractorMargin: number
+    /** The house's footprint (m), width along X and depth along Z of the .glb: 5.90 x 5.24 for EN_House_A. */
+    houseWidth: number
+    houseDepth: number
+    /** Largest turn of the house away from facing the camera (radians), to either side. */
+    houseAngleMax: number
     seed: number
 }
 
@@ -53,15 +58,20 @@ export interface PaddockLayout {
     fences: FencePlacement[]
     /** Null when it doesn't spawn, or there is no zone to put it in. */
     tractor: Placement | null
-    /** Index of the zone holding the paddock, and the one holding the tractor. */
+    /** Null when no slot is left for it (fewer than three zones). */
+    house: Placement | null
+    /** Index of the zone holding the paddock, the tractor and the house. */
     fenceSlot?: number
     tractorSlot?: number
+    houseSlot?: number
 }
 
 /**
  * The blue zones are slots (Émilien, 2026-12-11): one slot, picked at random, gets a
  * rectangular paddock filling it, and another slot, also picked at random, gets the
- * tractor, turned at an angle but with its front towards the camera. Both always spawn. With a single zone both share it, the tractor inside the paddock. The same zones
+ * tractor, turned at an angle but with its front towards the camera, and a third one the
+ * house, door towards the camera. All always spawn when there are enough zones; with a
+ * single zone the paddock and the tractor share it, the tractor inside the paddock. The same zones
  * and params always give the same layout (seeded), so a layout seen in the GUI can be kept.
  *
  * The panels run end to end with no gap: each side holds a whole number of panels, stretched
@@ -73,7 +83,7 @@ export interface PaddockLayout {
  * rotation and a panel on a side along Z is turned a quarter. Each panel faces outwards.
  */
 export function layoutPaddocks(zones: Zone[], params: PaddockParams, camera = { x: 0, z: 0 }): PaddockLayout {
-    if (!zones.length) return { paddocks: [], fences: [], tractor: null }
+    if (!zones.length) return { paddocks: [], fences: [], tractor: null, house: null }
     const random = mulberry32(params.seed)
     const signed = () => random() * 2 - 1
     const pick = (count: number) => Math.min(count - 1, Math.floor(random() * count))
@@ -128,5 +138,35 @@ export function layoutPaddocks(zones: Zone[], params: PaddockParams, camera = { 
     const side = random() < 0.5 ? -1 : 1
     const angle = params.tractorAngleMin + random() * (params.tractorAngleMax - params.tractorAngleMin)
     const tractor: Placement = { x, z, rotation: facing + side * angle }
-    return { paddocks: [paddock], fences, tractor, fenceSlot, tractorSlot }
+
+    // The house gets a third slot (Émilien, 2026-12-11), drawn last so the paddock and the
+    // tractor stay where a seed put them before the house existed.
+    const free = zones.map((_, i) => i).filter((i) => i !== fenceSlot && i !== tractorSlot)
+    let house: Placement | null = null
+    let houseSlot: number | undefined
+    if (free.length) {
+        houseSlot = free[pick(free.length)]
+        const slot = zones[houseSlot]
+        // Door (+Z) towards the camera, turned a little to a random side.
+        const cx = (slot.minX + slot.maxX) / 2
+        const cz = (slot.minZ + slot.maxZ) / 2
+        const rotation = Math.atan2(camera.x - cx, camera.z - cz) + signed() * params.houseAngleMax
+        house = { ...placeInside(slot, params.houseWidth, params.houseDepth, rotation, signed(), signed()), rotation }
+    }
+    return { paddocks: [paddock], fences, tractor, house, fenceSlot, tractorSlot, houseSlot }
+}
+
+/**
+ * A spot for a `width` x `depth` footprint turned by `rotation` that keeps it whole inside
+ * `zone`; `u` and `v` (-1..1) pick where in the room left. Centred when it doesn't fit.
+ */
+export function placeInside(zone: Zone, width: number, depth: number, rotation: number, u: number, v: number) {
+    const cos = Math.abs(Math.cos(rotation))
+    const sin = Math.abs(Math.sin(rotation))
+    // Half size of the turned footprint's bounding box on the ground.
+    const halfX = (width * cos + depth * sin) / 2
+    const halfZ = (width * sin + depth * cos) / 2
+    const roomX = Math.max(0, (zone.maxX - zone.minX) / 2 - halfX)
+    const roomZ = Math.max(0, (zone.maxZ - zone.minZ) / 2 - halfZ)
+    return { x: (zone.minX + zone.maxX) / 2 + u * roomX, z: (zone.minZ + zone.maxZ) / 2 + v * roomZ }
 }

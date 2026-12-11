@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { layoutPaddocks, type PaddockParams, type Zone } from '../objects/paddock/layout'
+import { layoutPaddocks, placeInside, type PaddockParams, type Zone } from '../objects/paddock/layout'
 
 // Round numbers so every panel lands where the maths says: 2 m panels, 0.2 m deep, posts 0.1 m in.
 const params: PaddockParams = {
@@ -10,6 +10,9 @@ const params: PaddockParams = {
     tractorAngleMin: 0.3,
     tractorAngleMax: 0.6,
     tractorMargin: 1,
+    houseWidth: 6,
+    houseDepth: 4,
+    houseAngleMax: 0.3,
     seed: 1,
 }
 // 8 m x 4.4 m zone centred on (10, -5).
@@ -124,7 +127,55 @@ describe('layoutPaddocks', () => {
         }
     })
 
+    it('puts the house in a third slot, whole inside it, door towards the camera', () => {
+        // Five 9 m x 8 m zones, 10 m apart: room for the turned 6 x 4 house.
+        const zones = [0, 1, 2, 3, 4].map((i) => ({ minX: i * 10, maxX: i * 10 + 9, minZ: 0, maxZ: 8 }))
+        const camera = { x: 25, z: 1000 }
+        for (let seed = 0; seed < 50; seed++) {
+            const { house, houseSlot, fenceSlot, tractorSlot } = layoutPaddocks(zones, { ...params, seed }, camera)
+            expect(houseSlot).not.toBe(fenceSlot)
+            expect(houseSlot).not.toBe(tractorSlot)
+            // Camera far along +Z: facing it is rotation ~0, plus at most houseAngleMax.
+            expect(Math.abs(house!.rotation)).toBeLessThanOrEqual(0.3 + 0.02)
+            // Corners of the turned 6 x 4 footprint stay in the slot.
+            const slot = zones[houseSlot!]
+            const c = Math.cos(house!.rotation)
+            const s = Math.sin(house!.rotation)
+            for (const [lx, lz] of [[-3, -2], [3, -2], [3, 2], [-3, 2]]) {
+                const x = house!.x + lx * c + lz * s
+                const z = house!.z - lx * s + lz * c
+                expect(x).toBeGreaterThanOrEqual(slot.minX - 1e-9)
+                expect(x).toBeLessThanOrEqual(slot.maxX + 1e-9)
+                expect(z).toBeGreaterThanOrEqual(slot.minZ - 1e-9)
+                expect(z).toBeLessThanOrEqual(slot.maxZ + 1e-9)
+            }
+        }
+    })
+
+    it('has no house with fewer than three zones', () => {
+        expect(layoutPaddocks([zone, zone], params).house).toBeNull()
+    })
+
     it('has no tractor when there is no zone', () => {
-        expect(layoutPaddocks([], params)).toEqual({ paddocks: [], fences: [], tractor: null })
+        expect(layoutPaddocks([], params)).toEqual({ paddocks: [], fences: [], tractor: null, house: null })
+    })
+})
+
+describe('placeInside', () => {
+    // 10 m x 6 m zone at the origin.
+    const room: Zone = { minX: -5, maxX: 5, minZ: -3, maxZ: 3 }
+
+    it('slides a footprint up to the zone edges', () => {
+        expect(placeInside(room, 4, 2, 0, 1, -1)).toEqual({ x: 3, z: -2 })
+    })
+
+    it('uses the turned footprint: a quarter turn swaps width and depth', () => {
+        const spot = placeInside(room, 4, 2, Math.PI / 2, 1, 1)
+        expect(spot.x).toBeCloseTo(4, 9)
+        expect(spot.z).toBeCloseTo(1, 9)
+    })
+
+    it('centres a footprint too big for the zone', () => {
+        expect(placeInside(room, 20, 20, 0, 1, 1)).toEqual({ x: 0, z: 0 })
     })
 })
