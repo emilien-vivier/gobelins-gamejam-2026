@@ -50,8 +50,8 @@ const srgbVector = (hex: string, target = new THREE.Vector3()) => {
 /**
  * Painterly instanced grass: camera-facing clump cards textured with a painted atlas,
  * gusting wind, bunch placement. TSL port of exploration/grass (WebGPURenderer cannot
- * run its RawShaderMaterial GLSL). Blades grow where `mask` or `shortMask` covers the
- * ground (shorter where `shortMask` does), and `paintGround()` gives the ground under them
+ * run its RawShaderMaterial GLSL). Blades grow where `mask` or one of `shortMasks`
+ * covers the ground (shorter where a short mask does), and `paintGround()` gives the ground under them
  * the same painted look.
  *
  * Unlit on purpose, like the exploration: the shading is painted in (gradient, cloud
@@ -97,14 +97,15 @@ export default class GrassField extends THREE.Mesh<THREE.InstancedBufferGeometry
     }
 
     private mask: TerrainMask
-    private shortMask: TerrainMask
+    // Short grass areas: the map's red area and its blue zones (Émilien, 2026-12-11).
+    private shortMasks: TerrainMask[]
     private atlas: THREE.CanvasTexture
     private gui: GUI
 
-    constructor(experience: Experience, mask: TerrainMask, shortMask: TerrainMask) {
+    constructor(experience: Experience, mask: TerrainMask, shortMasks: TerrainMask[]) {
         super(new THREE.InstancedBufferGeometry(), new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide }))
         this.mask = mask
-        this.shortMask = shortMask
+        this.shortMasks = shortMasks
         this.atlas = createClumpAtlas()
         // Positions live in instance data, so the card geometry's bounds mean nothing.
         this.frustumCulled = false
@@ -138,7 +139,7 @@ export default class GrassField extends THREE.Mesh<THREE.InstancedBufferGeometry
     scatter() {
         const { roots, randoms, count } = scatterGrass(
             { ...this.scatterParams, width: this.mask.width, depth: this.mask.depth },
-            (x, z) => Math.max(this.mask.coverageAt(x, z), this.shortMask.coverageAt(x, z)),
+            (x, z) => Math.max(...this.allMasks.map((mask) => mask.coverageAt(x, z))),
         )
 
         const geometry = this.createCardGeometry()
@@ -187,10 +188,14 @@ export default class GrassField extends THREE.Mesh<THREE.InstancedBufferGeometry
         return vec2(xz.x.div(this.mask.width).add(0.5), xz.y.div(this.mask.depth).add(0.5))
     }
 
-    // 0..1 grass cover at world point xz: either mask grows grass. Both masks come from the
+    private get allMasks() {
+        return [this.mask, ...this.shortMasks]
+    }
+
+    // 0..1 grass cover at world point xz: any mask grows grass. The masks come from the
     // same map, so they share maskUv. `lod0` reads mip 0 (vertex stage has no derivatives).
     private coverage(xz: THREE.Node<'vec2'>, lod0 = false) {
-        return max(this.maskSample(this.mask, xz, lod0), this.maskSample(this.shortMask, xz, lod0))
+        return this.allMasks.map((mask) => this.maskSample(mask, xz, lod0)).reduce((a, b) => max(a, b))
     }
 
     private maskSample(mask: TerrainMask, xz: THREE.Node<'vec2'>, lod0: boolean) {
@@ -250,7 +255,8 @@ export default class GrassField extends THREE.Mesh<THREE.InstancedBufferGeometry
             const card = positionGeometry
             const grownMask = this.coverage(root.xz, true)
             // 1 on the plain, shortHeight on short grass, blended across their border.
-            const tall = mix(float(1), shortHeight, this.maskSample(this.shortMask, root.xz, true))
+            const short = this.shortMasks.map((mask) => this.maskSample(mask, root.xz, true)).reduce((a, b) => max(a, b))
+            const tall = mix(float(1), shortHeight, short)
             const grow = smoothstep(rand.x.sub(0.08), rand.x.add(0.08), grownMask.mul(density).mul(1.16).sub(0.08))
 
             // Camera-facing card whose up axis tips partly with the view.

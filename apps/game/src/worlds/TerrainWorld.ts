@@ -45,7 +45,7 @@ export default class TerrainWorld extends World {
             color: TERRAIN_CONFIG.shortGrassColor,
             tolerance: TERRAIN_CONFIG.shortGrassTolerance,
         })
-        this.grass = new GrassField(experience, this.plain, this.shortGrass)
+        this.grass = new GrassField(experience, this.plain, [this.shortGrass])
         scene.add(this.grass)
 
         const groundMaterial = new THREE.MeshBasicNodeMaterial()
