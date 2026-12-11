@@ -7,7 +7,7 @@ The `.glb` files the game loads. They are **generated**: never edit them, and ne
 | File | What | Triangles | Front | Size (m, W x L x H) |
 |---|---|---|---|---|
 | `vehicles/VH_Tractor_A.glb` | Old red plastic tractor, no cab | 14,330 | +Z | 2.23 x 3.16 x 2.47 |
-| `environment/EN_House_A.glb` | Plastic stone farmhouse, tiled roof, door with steps (no garden) | 14,229 | +Z (door) | 5.68 x 4.90 x 5.98 |
+| `environment/EN_House_A.glb` | Plastic farmhouse, warped walls, big tiles, one window and the door on the front (no garden). Light compression level | 14,268 | +Z (door) | 5.90 x 5.24 x 6.87 |
 | `props/PR_Fence_A.glb` | Wooden fence, two straight rails | 376 | +Z | 1.76 x 0.18 x 1.09 |
 | `props/PR_Fence_B.glb` | Wooden fence, two lower rails | 376 | +Z | 1.76 x 0.18 x 1.09 |
 | `props/PR_Fence_C.glb` | Broken wooden fence: a fallen rail and a plank on the ground | 392 | +Z | 2.12 x 0.62 x 1.10 |

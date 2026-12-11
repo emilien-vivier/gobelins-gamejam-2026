@@ -188,7 +188,13 @@ def game_copy(parts, obj_name, label, tex_dir, settings=None):
                 d = o.modifiers.new("Decimate", 'DECIMATE')
                 if isinstance(mode, tuple) and mode[0] == "pre_planar":
                     d.decimate_type = 'DISSOLVE'; d.angle_limit = radians(mode[1])
-                    o.modifiers.move(len(o.modifiers) - 1, 0)
+                    # Before the bevel, but after a leading lattice: a part
+                    # warped by a lattice (the house walls and roof) must
+                    # bend with its cuts still there, then lose them.
+                    first = 0
+                    while first < len(o.modifiers) - 1 and o.modifiers[first].type == 'LATTICE':
+                        first += 1
+                    o.modifiers.move(len(o.modifiers) - 1, first)
                     break
                 if isinstance(mode, tuple) and mode[0] == "unsub":
                     d.decimate_type = 'UNSUBDIV'; d.iterations = mode[1]

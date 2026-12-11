@@ -181,3 +181,4 @@ Learned on `EN_House_A` (2026-12-10), a source of 2,400 small parts:
 - More parts than the 256 palette cells: parts of the same material share cells, with the colour variation rounded to 4 shades per material.
 - Delete the faces a camera above the ground never sees (§3): undersides of roof tiles, backs of wall stones.
 - Thin out foliage (keep one leaf in three) and leave the garden (grass, ground flowers, bushes, path) to the game.
+- Better still, model fewer and bigger parts in the source (the house rework, 2026-12-10): about 800 parts and 40,000 triangles instead of 2,400 and 165,000, and it reads better from the game camera. Parts deformed by a lattice keep the lattice as their first modifier; the game copy applies it like any other modifier.

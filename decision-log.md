@@ -133,6 +133,14 @@ A lighter version of the Adonis ecommerce template rules, picked one by one.
 
 ## 2026-12-11
 
+### 3D models: farmhouse rework `EN_House_A`
+- Émilien asked (2026-12-10) for the house to match the tractor: fewer details but exaggerated ones, and warped walls. Reviewed in Blender over seven passes that evening. The rules for it are in [`rules/blender-visual-plastic.md`](rules/blender-visual-plastic.md#buildings) (Buildings), and the "straight by default" rule of [`rules/blender-visual.md`](rules/blender-visual.md) gets an exception for buildings.
+- Kept (Émilien's picks): big tiles (10 across), the top rows under the ridge; big corner stones, short on the front and back so the shutters clear them; stones under the windows; window crosses and wooden lintels; square door with 3 vertical planks in a full stone frame; solid shutters with 2 horizontal battens; rectangular steps with round corners; a mild lean.
+- Removed: the 346 small wall stones, the ivy, flower boxes, lantern, door hinges and nails, and the 17 arch stones around the door.
+- Émilien removed one front window by hand, so the front has one window and the door; his hand edits in the review file are the source. The source is now about 40,000 triangles in about 800 parts (was 165,000 in 2,400).
+- Émilien asked (2026-12-11) to prepare it for realtime. Following the compression rule (PR 21: compress only on request, several levels to choose from), three levels are built from the same source with `GOB_LEVEL` (light, medium, heavy) in `build_en_house_a_game.py`; Émilien picked light (14,268 triangles, under the 15,000 hard max; medium 10,600, heavy 9,262), so light is the script's default and the exported `.glb`.
+
+
 ### Short grass on the red map area
 - Émilien asked (2026-12-11) for the same grass on the terrain map's red area (`#ff0000`), with lower blades. One `GrassField` grows on the plain and the red area together (a second `TerrainMask`), so the grass is continuous across their border; only the blade height drops on red, to 45% by default (`short grass height` in the grass GUI, `short grass colour tolerance` in the terrain GUI). Width and density stay the same (Claude's choice: shrinking the whole clump would thin the field). The ground under it is painted like the plain.
 
