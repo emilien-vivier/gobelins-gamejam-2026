@@ -28,6 +28,7 @@ Arcade hardware is fixed, so we budget for the weakest target. Counts are triang
 | Weapon / pickup / small prop | 300 | 800 |
 | Medium prop (crate, barrel, tree) | 800 | 1,500 |
 | Large prop / building | 2,000 | 4,000 |
+| Hero building (e.g. the farmhouse) | 10,000 | 15,000 |
 | Environment tile / modular piece | 500 | 1,500 |
 | Whole visible scene | 150,000 | 250,000 |
 
@@ -70,7 +71,7 @@ Pattern: `PREFIX_Name_Variant`, PascalCase, ASCII only, no spaces, no accents.
 - Only **Principled BSDF** (it exports to three.js `MeshStandardMaterial`). No procedural nodes in the export: they don't export. Bake them to textures (§12). The Blender source may use them for the look ([visual rules](blender-visual.md)).
 - **One material per model** when possible (two at most, e.g. a second emissive one), to keep draw calls low.
 - Texture sizes are powers of two. Max: 1024 for characters and bosses, 512 for props, 256 for small items.
-- Textures are saved as PNG in source; compression to KTX2 happens at build time, not in Blender.
+- Textures are saved as PNG in source and stay PNG in the game copy (256 px palettes: lossy compression would blur the cells).
 - Pack occlusion, roughness and metallic into one `ORM` texture (R = occlusion, G = roughness, B = metallic), as glTF expects.
 - Transparency: avoid. If needed, use Alpha Clip (cutout), not Alpha Blend.
 - Every model bakes its material roles ([visual rules](blender-visual.md)) into **one palette/atlas `BaseColor` texture plus one `ORM` texture** (§12). Shared textures across models are allowed and encouraged: models sharing a material can be batched.
@@ -97,7 +98,7 @@ File → Export → glTF 2.0, preset saved as **"Gob_GLB"**:
 - Include: Selected Objects only (or the `EXPORT` collection); no cameras, no lights
 - Transform: **+Y Up** ✔
 - Data: Apply Modifiers ✔, UVs ✔, Normals ✔, Vertex Colours only if used, Materials: Export
-- Images: Automatic (PNG); compression is done in the build pipeline (KTX2 for textures, Meshopt or Draco for geometry with `gltf-transform`), not in Blender
+- Images: Automatic (PNG). No compression in Blender, and never automatically while an asset is being worked on: once the asset is finished, compress its `.glb` on request with the GLB compression tool (`pnpm start:tools-glb-compress`, `tools/glb-compress/`), which shows several versions (quantized, Meshopt, simplified) to compare and writes the one picked
 - Animation: actions exported as separate clips, "Always sample" off, NLA strips off unless needed
 - Collision meshes (`COL_`) are exported in the same file but hidden in game (three.js code finds them by prefix).
 
@@ -148,7 +149,7 @@ The Blender MCP lets Claude run Python in your open Blender (`execute_blender_co
 
 ## 11. Design rules
 
-The visual rules (proportions, shapes and details, materials in Blender) are in [`blender-visual.md`](blender-visual.md). They describe the Blender source; §12 says how the game export copy differs. For game assets, this file wins where the two conflict.
+The target look is the plastic toy style in [`blender-visual-plastic.md`](blender-visual-plastic.md), which overrides [`blender-visual.md`](blender-visual.md) where they differ. The visual rules (proportions, shapes and details, materials in Blender) are in [`blender-visual.md`](blender-visual.md). They describe the Blender source; §12 says how the game export copy differs. For game assets, this file wins where the two conflict.
 
 ## 12. Blender source versus game export
 
@@ -158,12 +159,26 @@ The Blender source follows the visual rules ([`blender-visual.md`](blender-visua
 |---|---|---|
 | Materials | Five roles, one material each | **One material per model** (two at most, e.g. a second emissive one): the roles are baked into one palette/atlas `T_Name_BaseColor` texture plus one packed `T_Name_ORM` texture |
 | Colour variation | Object Info Random node, 4 to 8% (24% on natural surfaces) | Baked into the `BaseColor` texture. No procedural nodes in the export |
-| Coat | Per role (visual rules table) | **Dropped**: it would need three.js `MeshPhysicalMaterial`, too costly on the cabinet, and a second material per model. The baked roughness keeps the role differences |
-| Subsurface | Weight 0.18 on painted and metal roles | **Blender only**: it doesn't export to glTF |
+| Coat | Per role (visual rules table) | **Baked as data, drawn in code** (Émilien, 2026-12-10): each part's coat weight and coat roughness go into a `T_Name_Coat` palette (R = weight, G = roughness), exported as the glTF clearcoat extension on the same single material. The `.glb` stays simple. three.js applies the plastic gloss in code (clearcoat, environment map, live tweaks in the debug GUI) and can drop the clearcoat if the cabinet is slow |
+| Subsurface | Weight 0.18 on painted and metal roles | **Blender only**: it doesn't export to glTF. The game fakes the slight translucency in code if needed |
 | Specular IOR level | 0.6 | Not exported; default specular in three.js |
 | Emission (lamps, glass) | Emission 1.0 to 1.2 | Kept, as an `Emissive` texture or the second (emissive) material |
 | Bevels | 1 to 3 segments | **1 segment**, applied |
 | Round parts | 16 to 32 sides | 16 to 32 sides only on round parts the camera sees (wheels, lamps, tanks); **rods 8 sides** |
 | Triangles | No limit | §2 budget for its category (vehicles: 8,000 to 10,000, hard max 15,000) |
 
-Workflow: finish and approve the look in the source, then make the export copy, lower bevels and sides, bake colour and roughness/metallic to the two textures, assign the single `M_Name` material, run `gob_check.py` on the copy and export.
+Workflow: finish and approve the look in the source, then make the export copy, lower bevels and sides, bake colour, roughness/metallic and coat to the palette textures, assign the single `M_Name` material, run `gob_check.py` on the copy and export.
+
+Reducing triangles in the export copy (learned on `VH_Tractor_A`, 2026-12-10):
+- Never decimate big smooth panels (hoods, fenders, bodies): a collapse decimate crumples their shading. Lower their bevel segments instead.
+- Boxy parts: a planar dissolve placed **before** the bevel, so the bevel and its hardened normals stay clean.
+- Round parts built as grids (tyres, rims, rings, pipes): Decimate Un-Subdivide, 1 or 2 iterations. Not on parts that aren't grids (lugs, domes, perforated parts): they turn spiky or serrated.
+- Collapse decimate only on small or dark parts the camera barely reads, and drop their custom normals.
+- Check the result by re-importing the `.glb` and looking at it under a strong light, not only by the triangle count.
+
+Learned on `EN_House_A` (2026-12-10), a source of 2,400 small parts:
+- Many small identical parts (stones, tiles): remove their bevel, then collapse them. A collapse keeps the outline, not the roundness: rounded tile tips become pointed.
+- More parts than the 256 palette cells: parts of the same material share cells, with the colour variation rounded to 4 shades per material.
+- Delete the faces a camera above the ground never sees (§3): undersides of roof tiles, backs of wall stones.
+- Thin out foliage (keep one leaf in three) and leave the garden (grass, ground flowers, bushes, path) to the game.
+- Better still, model fewer and bigger parts in the source (the house rework, 2026-12-10): about 800 parts and 40,000 triangles instead of 2,400 and 165,000, and it reads better from the game camera. Parts deformed by a lattice keep the lattice as their first modifier; the game copy applies it like any other modifier.

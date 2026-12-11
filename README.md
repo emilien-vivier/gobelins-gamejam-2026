@@ -17,6 +17,22 @@ Arcade cabinet ("borne d'arcade") video game made for the Gobelins Game Jam 2026
 - Adrien Levieux
 - Émilien Vivier
 
+## Getting started
+
+The repo is a pnpm monorepo. From the root:
+
+```bash
+pnpm install                      # once, installs every workspace
+pnpm start:game                   # the game, http://localhost:5173/
+pnpm start:tools-plastic-tuner    # the Plastic look tuner, http://localhost:5174/
+pnpm start:tools-post-tuner       # the post tuner (bloom, colour grading), http://localhost:5175/
+pnpm start:tools-glb-compress     # compare and pick a compressed .glb, http://localhost:5176/
+pnpm test                         # Vitest in every workspace
+pnpm build                        # production build of every app
+```
+
+A new tool goes in `tools/<name>/` with its own `package.json` (`"name": "@gob/<name>"`, a `dev` script) and a `start:tools-<name>` script in the root `package.json`. Code both the game and a tool need goes in `packages/`, never copied.
+
 ## Repository layout
 
 ```
@@ -30,15 +46,25 @@ journey/                one log per day: what we did and how (Claude as observer
   sources/                how-it-was-made documents kept as history, not rules
 models/                 3D assets
   source/                 .blend files and source textures, one asset per file
-  production/             exported .glb files the game loads
-game/                   game source code (three.js)
+  production/             exported .glb files the game loads (generated, never edited)
+  scripts/                build, check and export the game copies
+apps/
+  game/                   game source code (three.js), `pnpm start:game`
+tools/                  dev tools, each its own app, `pnpm start:tools-<name>`
+  plastic-tuner/          Plastic look tuner, `pnpm start:tools-plastic-tuner`
+  post-tuner/             post-processing tuner on the game scene, `pnpm start:tools-post-tuner`
+  glb-compress/           GLB compression: compare versions, pick one, `pnpm start:tools-glb-compress`
+packages/               code shared by the game and the tools
+  plastic/                PlasticLook, StudioLighting, look files (looks/<Asset>.look.json)
+  post/                   PostFx (bloom, colour grading, vignette) and its preset (game.post.json)
+pnpm-workspace.yaml     the pnpm workspaces and the shared dependency versions (catalog)
 controller/             arcade controller source code
 tests/                  Python scripts that play the game with bots and compare logs,
                         to test it autonomously (difficulty, balance)
 exploration/            prototypes and experiments
 ```
 
-Asset subfolders in `models/source/` and `models/production/`: `characters/ props/ environment/ weapons/ fx/`.
+Asset subfolders in `models/source/` and `models/production/`: `characters/ props/ environment/ weapons/ fx/ vehicles/`.
 
 ## 3D models: the short version
 
@@ -54,21 +80,13 @@ The full rules are in [`rules/blender-models.md`](rules/blender-models.md). The 
 | Polycount | e.g. player 3,000 tris, enemy 1,500, medium prop 800, vehicle 8,000 to 10,000. Whole scene under 150,000 tris and 150 draw calls. |
 | Materials | Principled BSDF only. Five material roles in the Blender source, baked into one palette `BaseColor` + `ORM` texture and one material per model for the game. Power-of-two PNG textures, no alpha blend. |
 | UVs | Exactly one UV map, named `UVMap`. |
-| Export | `.glb`, selected objects or the `EXPORT` collection only, modifiers applied, no cameras or lights. Compression (KTX2, Meshopt/Draco) happens in the build, not in Blender. |
+| Export | `.glb`, selected objects or the `EXPORT` collection only, modifiers applied, no cameras or lights. No compression in Blender or while the asset is being worked on: a finished asset is compressed on request with `pnpm start:tools-glb-compress` (pick one of several versions). |
 
 The visual rules (proportions, shapes, materials) are in [`rules/blender-visual.md`](rules/blender-visual.md). They describe the Blender source; the game gets a lighter export copy (section 12 of [the Blender rules](rules/blender-models.md)). Camera view and screen orientation are still to come.
 
 ### Checking and exporting a model
 
-The checker script (`models/scripts/gob_check.py`) is not in the repo yet. Once added, run it in Blender's Scripting tab or through the Blender MCP:
-
-```python
-exec(open("/path/to/repo/models/scripts/gob_check.py").read())
-report = gob_check()                                                     # check only
-report = gob_check(export_dir="/path/to/repo/models/production/props")  # check, and export if PASS
-```
-
-The script checks scale, transforms, origin, triangle count against the budget, naming, UV map, materials and non-manifold geometry.
+Each model has a game copy built from its Blender source by a script, which also checks it and exports the `.glb`. How it works, how to rerun it and how to make one for a new asset: [`models/README.md`](models/README.md). How the game loads the exported files: [`models/production/README.md`](models/production/README.md).
 
 ### Working with the Blender MCP
 

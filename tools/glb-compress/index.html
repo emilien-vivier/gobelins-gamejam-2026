@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GLB compression</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; overflow: hidden; background: #f1dcc0; color: #2a2118; font: 13px/1.4 system-ui, sans-serif; }
+    canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; touch-action: none; }
+    #hud { position: fixed; left: 12px; top: 12px; max-width: min(520px, 70vw); padding: 10px 12px; background: rgba(255, 250, 242, .92); border: 1px solid rgba(42, 33, 24, .15); border-radius: 10px; }
+    #hud h1 { font-size: 14px; margin-bottom: 4px; }
+    #hud p { opacity: .75; }
+    #status { margin-top: 8px; font-weight: 600; }
+    #status.error, #warning { color: #c8431f; }
+    #warning { margin-top: 6px; }
+    table { margin-top: 8px; border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+    th, td { padding: 3px 6px; text-align: right; white-space: nowrap; }
+    th:nth-child(2), td:nth-child(2) { text-align: left; }
+    tbody tr { cursor: pointer; }
+    tbody tr:hover { background: rgba(42, 33, 24, .06); }
+    tbody tr.selected { background: #2a2118; color: #fff8ee; }
+  </style>
+</head>
+
+<body>
+  <canvas id="view"></canvas>
+  <div id="hud">
+    <h1>GLB compression</h1>
+    <p>Every version is made in memory. <b>1-9</b> switch version, hold <b>Space</b> for the original, <b>W</b> wireframe, <b>P</b> play or pause the animation, drag to orbit. Nothing is written until <b>use this version</b>.</p>
+    <table>
+      <thead><tr><th>key</th><th>version</th><th>size</th><th>of original</th><th>triangles</th><th>clips</th><th>made in</th></tr></thead>
+      <tbody id="versions"></tbody>
+    </table>
+    <div id="warning" hidden></div>
+    <div id="status">Loading…</div>
+  </div>
+  <input id="file" type="file" accept=".glb,model/gltf-binary" hidden />
+  <script type="module" src="./main.ts"></script>
+</body>
+
+</html>

@@ -3,6 +3,8 @@
 Version 1.0, 2026-12-09, by Émilien. How a model **looks** in the Blender source: proportions, shapes and materials.
 The technical and realtime rules (scale, budgets, naming, UVs, export) are in [`blender-models.md`](blender-models.md). Its §12 says what the game export copy does where these rules can't run in three.js; for game assets, the technical file wins where the two conflict. Camera view and screen orientation are still to be decided.
 
+**Target look:** the plastic toy style in [`blender-visual-plastic.md`](blender-visual-plastic.md) (Émilien, 2026-12-09). Where the two files differ (proportions, bevels, materials), the plastic file wins; this file stays the base for anything it doesn't cover.
+
 ## Proportions
 
 1. Start from one real reference of the object and note its real dimensions in metres. Model at scale 1.0, front facing −Y, up is +Z, origin on the ground at the centre ([technical §1, §7](blender-models.md)).
@@ -16,7 +18,7 @@ The technical and realtime rules (scale, budgets, naming, UVs, export) are in [`
 - Show the real structure: frame, supports, axles, hinges, bolts and brackets are visible and attached to something. Nothing floats.
 - Every opening or panel gets a frame, ledge or lip.
 - Bevel width is 2 to 5% of a part's smallest dimension, between 0.004 and 0.07 m, 1 to 3 segments, angle limit 40°, harden normals on. Large soft shapes (tanks, hulls) take the top of that range.
-- Straight by default. Any tilt is under 2°, and surfaces are flat, never wobbly. The crooked look belongs to the older toy versions only.
+- Straight by default. Any tilt is under 2°, and surfaces are flat, never wobbly. The crooked look belongs to the older toy versions only. Exception: buildings may be warped as a whole (bulging walls, a slight lean, a sagging ridge), see the plastic style's [Buildings](blender-visual-plastic.md#buildings) (Émilien, 2026-12-10).
 - Repeated parts (lugs, slats, bolts, tiles) are real geometry, spaced evenly, with small random size or colour offsets.
 - Functional detail beats decoration: one believable control, gauge or latch is worth more than ten random greebles.
 

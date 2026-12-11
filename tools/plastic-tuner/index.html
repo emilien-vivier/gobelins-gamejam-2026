@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Plastic look tuner</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; overflow: hidden; background: #f1dcc0; color: #2a2118; font: 13px/1.4 system-ui, sans-serif; }
+    canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; touch-action: none; }
+    #hud { position: fixed; left: 12px; top: 12px; max-width: min(320px, 60vw); padding: 10px 12px; background: rgba(255, 250, 242, .92); border: 1px solid rgba(42, 33, 24, .15); border-radius: 10px; }
+    #hud h1 { font-size: 14px; margin-bottom: 4px; }
+    #hud p { opacity: .75; }
+    #status { margin-top: 8px; font-weight: 600; }
+    #status.dirty { color: #c8431f; }
+  </style>
+</head>
+
+<body>
+  <canvas id="view"></canvas>
+  <div id="hud">
+    <h1>Plastic look tuner</h1>
+    <p>Pick an asset, then click a part to open its sliders. Drag to orbit, scroll to zoom, C toggles cheap mode. <b>Save to repo</b> writes the asset's look file where the game reads it.</p>
+    <div id="status">Loading…</div>
+  </div>
+  <input id="file" type="file" accept=".json,application/json" hidden />
+  <script type="module" src="./main.ts"></script>
+</body>
+
+</html>

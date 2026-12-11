@@ -1,0 +1,27 @@
+{
+  "name": "@gob/post",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Post-processing shared by the game and the post tuner: PostFx (bloom, colour grading, vignette), the preset file and the dev-server route that saves it.",
+  "exports": {
+    "./game.post.json": "./src/game.post.json",
+    "./vite": "./vite/postPresetPlugin.mjs",
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "lil-gui": "catalog:",
+    "three": "catalog:"
+  },
+  "devDependencies": {
+    "@types/three": "catalog:",
+    "lil-gui": "catalog:",
+    "three": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}
