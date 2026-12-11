@@ -43,7 +43,7 @@ docs/                   presentation-friendly docs: workflow, key decisions, tal
 journey/                one log per day: what we did and how (Claude as observer)
   sources/                how-it-was-made documents kept as history, not rules
 models/                 3D assets
-  source/                 .blend files and source textures, one asset per file
+  source/                 .blend files and source textures, one asset per file (source of truth)
   production/             exported .glb files the game loads (generated, never edited)
   scripts/                build, check and export the game copies
 apps/
@@ -56,7 +56,7 @@ pnpm-workspace.yaml     the pnpm workspaces and the shared dependency versions (
 controller/             arcade controller source code
 tests/                  Python scripts that play the game with bots and compare logs,
                         to test it autonomously (difficulty, balance)
-exploration/            prototypes and experiments
+exploration/            prototypes and experiments (model sources live in models/source/)
 ```
 
 Asset subfolders in `models/source/` and `models/production/`: `characters/ props/ environment/ weapons/ fx/ vehicles/`.

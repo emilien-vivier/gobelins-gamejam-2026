@@ -6,6 +6,10 @@ This guide is for anyone on the team. It explains how a model goes from its Blen
 
 Each model exists twice. The **source** is the nice Blender version: soft rounded edges, glossy plastic, many small parts, as many triangles as the look needs. The **game copy** is a lighter version made from the source by a script: fewer triangles, one mesh, one material, small colour textures. Only the game copy goes into the game. You never edit the game copy by hand. You change the source, then run the script again.
 
+## Where a model lives
+
+`models/source/` is the source of truth for every model (Émilien, 2026-12-11). Save and edit a model's Blender file there, not in `exploration/`. If a model was first made in `exploration/`, copy it into `models/source/<category>/` with its asset name, then only change that copy. The game copy scripts read `models/source/` only.
+
 ## Folders
 
 ```

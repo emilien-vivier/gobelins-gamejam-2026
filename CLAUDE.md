@@ -19,10 +19,10 @@ Read the rules before working; this file only points to them and lists the conve
 - `tools/<name>/` dev tools, one app each (e.g. `tools/plastic-tuner/`)
 - `packages/<name>/` code shared by the game and the tools (e.g. `packages/plastic/`: plastic look and look files)
 - `controller/` arcade controller code 
-- `models/source/` `.blend` files 
+- `models/source/` `.blend` files, the source of truth for every model 
 - `models/production/` exported `.glb` the game loads 
 - `tests/` Python bot playtests 
-- `exploration/` prototypes 
+- `exploration/` prototypes (no model sources: copy models into `models/source/`) 
 - `rules/` the rules
 - `journey/` daily history logs
 

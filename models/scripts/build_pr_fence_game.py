@@ -5,7 +5,8 @@ headless, so it never touches the Blender session someone has open:
 
     Blender -b models/source/props/PR_Fence_A.blend --python models/scripts/build_pr_fence_game.py
 
-The sources (collection SOURCE, from exploration/fences/barriere_*.blend) are
+The sources (collection SOURCE, first copied from exploration/fences/barriere_*.blend;
+models/source/ is now the source of truth) are
 already light, about 400 triangles: posts, caps, rails and nails. Nothing is
 decimated. Their bevels are thin (6 mm) but stay, with one segment, so the
 edges keep the soft plastic highlight. The ground plane (Sol) stays out.
