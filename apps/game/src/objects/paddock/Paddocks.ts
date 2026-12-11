@@ -21,11 +21,11 @@ export default class Paddocks extends THREE.Group {
     private zones: TerrainMask
     private templates = new Map<FenceVariant, THREE.Object3D>()
     private looks: PlasticLook[] = []
-    private onLayout: (layout: PaddockLayout) => void
+    private onLayout: (layout: PaddockLayout, params: PaddockParams) => void
     private camera: THREE.Object3D
 
     /** `camera` is read at each layout, so the tractor's front faces it as it stands then. */
-    constructor(fences: Record<FenceVariant, GLTF>, zones: TerrainMask, camera: THREE.Object3D, onLayout: (layout: PaddockLayout) => void) {
+    constructor(fences: Record<FenceVariant, GLTF>, zones: TerrainMask, camera: THREE.Object3D, onLayout: (layout: PaddockLayout, params: PaddockParams) => void) {
         super()
         this.name = 'paddocks'
         this.zones = zones
@@ -65,7 +65,7 @@ export default class Paddocks extends THREE.Group {
             panel.scale.x = fence.stretch
             this.add(panel)
         }
-        this.onLayout(this.layout)
+        this.onLayout(this.layout, this.params)
     }
 
     public addGui(parent: GUI) {

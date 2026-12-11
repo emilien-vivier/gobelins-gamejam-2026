@@ -11,7 +11,8 @@ import Tractor, { ASSET as TRACTOR_ASSET } from '../objects/tractor/Tractor'
 import { lookFor, lookNames } from '@gob/plastic/looks'
 import PlasticLook from '@gob/plastic/PlasticLook'
 import Paddocks from '../objects/paddock/Paddocks'
-import type { PaddockLayout } from '../objects/paddock/layout'
+import type { PaddockLayout, PaddockParams } from '../objects/paddock/layout'
+import Cows from '../objects/cow/Cows'
 import { PADDOCK_CONFIG } from '../common/paddockConfig'
 
 export default class TerrainWorld extends World {
@@ -26,6 +27,7 @@ export default class TerrainWorld extends World {
     private paddocks: Paddocks
     private tractorGui?: GUI
     private house: THREE.Object3D
+    private cows: Cows
     private houseLook?: PlasticLook
     private gui: GUI
 
@@ -91,12 +93,16 @@ export default class TerrainWorld extends World {
         }
         scene.add(this.house)
 
+        // Cows walk in the paddock; created before it, since each paddock layout respawns them.
+        this.cows = new Cows(items.CH_Cow_A)
+        scene.add(this.cows)
+
         // The map's blue zones are slots: one gets a fenced paddock, another the tractor, a third the house, at random (Émilien, 2026-12-11).
         this.paddocks = new Paddocks(
             { PR_Fence_A: items.PR_Fence_A, PR_Fence_B: items.PR_Fence_B },
             this.blueZones,
             experience.camera.instance,
-            (layout) => this.placeModels(layout),
+            (layout, params) => this.placeModels(layout, params),
         )
         scene.add(this.paddocks)
 
@@ -104,7 +110,8 @@ export default class TerrainWorld extends World {
     }
 
     /** Puts the tractor and the house where the paddock layout says, and keeps the sun aimed at the tractor. */
-    private placeModels(layout: PaddockLayout) {
+    private placeModels(layout: PaddockLayout, params: PaddockParams) {
+        this.placeCows(layout, params)
         this.house.visible = layout.house !== null
         if (layout.house) {
             this.house.position.set(layout.house.x, 0, layout.house.z)
@@ -121,8 +128,24 @@ export default class TerrainWorld extends World {
         this.tractorGui?.controllersRecursive().forEach((controller) => controller.updateDisplay())
     }
 
+    /** New cows inside the paddock's fences, keeping `fenceMargin` from the panels' inner faces. */
+    private placeCows(layout: PaddockLayout, params: PaddockParams) {
+        const paddock = layout.paddocks[0]
+        if (!paddock) return this.cows.spawn(null, params.seed)
+        const inset = params.panelDepth + this.cows.params.fenceMargin
+        const halfX = Math.max(0, paddock.width / 2 - inset)
+        const halfZ = Math.max(0, paddock.depth / 2 - inset)
+        this.cows.spawn(
+            { minX: paddock.centerX - halfX, maxX: paddock.centerX + halfX, minZ: paddock.centerZ - halfZ, maxZ: paddock.centerZ + halfZ },
+            params.seed,
+        )
+    }
+
     update() {
-        this.grass.update(this.experience.time.delta * 0.001)
+        const dt = this.experience.time.delta * 0.001
+        this.grass.update(dt)
+        // Clamped, so a stalled tab doesn't teleport the cows when it resumes.
+        this.cows.update(Math.min(dt, 0.1))
     }
 
     dispose() {
@@ -132,6 +155,7 @@ export default class TerrainWorld extends World {
         this.shortGrass.dispose()
         this.tractor.dispose()
         this.paddocks.dispose()
+        this.cows.dispose()
         this.disposeObject(this.house)
         this.houseLook?.dispose()
         this.blueZones.dispose()
@@ -166,7 +190,8 @@ export default class TerrainWorld extends World {
             })
 
         const lights = this.lighting.addGui(folder)
-        this.paddocks.addGui(folder)
+        const paddockGui = this.paddocks.addGui(folder)
+        this.cows.addGui(paddockGui, () => this.paddocks.build())
         this.tractorGui = this.tractor.addGui(folder, () => {
             lights.controllersRecursive().forEach((controller) => controller.updateDisplay())
             this.lighting.apply()
