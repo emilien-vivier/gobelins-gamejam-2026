@@ -65,6 +65,12 @@ importers:
 
   mini-game:
     dependencies:
+      '@gob/plastic':
+        specifier: workspace:*
+        version: link:../packages/plastic
+      '@gob/post':
+        specifier: workspace:*
+        version: link:../packages/post
       lil-gui:
         specifier: 'catalog:'
         version: 0.21.0

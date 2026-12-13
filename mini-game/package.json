@@ -16,6 +16,8 @@
     "vitest": "catalog:"
   },
   "dependencies": {
+    "@gob/plastic": "workspace:*",
+    "@gob/post": "workspace:*",
     "lil-gui": "catalog:",
     "three": "catalog:"
   }

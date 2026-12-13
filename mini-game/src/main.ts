@@ -4,7 +4,7 @@ import { CFG } from './config'
 import { Hud } from './hud'
 import { Input } from './input'
 import { createState, resetGame, update, type GameEvent } from './logic'
-import { Scene } from './scene'
+import Scene from './scene'
 
 const canvas = document.getElementById('c') as HTMLCanvasElement
 const scene = new Scene(canvas)
@@ -44,7 +44,9 @@ function frame(now: number) {
     requestAnimationFrame(frame)
 }
 
-void scene.load().then(() => {
-    scene.gui(gui)
+if (import.meta.env.DEV) Object.assign(window, { __mg: { scene, S } })
+
+void scene.init().then(() => {
+    scene.addGui(gui)
     requestAnimationFrame(frame)
 })

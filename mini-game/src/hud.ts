@@ -1,6 +1,6 @@
 import { CFG } from './config'
 import { comboMultiplier, isNeutral, type State } from './logic'
-import type { Scene } from './scene'
+import type Scene from './scene'
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
 

@@ -12,6 +12,12 @@ The `.glb` files the game loads. They are **generated**: never edit them, and ne
 | `props/PR_Fence_B.glb` | Wooden fence, two lower rails | 376 | +Z | 1.76 x 0.18 x 1.09 |
 | `characters/CH_Cow_A.glb` | White plastic cow with black spots, big pink muzzle and brass bell. Rigged, animations `CH_Cow_A@Idle` (4 s) and `CH_Cow_A@Walk` (1 s), both looping. 5k level | 5,560 | +Z (head) | 1.13 x 2.40 x 1.65 |
 | `props/PR_Fence_C.glb` | Broken wooden fence: a fallen rail and a plank on the ground | 392 | +Z | 2.12 x 0.62 x 1.10 |
+| `props/PR_Udder_A.glb` | Pink udder with two stubs, for the milking mini-game (`mini-game/`). Built by `build_pr_milking_game.py` | 1,056 | -Y front | 0.54 x 0.42 x 0.45 |
+| `props/PR_Teat_A.glb` | Long teat made of 30 rings so the mini-game can pinch it under the ring | 952 | n/a | 0.11 x 0.11 x 0.50 |
+| `props/PR_MilkRing_A.glb` | Cream ring that slides on the teat | 768 | n/a | 0.17 x 0.17 x 0.03 |
+| `props/PR_MilkBucket_A.glb` | Steel pail, red rim, slate base ring | about 1,300 | n/a | 0.51 x 0.51 x 0.32 |
+| `characters/CH_FarmerHand_A.glb` | The farmer's palm, forearm and red sleeve, coming in from +X | 572 | +X (arm) | 0.70 x 0.13 x 0.14 |
+| `characters/CH_FarmerFingers_A.glb` | The farmer's four fingers and thumb, separate so the mini-game closes them on the ring | 680 | n/a | 0.15 x 0.08 x 0.13 |
 
 Add a row for every new asset.
 

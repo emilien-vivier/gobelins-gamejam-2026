@@ -8,18 +8,18 @@ export const CFG = {
         timeBase: 7, // seconds to fill the bucket in round 1
         timePerLevel: 0.25,
         timeMin: 5.5,
-        introTime: 0.9,
-        resultTime: 1.1,
-        restMin: 2.2, // the ring must go back up and be released before the next round
+        introTime: 0.6,
+        resultTime: 0.9,
+        restMin: 1.6, // the ring must go back up and be released before the next round
         lives: 3,
         winPoints: 100,
         pointsPerSecondLeft: 20,
     },
     input: {
-        posRate: 30, // smoothing speeds (per second) of ring position and pressure
+        posRate: 45, // smoothing speeds (per second) of ring position and pressure
         pressRateSerial: 30,
-        pressRateDown: 22,
-        pressRateUp: 14,
+        pressRateDown: 34,
+        pressRateUp: 24,
         velRate: 20,
     },
     milk: {
@@ -52,7 +52,7 @@ export const CFG = {
         durPerLevel: 0.03,
         durMin: 0.65,
         firstExtra: 0.6,
-        holdTime: 0.08, // time inside the box to validate it
+        holdTime: 0.06, // time inside the box to validate it
         centerMin: 0.1,
         centerMax: 0.9,
         minGap: 0.25, // next box is at least this far from the previous one
