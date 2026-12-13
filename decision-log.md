@@ -183,3 +183,14 @@ A lighter version of the Adonis ecommerce template rules, picked one by one.
 - The preset has an `enabled` switch, saved **off** for now: the game keeps drawing its scene directly, as decided on 2026-12-09, until Émilien turns it on (he confirmed on 2026-12-11: keep it off by default). Bloom is also saved off by default (Émilien, 2026-12-11); its strength, radius and threshold keep starter values for when it is turned on. The other starter values (warm, slightly saturated, plum shadows, brown vignette) are Claude's.
 - The plastic varnish stays in the three.js materials, not in post-processing (earlier decision); grading runs after them, on linear colours, with the renderer still without tone mapping.
 - `@gob/game` exports its `Experience` so a tool can run the game itself.
+
+## 2026-12-13
+
+### Milking mini-game
+- Émilien asked for the 2D milking prototype ("Traite – proto mini-jeu anneau") remade in 3D in a new folder, `mini-game/`, as its own pnpm workspace (`pnpm start:mini-game`, port 5177), separate from `apps/game`.
+- Émilien: do not optimise or compress the assets, export the `.glb` straight from Blender, simplest path. Émilien also allowed headless Blender scripts instead of the Blender MCP when that suits better (the MCP was used here).
+- Émilien: the udder bounces a little when milked, and the farmer's hand shows on the ring, following it and squeezing when pressed.
+- Gameplay is kept as in the prototype (ring position from mouse height, held click as pressure, squeeze down and release up through target boxes, combo, hoof kicks, nervous cow, bucket, timer, lives, Web Serial controller).
+- Claude's choices, to confirm: in-game text is in English (rule D3; the prototype was in French); the hoof is a leg that raises then lands from the right; the udder bounce is two damped springs (squash and sway) kicked by events and driven by the milk flow; no outlines, plain lit materials.
+- No new dependency: `three`, `lil-gui`, `vite`, `vitest`, `typescript` from the workspace catalog.
+
