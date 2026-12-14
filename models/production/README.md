@@ -13,6 +13,7 @@ The `.glb` files the game loads. They are **generated**: never edit them, and ne
 | `characters/CH_Cow_A.glb` | White plastic cow with black spots, big pink muzzle and brass bell. Rigged, animations `CH_Cow_A@Idle` (4 s) and `CH_Cow_A@Walk` (1 s), both looping. 5k level | 5,560 | +Z (head) | 1.13 x 2.40 x 1.65 |
 | `props/PR_Fence_C.glb` | Broken wooden fence: a fallen rail and a plank on the ground | 392 | +Z | 2.12 x 0.62 x 1.10 |
 | `props/PR_Udder_A.glb` | Pink udder with two stubs, for the milking mini-game (`mini-game/`). Built by `build_pr_milking_game.py` | 1,056 | -Y front | 0.54 x 0.42 x 0.45 |
+| `props/PR_Udder_B.glb` | Rigged pink udder with four teats, for the milking mini-game. Skinned, bones `root` > `belly` > `teat_F_L`, `teat_B_L`, `teat_F_R`, `teat_B_R`, no animation (the code moves the bones). Modelled large on purpose, the mini-game scales it. Built by `build_pr_udder_b_game.py` | 2,934 (2,400 as modelled, accepted over the prop budget, plus a rounder milked teat) | +Z | 1.96 x 1.76 x 2.02 |
 | `props/PR_Teat_A.glb` | Long teat made of 30 rings so the mini-game can pinch it under the ring | 952 | n/a | 0.11 x 0.11 x 0.50 |
 | `props/PR_MilkRing_A.glb` | Cream ring that slides on the teat | 768 | n/a | 0.17 x 0.17 x 0.03 |
 | `props/PR_MilkBucket_A.glb` | Steel pail, red rim, slate base ring | about 1,300 | n/a | 0.51 x 0.51 x 0.32 |
