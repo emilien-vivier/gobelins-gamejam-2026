@@ -3,11 +3,20 @@ import { CFG } from './config'
 // Pure game rules, ported from the 2D prototype. No DOM, no audio, no three.js: the caller
 // feeds the controller values and reads the state and the events back (rule T1).
 
-export type Phase = 'idle' | 'intro' | 'play' | 'result' | 'rest' | 'over'
+export type Phase = 'idle' | 'intro' | 'play' | 'result' | 'rest' | 'hold' | 'over'
 export type KickPhase = 0 | 1 | 2 // 0 none, 1 warning, 2 the hoof lands
+
+/**
+ * click: bring the ring in, then press. Pressing is only ever needed inside a zone. slide: press at `center`, stay pressed down to `end`, let go there.
+ * double: two click zones, `center` then `end`, that only pay once both are validated.
+ * (The fourth kind, the hold zone, is the phase between two difficulties: see CFG.hold.)
+ */
+export type ZoneType = 'click' | 'slide' | 'double'
 
 export type GameEvent =
     | { type: 'roundStart' }
+    | { type: 'zoneStep' } // a slide has started, or the first half of a double is validated
+    | { type: 'holdDone' }
     | { type: 'zoneHit'; perfect: boolean; combo: number }
     | { type: 'zoneDirty'; lostCombo: boolean }
     | { type: 'zoneMiss'; lostCombo: boolean }
@@ -18,16 +27,19 @@ export type GameEvent =
     | { type: 'win'; points: number }
     | { type: 'lose' }
 
-export interface Zone {
+export interface ZoneSpec {
+    type: ZoneType
     center: number
+    end: number // second point of a slide or a double; same as `center` for a click
+}
+
+export interface Zone extends ZoneSpec {
+    stage: 0 | 1 // 1 = the first point is done, `end` is the one to reach
     prev: number // where the ring was expected to come from
-    next: number // preview of the following box
+    next: ZoneSpec // preview of the following zone
     half: number
-    dir: 1 | -1 // 1 = squeeze going down, -1 = release going up
     duration: number
     left: number
-    dirty: boolean
-    hold: number
 }
 
 export interface Float {
@@ -53,11 +65,14 @@ export interface State {
     msg: string
     msgLife: number
     flow: number
+    jet: number // seconds of milk jet left after a validated zone
     combo: number
     kick: KickPhase
     kickT: number
     nextKick: number
     kickHit: boolean
+    holdTime: number // seconds spent pressed in the hold zone
+    squeezed: boolean // pressed or not, with a margin so a noisy sensor cannot flicker
     floats: Float[]
     zone: Zone
     // smoothed controller
@@ -79,9 +94,9 @@ export function createState(): State {
     return {
         phase: 'idle', t: 0, level: 0, score: 0, best: 0, lives: CFG.round.lives,
         milk: 0, target: CFG.round.targetBase, time: CFG.round.timeBase, timeLeft: CFG.round.timeBase,
-        agit: 0, win: false, shake: 0, msg: '', msgLife: 0, flow: 0, combo: 0,
-        kick: 0, kickT: 0, nextKick: 2, kickHit: false, floats: [],
-        zone: { center: 0.7, prev: 0, next: 0.3, half: 0.1, dir: 1, duration: 1.2, left: 1.2, dirty: false, hold: 0 },
+        agit: 0, win: false, shake: 0, msg: '', msgLife: 0, flow: 0, jet: 0, combo: 0,
+        kick: 0, kickT: 0, nextKick: 2, kickHit: false, holdTime: 0, squeezed: false, floats: [],
+        zone: { type: 'click', center: 0.7, end: 0.7, stage: 0, prev: 0, next: { type: 'click', center: 0.3, end: 0.3 }, half: 0.1, duration: 1.2, left: 1.2 },
         pos: 0, press: 0, vel: 0,
     }
 }
@@ -99,28 +114,84 @@ export function pickCenter(from: number, rng: Rng): number {
     return c
 }
 
+const click = (center: number): ZoneSpec => ({ type: 'click', center, end: center })
+
+/** The zone after one that ends at `from`: its type by weight, then a place for it. Links go down the teat. */
+export function pickZone(from: number, rng: Rng): ZoneSpec {
+    const z = CFG.zone, T = CFG.zoneTypes
+    let roll = rng() * (T.clickWeight + T.slideWeight + T.doubleWeight)
+    const type: ZoneType = (roll -= T.slideWeight) < 0 ? 'slide' : (roll -= T.doubleWeight) < 0 ? 'double' : 'click'
+    if (type !== 'click') {
+        for (let i = 0; i < 40; i++) {
+            const center = rnd(rng, z.centerMin, z.centerMax - T.linkMin)
+            if (Math.abs(center - from) < z.minGap) continue
+            return { type, center, end: rnd(rng, center + T.linkMin, Math.min(z.centerMax, center + T.linkMax)) }
+        }
+    }
+    return click(pickCenter(from, rng))
+}
+
+/** The height to reach now. */
+export const zoneAim = (Z: Zone) => (Z.stage === 1 ? Z.end : Z.center)
+
 function setZone(S: State, extra: number) {
-    const z = CFG.zone, Z = S.zone
+    const z = CFG.zone, Z = S.zone, T = CFG.zoneTypes
     Z.half = Math.max(z.halfMin, z.halfBase - z.halfPerLevel * S.level)
-    Z.dir = Z.center > Z.prev ? 1 : -1
-    Z.duration = Math.max(z.durMin, z.durBase + z.durPerDistance * Math.abs(Z.center - Z.prev) - z.durPerLevel * S.level) + extra
+    Z.duration = Math.max(z.durMin, z.durBase + z.durPerDistance * (Math.abs(Z.center - Z.prev) + Math.abs(Z.end - Z.center)) - z.durPerLevel * S.level) + extra
+        + (Z.type === 'slide' ? T.slideExtraTime : Z.type === 'double' ? T.doubleExtraTime : 0)
+    Z.stage = 0
     Z.left = Z.duration
-    Z.dirty = false
-    Z.hold = 0
 }
 
 function initZones(S: State, rng: Rng) {
     S.zone.prev = 0
-    S.zone.center = rnd(rng, 0.45, 0.9)
-    S.zone.next = pickCenter(S.zone.center, rng)
+    Object.assign(S.zone, click(rnd(rng, 0.45, 0.9)))
+    S.zone.next = pickZone(S.zone.end, rng)
     setZone(S, CFG.zone.firstExtra)
 }
 
 function advanceZone(S: State, rng: Rng) {
-    S.zone.prev = S.zone.center
-    S.zone.center = S.zone.next
-    S.zone.next = pickCenter(S.zone.center, rng)
+    S.zone.prev = S.zone.type === 'click' ? S.zone.center : S.zone.end
+    Object.assign(S.zone, S.zone.next)
+    S.zone.next = pickZone(S.zone.type === 'click' ? S.zone.center : S.zone.end, rng)
     setZone(S, 0)
+}
+
+/** One given zone on its own, with fresh milk, combo and timer: for the storybook page. */
+export function practiceZone(S: State, spec: ZoneSpec) {
+    Object.assign(S, { phase: 'play', milk: 0, combo: 0, agit: 0, jet: 0, kick: 0, level: 0 })
+    S.zone.prev = 0
+    Object.assign(S.zone, spec)
+    setZone(S, 0)
+}
+
+/** First point done: the second one is now the target. */
+function stepZone(S: State, ev: GameEvent[]) {
+    S.zone.stage = 1
+    S.zone.prev = S.zone.center
+    ev.push({ type: 'zoneStep' })
+}
+
+/** Follows the pressure in the current zone. Returns the result, if any. */
+function updateZone(S: State, wasSqueezed: boolean, ev: GameEvent[]): 'done' | 'failed' | null {
+    const Z = S.zone, T = CFG.zoneTypes
+    // A real press inside the zone: arriving already pressed does not count.
+    const pressedIn = S.squeezed && !wasSqueezed && Math.abs(S.pos - zoneAim(Z)) < Z.half
+    if (Z.type !== 'slide') {
+        if (!pressedIn || S.kick === 2) return null
+        if (Z.type === 'click' || Z.stage === 1) return 'done'
+        stepZone(S, ev)
+        return null
+    }
+    if (Z.stage === 0) {
+        if (pressedIn && S.kick === 0) stepZone(S, ev)
+        return null
+    }
+    if (S.squeezed) return null
+    if (Math.abs(S.pos - Z.end) < Z.half * T.slideEndTolerance) return 'done'
+    if (S.kick === 0) return 'failed'
+    Z.stage = 0 // let go for a hoof: not a mistake, start the slide again
+    return null
 }
 
 const addFloat = (S: State, text: string, good: boolean) => S.floats.push({ text, good, life: 0.9 })
@@ -133,6 +204,7 @@ export function startRound(S: State, ev: GameEvent[], rng: Rng = Math.random) {
     S.milk = 0
     S.agit = 0
     S.flow = 0
+    S.jet = 0
     S.phase = 'intro'
     S.t = 0
     S.combo = 0
@@ -163,6 +235,8 @@ export function update(S: State, c: Controls, dt: number, rng: Rng = Math.random
     S.press += (c.press - S.press) * Math.min(1, dt * rate)
     S.vel += ((S.pos - prev) / dt - S.vel) * Math.min(1, dt * I.velRate)
     const q = S.press, vs = S.vel
+    const wasSqueezed = S.squeezed
+    S.squeezed = q > (wasSqueezed ? CFG.zoneTypes.pressOff : CFG.zoneTypes.pressOn)
 
     S.t += dt
     S.shake = Math.max(0, S.shake - dt * 2.5)
@@ -175,41 +249,34 @@ export function update(S: State, c: Controls, dt: number, rng: Rng = Math.random
         S.timeLeft -= dt
         const d = S.pos - prev
         const mult = comboMultiplier(S.combo)
-        if (q > M.pressMin && vs > M.velMin && d > 0) {
+        const Zo = S.zone
+        const sliding = Zo.type === 'slide' && Zo.stage === 1
+        // Going down pressed only gives milk during a slide, where it is asked for.
+        if (sliding && q > M.pressMin && vs > M.velMin && d > 0) {
             const sp = Math.max(M.speedMin, Math.min(M.speedMax, vs / M.speedDiv))
             const g = d * q * sp * mult
             S.milk += g
             flow = g / dt
         }
-        if (q > M.pressMin && vs < A.upSqueezeVel) S.agit += -vs * dt * A.upSqueezeRate
         S.agit = Math.max(0, S.agit - dt * A.decay)
 
-        // Clean trajectory: squeezed going down, released going up.
-        const Zo = S.zone
-        const span = Zo.center - Zo.prev
-        const prog = span !== 0 ? (S.pos - Zo.prev) / span : 0
-        if (Zo.dir === 1) {
-            if (prog > Z.downProgMin && prog < Z.downProgMax && vs > Z.downVelMin && q < Z.downPressMax) Zo.dirty = true
-        } else if (prog > Z.upProgMin && vs < Z.upVelMax && q > Z.upPressMin) Zo.dirty = true
-
         Zo.left -= dt
-        if (Math.abs(S.pos - Zo.center) < Zo.half && S.kick !== 2) Zo.hold += dt
-        else Zo.hold = Math.max(0, Zo.hold - dt * 2)
-        if (Zo.hold >= Z.holdTime) {
+        const result = updateZone(S, wasSqueezed, ev)
+        if (result === 'failed') {
+            ev.push({ type: 'zoneDirty', lostCombo: S.combo > 0 })
+            S.combo = 0
+            addFloat(S, 'LET GO AT THE END', false)
+            advanceZone(S, rng)
+        } else if (result === 'done') {
+            const reward = Zo.type === 'slide' ? CFG.zoneTypes.slideReward : Zo.type === 'double' ? CFG.zoneTypes.doubleReward : 1
             const frac = Math.max(0, Zo.left / Zo.duration)
-            if (Zo.dirty) {
-                S.milk += Z.dirtyMilk * mult
-                ev.push({ type: 'zoneDirty', lostCombo: S.combo > 0 })
-                S.combo = 0
-                addFloat(S, Zo.dir === 1 ? 'SQUEEZE GOING DOWN' : 'RELEASE GOING UP', false)
-            } else {
-                S.milk += (Z.okMilk + Z.perfectBonus * frac) * mult
-                S.combo++
-                S.shake = Math.max(S.shake, 0.25)
-                const perfect = frac > Z.perfectFrac
-                addFloat(S, (perfect ? 'PERFECT x' : 'OK x') + mult.toFixed(2), true)
-                ev.push({ type: 'zoneHit', perfect, combo: S.combo })
-            }
+            S.milk += (Z.okMilk + Z.perfectBonus * frac) * mult * reward
+            S.combo++
+            S.shake = Math.max(S.shake, 0.25)
+            const perfect = frac > Z.perfectFrac
+            addFloat(S, (perfect ? 'PERFECT x' : 'OK x') + mult.toFixed(2), true)
+            ev.push({ type: 'zoneHit', perfect, combo: S.combo })
+            S.jet = M.jetTime
             advanceZone(S, rng)
         } else if (Zo.left <= 0) {
             ev.push({ type: 'zoneMiss', lostCombo: S.combo > 0 })
@@ -221,7 +288,8 @@ export function update(S: State, c: Controls, dt: number, rng: Rng = Math.random
 
         // Hoof kicks: announced, then you must be released when it lands.
         S.nextKick -= dt
-        if (S.kick === 0 && S.nextKick <= 0) {
+        // No hoof while you must stay pressed.
+        if (S.kick === 0 && S.nextKick <= 0 && !(Zo.type === 'slide' && Zo.stage === 1)) {
             S.kick = 1; S.kickT = K.warnTime
             ev.push({ type: 'kickWarn' })
         } else if (S.kick === 1) {
@@ -238,7 +306,6 @@ export function update(S: State, c: Controls, dt: number, rng: Rng = Math.random
                 S.milk *= K.milkKept
                 S.agit = Math.min(K.agitCap, S.agit + K.agitAdd)
                 S.combo = 0
-                Zo.hold = 0
                 addFloat(S, 'OUCH!', false)
                 ev.push({ type: 'kickHit' })
             }
@@ -280,10 +347,19 @@ export function update(S: State, c: Controls, dt: number, rng: Rng = Math.random
         if (S.t > CFG.round.resultTime) {
             if (S.lives <= 0) { S.phase = 'over'; S.t = 0 }
             else {
-                if (S.win) S.level++
-                S.phase = 'rest'
+                S.phase = S.win ? 'hold' : 'rest'
+                S.holdTime = 0
                 S.t = 0
             }
+        }
+    } else if (S.phase === 'hold') {
+        const H = CFG.hold
+        if (S.squeezed && Math.abs(S.pos - H.center) < H.half) S.holdTime += dt
+        else S.holdTime = Math.max(0, S.holdTime - dt * H.drain)
+        if (S.holdTime >= H.time) {
+            S.level++
+            ev.push({ type: 'holdDone' })
+            startRound(S, ev, rng)
         }
     } else if (S.phase === 'rest') {
         if (S.t > CFG.round.restMin && isNeutral(S)) startRound(S, ev, rng)
@@ -293,6 +369,8 @@ export function update(S: State, c: Controls, dt: number, rng: Rng = Math.random
         S.floats[i].life -= dt
         if (S.floats[i].life <= 0) S.floats.splice(i, 1)
     }
+    S.jet = Math.max(0, S.jet - dt)
+    if (S.jet > 0) flow = Math.max(flow, M.jetFlow)
     S.flow += (flow - S.flow) * Math.min(1, dt * 25)
     return ev
 }

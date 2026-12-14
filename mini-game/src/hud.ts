@@ -4,6 +4,18 @@ import type Scene from './scene'
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
 
+/** What to do now, next to the target zone. */
+export function zoneLabel(S: State): [string, string] {
+    const press = '#b8860b', release = '#2b9a5b', Z = S.zone
+    if (S.phase === 'hold') return [`● HOLD FOR ROUND ${S.level + 2}`, press]
+    if (Z.type === 'slide' && Z.stage === 1) {
+        return Math.abs(S.pos - Z.end) < Z.half * CFG.zoneTypes.slideEndTolerance ? ['LET GO', release] : ['↓ SLIDE, STAY PRESSED', press]
+    }
+    // Still pressed from before: it has to be a new press, inside the zone.
+    if (S.squeezed) return ['LET GO', release]
+    return [(Z.type === 'double' ? `${Z.stage + 1}/2 ` : '') + '● PRESS', press]
+}
+
 // DOM overlay: bars, counters, floating messages and the title / result screens.
 export class Hud {
     private el = {
@@ -27,13 +39,14 @@ export class Hud {
         e.agit.style.background = S.agit > 0.7 ? '#ff5a4f' : '#f2a7b4'
 
         // label of the target box
-        const showZone = S.phase === 'play' || S.phase === 'intro'
+        const showZone = S.phase === 'play' || S.phase === 'intro' || S.phase === 'hold'
         e.label.hidden = !showZone
         if (showZone) {
             const p = scene.zoneScreen(S)
             e.label.style.transform = `translate(${p.x - 14}px, ${p.y}px) translate(-100%, -50%)`
-            e.label.textContent = S.zone.dir === 1 ? '↓ SQUEEZE' : '↑ RELEASE'
-            e.label.style.color = S.zone.dir === 1 ? '#b8860b' : '#2b9a5b'
+            const [text, color] = zoneLabel(S)
+            e.label.textContent = text
+            e.label.style.color = color
         }
 
         // floating messages
@@ -60,10 +73,11 @@ export class Hud {
                     (S.phase === 'over' ? `<p class="big">Score ${S.score} · best ${S.best}</p>` : '') +
                     `<p class="cta">Click to ${S.phase === 'idle' ? 'start' : 'play again'}</p>` +
                     `<p class="hint">Mouse = controller: height = hand position, held click (or Space) = pressure</p>` +
-                    `<p class="hint">Reach the box before it fills: squeeze going down, release going up. A clean run builds a combo.</p>` +
+                    `<p class="hint">Move the hand into the zone, then press, before it fills up. Never press outside a zone. A clean run builds a combo.</p>` +
+                    `<p class="hint">Zone with a tail: press on it, slide down, let go at the end. Two linked zones: press in both. Wide zone: stay pressed.</p>` +
                     `<p class="hint">When "!" flashes, a hoof is coming: be released when it lands.</p>`
             case 'intro':
-                return `<h1 class="pop">MILK!</h1><p class="big">↓ squeeze going down · ↑ release going up</p>`
+                return `<h1 class="pop">MILK!</h1><p class="big">Press only inside the zones</p>`
             case 'result':
                 return `<h1 style="color:${S.win ? '#2b9a5b' : '#ff5a4f'}">${S.win ? 'WELL MILKED!' : 'MISSED'}</h1><p class="big">${S.msg}</p>`
             case 'rest': {

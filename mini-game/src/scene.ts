@@ -14,7 +14,9 @@ import { UdderBounce } from './udder'
 import MilkedTeat from './milkedTeat'
 import StudioBackdrop from './studio'
 import RiggedHand from './riggedHand'
-import type { GameEvent, State } from './logic'
+import TargetZone from './targetZone'
+import { CFG } from './config'
+import { zoneAim, type GameEvent, type State } from './logic'
 
 // The .glb stay in models/production/ (their single home), as in the game.
 import cowUrl from '../../models/production/characters/CH_Cow_A.glb?url'
@@ -83,8 +85,11 @@ export default class Scene {
     pinch = 0.32 // how much the teat narrows under the ring when pressed
     pinchLength = 0.25 // length of the pinch, as a share of the teat run
     ringShrink = 0.12
-    zoneWidth = 0.5
-    zoneDepth = 0.4
+    zoneWidth = 0.5 // diameter of the round target zones
+    nextOpacity = 0.05 // the zone after the current one: body, its edge lines are twice that
+    slideEndWidth = 0.6 // the end of a slide, times that diameter
+    holdWidth = 1.3 // the hold zone, times that diameter
+    linkThickness = 0.02 // bar between the two points of a slide or a double
     cam = { x: -1.0, y: 1.3, z: 3.5, lookX: 0.1, lookY: 0.6, lookZ: 0, fov: 35 }
     shakeAmount = 0.035 // camera shake, metres per unit of game shake
     punchAmount = 3 // field-of-view kick (degrees) on hits: snappy feedback
@@ -116,10 +121,11 @@ export default class Scene {
     private milk!: THREE.Mesh
     private stream!: THREE.Mesh
     private drops: { mesh: THREE.Mesh; vx: number; vy: number; live: boolean }[] = []
-    private zoneBox!: THREE.Mesh
-    private zoneFill!: THREE.Mesh
-    private zoneEdges!: THREE.LineSegments
-    private nextEdges!: THREE.LineSegments
+    private zone = new TargetZone(0.45, 0.85, 0.9)
+    private nextZone = new TargetZone(0, 0, 0)
+    private endZone = new TargetZone(0.3, 0.85, 0.9)
+    private link = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 1, 12), new THREE.MeshBasicMaterial({ color: '#3d4149' }))
+    private linkDone = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 1, 12), new THREE.MeshBasicMaterial({ color: '#f6ad4f' }))
     private pieces: Piece[] = []
     private lighting!: StudioLighting
     private udderCenter = new THREE.Vector3() // world, at rest
@@ -247,13 +253,7 @@ export default class Scene {
             this.drops.push({ mesh, vx: 0, vy: 0, live: false })
         }
 
-        // target box: translucent volume around the teat, filling up with time
-        const box = new THREE.BoxGeometry(1, 1, 1)
-        this.zoneBox = new THREE.Mesh(box, new THREE.MeshBasicMaterial({ color: '#f6ad4f', transparent: true, opacity: 0.25, depthWrite: false }))
-        this.zoneFill = new THREE.Mesh(box, new THREE.MeshBasicMaterial({ color: '#f6ad4f', transparent: true, opacity: 0.6, depthWrite: false }))
-        this.zoneEdges = new THREE.LineSegments(new THREE.EdgesGeometry(box), new THREE.LineBasicMaterial({ color: '#3d4149' }))
-        this.nextEdges = new THREE.LineSegments(new THREE.EdgesGeometry(box), new THREE.LineBasicMaterial({ color: '#3d4149', transparent: true, opacity: 0.35 }))
-        for (const o of [this.zoneBox, this.zoneFill, this.zoneEdges, this.nextEdges]) { o.renderOrder = 4; this.rig.add(o) }
+        this.rig.add(this.zone.mesh, this.nextZone.mesh, this.endZone.mesh, this.link, this.linkDone)
 
         // scenery from the game: fence and farmhouse behind the cow
         const fence = await this.piece(loader, 'PR_Fence_A', fenceUrl)
@@ -371,9 +371,9 @@ export default class Scene {
         return [this.toScreen(this.toWorld(0, this.ringRigY(0), 0)).y, this.toScreen(this.toWorld(0, this.ringRigY(1), 0)).y]
     }
 
-    /** Screen position (px) of the current target box's edge, for its label: on the left, as the arm is on the right. */
+    /** Screen position (px) of the current target zone's edge, for its label: on the left, as the arm is on the right. */
     zoneScreen(S: State): { x: number; y: number } {
-        return this.toScreen(this.toWorld(-this.zoneWidth / 2, this.ringRigY(S.zone.center), 0))
+        return this.toScreen(this.toWorld(-this.zoneWidth / 2, this.ringRigY(S.phase === 'hold' ? CFG.hold.center : zoneAim(S.zone)), 0))
     }
 
     update(S: State, dt: number, events: GameEvent[]) {
@@ -381,6 +381,7 @@ export default class Scene {
             if (e.type === 'zoneHit') { this.udder.kick(e.perfect ? this.udder.perfectKick : this.udder.hitKick); this.punch = Math.max(this.punch, e.perfect ? 0.8 : 0.5) }
             else if (e.type === 'kickLand') { this.udder.kick(this.udder.hitKick); this.punch = 1.2 }
             else if (e.type === 'kickHit' || e.type === 'tantrum') { this.udder.kick(this.udder.hoofKick); this.punch = 1.6 }
+            else if (e.type === 'holdDone') this.punch = 1
             else if (e.type === 'win') this.punch = 1
         }
         this.punch = Math.max(0, this.punch - dt * 5)
@@ -473,25 +474,43 @@ export default class Scene {
     }
 
     private updateZone(S: State) {
-        const Z = S.zone, show = S.phase === 'play' || S.phase === 'intro'
-        for (const o of [this.zoneBox, this.zoneFill, this.zoneEdges, this.nextEdges]) o.visible = show
+        const Z = S.zone, hold = S.phase === 'hold', show = S.phase === 'play' || S.phase === 'intro' || hold
+        const linked = show && !hold && Z.type !== 'click', slide = Z.type === 'slide'
+        this.zone.mesh.visible = show
+        this.nextZone.mesh.visible = show && !hold && !linked // it would read as a third point
+        this.endZone.mesh.visible = this.link.visible = linked
+        this.linkDone.visible = linked && slide && Z.stage === 1
         if (!show) return
-        const run = this.ringTop - this.ringBottom, h = Math.abs(2 * Z.half * run)
-        const frac = S.phase === 'play' ? Math.max(0, Z.left / Z.duration) : 1, el = 1 - frac
-        const col = frac < 0.3 ? '#d9302a' : Z.dir === 1 ? '#f6ad4f' : '#8fa787'
-        const cy = this.ringRigY(Z.center)
-        this.zoneBox.position.set(0, cy, 0)
-        this.zoneBox.scale.set(this.zoneWidth, h, this.zoneDepth)
-        const fh = Math.max(0.001, h * el)
-        this.zoneFill.position.set(0, cy - h / 2 + fh / 2, 0)
-        this.zoneFill.scale.set(this.zoneWidth * 0.98, fh, this.zoneDepth * 0.98)
-        ;(this.zoneBox.material as THREE.MeshBasicMaterial).color.set(col)
-        ;(this.zoneFill.material as THREE.MeshBasicMaterial).color.set(col)
-        this.zoneEdges.position.copy(this.zoneBox.position)
-        this.zoneEdges.scale.copy(this.zoneBox.scale)
-        ;(this.zoneEdges.material as THREE.LineBasicMaterial).color.set(Z.dirty ? '#d9302a' : Z.hold > 0 ? '#8fa787' : '#3d4149')
-        this.nextEdges.position.set(0, this.ringRigY(Z.next), 0)
-        this.nextEdges.scale.set(this.zoneWidth, h, this.zoneDepth)
+        const run = Math.abs(this.ringTop - this.ringBottom), width = this.zoneWidth
+        const orange = '#f6ad4f', green = '#8fa787', red = '#d9302a', dark = '#3d4149'
+        if (hold) {
+            const H = CFG.hold
+            this.zone.set(this.ringRigY(H.center), width * this.holdWidth, 2 * H.half * run, S.holdTime / H.time, orange, S.squeezed ? green : dark)
+            return
+        }
+        const h = 2 * Z.half * run, frac = S.phase === 'play' ? Math.max(0, Z.left / Z.duration) : 1
+        const color = frac < 0.3 ? red : orange
+        const line = Math.abs(S.pos - zoneAim(Z)) < Z.half ? green : dark // green: you are in, press
+        const first = this.ringRigY(Z.center), second = this.ringRigY(Z.end)
+        // The point to reach fills up with time; the first one turns green once it is done.
+        if (Z.stage === 0) this.zone.set(first, width, h, 1 - frac, color, line)
+        else this.zone.set(first, width, h, 0, green, green)
+        this.nextZone.setOpacity(this.nextOpacity, this.nextOpacity, this.nextOpacity * 2)
+        this.nextZone.set(this.ringRigY(Z.next.center), width, h, 0, '#fffdf7', dark)
+        if (!linked) return
+        const endWidth = slide ? width * this.slideEndWidth : width
+        this.endZone.set(second, endWidth, slide ? h * CFG.zoneTypes.slideEndTolerance : h, Z.stage === 1 ? 1 - frac : 0, Z.stage === 1 ? color : '#fffdf7', Z.stage === 1 ? line : dark)
+        this.placeLink(this.link, first, second, width, endWidth, 1, 1)
+        const at = clamp01((S.pos - Z.center) / (Z.end - Z.center))
+        this.placeLink(this.linkDone, first, second, width, endWidth, Math.max(0.001, at), 1.6)
+    }
+
+    /** A bar down the front of the zones, from the first point to a share `part` of the way to the second. */
+    private placeLink(bar: THREE.Mesh, y1: number, y2: number, width1: number, width2: number, part: number, thickness: number) {
+        const dy = (y2 - y1) * part, dz = (width2 - width1) / 2 * part
+        bar.position.set(0, y1 + dy / 2, width1 / 2 + dz / 2)
+        bar.rotation.x = Math.atan2(dz, dy)
+        bar.scale.set(this.linkThickness * thickness, Math.hypot(dy, dz), this.linkThickness * thickness)
     }
 
     private updateStream(S: State, dt: number, surface: number) {
@@ -551,8 +570,11 @@ export default class Scene {
         f.add(this, 'pinch', 0, 0.8, 0.01)
         f.add(this, 'pinchLength', 0.03, 0.4, 0.005)
         f.add(this, 'ringShrink', 0, 0.4, 0.01)
-        f.add(this, 'zoneWidth', 0.2, 1.2, 0.01)
-        f.add(this, 'zoneDepth', 0.2, 1.2, 0.01)
+        f.add(this, 'zoneWidth', 0.2, 1.2, 0.01).name('zone diameter')
+        f.add(this, 'nextOpacity', 0, 0.5, 0.01).name('next zone opacity')
+        f.add(this, 'slideEndWidth', 0.2, 1.2, 0.01).name('slide end size')
+        f.add(this, 'holdWidth', 0.5, 2, 0.01).name('hold zone size')
+        f.add(this, 'linkThickness', 0.005, 0.08, 0.001).name('link thickness')
         this.addHandGui(parent)
         const c = parent.addFolder('camera')
         c.add(this.cam, 'x', -4, 4, 0.01); c.add(this.cam, 'y', 0, 4, 0.01); c.add(this.cam, 'z', 0.5, 8, 0.01)

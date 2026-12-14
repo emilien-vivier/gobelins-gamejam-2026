@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createState, pickCenter, update, comboMultiplier, type State } from './logic'
+import { createState, pickCenter, pickZone, update, comboMultiplier, type State } from './logic'
 
 const DT = 1 / 60
 
@@ -9,37 +9,57 @@ function playing(): State {
     S.nextKick = 999 // no hoof unless a test asks for it
     S.zone.center = 0.5
     S.zone.prev = 0
-    S.zone.dir = 1
     S.zone.half = 0.1
     S.zone.duration = S.zone.left = 5
     return S
 }
 
-describe('milk flow', () => {
-    it('pushes milk when squeezing while the ring goes down', () => {
+/** Runs the controller for a number of frames (60 = 1 s) and collects the events. */
+function run(S: State, frames: number, pos: number, press: number) {
+    const ev = []
+    for (let i = 0; i < frames; i++) ev.push(...update(S, { pos, press, serial: false }, DT))
+    return ev.map((e) => e.type)
+}
+
+describe('pressing outside the zones', () => {
+    it('going down gives no milk', () => {
         const S = playing()
         S.zone.center = 2 // out of the way
-        for (let i = 0; i < 60; i++) update(S, { pos: Math.min(1, i / 60), press: 1, serial: false }, DT)
-        expect(S.milk).toBeGreaterThan(0.3)
+        for (let i = 0; i < 60; i++) update(S, { pos: i / 60, press: 1, serial: false }, DT)
+        expect(S.milk).toBe(0)
     })
-    it('gives nothing when the ring goes down released', () => {
+    it('going up does not make the cow nervous', () => {
         const S = playing()
         S.zone.center = 2
-        for (let i = 0; i < 60; i++) update(S, { pos: i / 60, press: 0, serial: false }, DT)
-        expect(S.milk).toBe(0)
+        S.pos = 1
+        for (let i = 0; i < 60; i++) update(S, { pos: 1 - i / 60, press: 1, serial: false }, DT)
+        expect(S.agit).toBe(0)
     })
 })
 
-describe('target box', () => {
-    it('is validated after 0.08 s inside, and starts a combo', () => {
+describe('click zone', () => {
+    it('is validated by a press inside it, and starts a combo', () => {
         const S = playing()
         S.pos = 0.5
-        const ev = update(S, { pos: 0.5, press: 0, serial: false }, DT) // 1 frame is under 0.08 s
-        expect(S.combo).toBe(0)
-        for (let i = 0; i < 6; i++) ev.push(...update(S, { pos: 0.5, press: 0, serial: false }, DT))
+        expect(run(S, 30, 0.5, 0)).toEqual([]) // being there is not enough
+        expect(run(S, 10, 0.5, 1)).toEqual(['zoneHit'])
         expect(S.combo).toBe(1)
-        expect(ev.some((e) => e.type === 'zoneHit' && e.perfect)).toBe(true)
+        expect(S.milk).toBeGreaterThan(0.5)
         expect(S.zone.center).not.toBe(0.5)
+    })
+    it('works the same coming from below', () => {
+        const S = playing()
+        S.zone.prev = 0.9
+        S.pos = 0.9
+        run(S, 20, 0.5, 0)
+        expect(run(S, 10, 0.5, 1)).toEqual(['zoneHit'])
+    })
+    it('needs a new press when you arrive already pressed', () => {
+        const S = playing()
+        run(S, 10, 0, 1)
+        expect(run(S, 30, 0.5, 1)).toEqual([])
+        run(S, 10, 0.5, 0)
+        expect(run(S, 10, 0.5, 1)).toEqual(['zoneHit'])
     })
     it('loses the combo and raises agitation when it runs out', () => {
         const S = playing()
@@ -50,6 +70,117 @@ describe('target box', () => {
         expect(S.combo).toBe(0)
         expect(S.agit).toBeCloseTo(0.12, 5)
         expect(ev[0]).toEqual({ type: 'zoneMiss', lostCombo: true })
+    })
+})
+
+describe('slide zone', () => {
+    function sliding(): State {
+        const S = playing()
+        S.zone.type = 'slide'
+        S.zone.center = 0.2
+        S.zone.end = 0.6
+        S.pos = 0.2
+        return S
+    }
+    it('pays when pressed at the start and let go at the end', () => {
+        const S = sliding()
+        expect(run(S, 10, 0.2, 1)).toEqual(['zoneStep'])
+        expect(run(S, 15, 0.6, 1)).toEqual([]) // still pressed: not yet
+        expect(S.combo).toBe(0)
+        expect(run(S, 10, 0.6, 0)).toEqual(['zoneHit'])
+        expect(S.combo).toBe(1)
+    })
+    it('loses the combo when let go on the way', () => {
+        const S = sliding()
+        S.combo = 3
+        S.zone.next = { type: 'click', center: 0.9, end: 0.9 } // away from where we let go
+        run(S, 10, 0.2, 1)
+        run(S, 10, 0.4, 1)
+        expect(run(S, 10, 0.4, 0)).toEqual(['zoneDirty'])
+        expect(S.combo).toBe(0)
+    })
+    it('does not start when the press began outside the start', () => {
+        const S = sliding()
+        S.pos = 0.9
+        run(S, 10, 0.9, 1)
+        expect(run(S, 10, 0.2, 1)).toEqual([])
+        expect(S.zone.stage).toBe(0)
+    })
+    it('letting go for a hoof restarts the slide instead of failing it', () => {
+        const S = sliding()
+        run(S, 10, 0.2, 1)
+        S.kick = 1
+        S.kickT = 5
+        S.combo = 2
+        expect(run(S, 10, 0.4, 0)).toEqual([])
+        expect(S.zone.stage).toBe(0)
+        expect(S.combo).toBe(2)
+    })
+})
+
+describe('double zone', () => {
+    function double(): State {
+        const S = playing()
+        S.zone.type = 'double'
+        S.zone.center = 0.2
+        S.zone.end = 0.6
+        S.pos = 0.2
+        return S
+    }
+    it('pays only once both halves are validated', () => {
+        const S = double()
+        expect(run(S, 10, 0.2, 1)).toEqual(['zoneStep'])
+        expect(S.combo).toBe(0)
+        expect(run(S, 15, 0.6, 1)).toEqual([]) // still the first press
+        run(S, 10, 0.6, 0)
+        expect(run(S, 10, 0.6, 1)).toEqual(['zoneHit'])
+        expect(S.combo).toBe(1)
+    })
+    it('ignores the second half while the first is not done', () => {
+        const S = double()
+        S.pos = 0.6
+        expect(run(S, 30, 0.6, 1)).toEqual([])
+    })
+    it('is missed when time runs out after the first half', () => {
+        const S = double()
+        S.combo = 1
+        run(S, 10, 0.2, 1)
+        S.zone.left = 0.01
+        expect(run(S, 1, 0.2, 1)).toEqual(['zoneMiss'])
+        expect(S.combo).toBe(0)
+    })
+})
+
+describe('hold zone', () => {
+    function holding(): State {
+        const S = createState()
+        S.phase = 'hold'
+        S.pos = 0.18
+        return S
+    }
+    it('starts the next difficulty after 1.2 s pressed', () => {
+        const S = holding()
+        expect(run(S, 66, 0.18, 1)).toEqual([]) // 1.1 s
+        expect(S.level).toBe(0)
+        expect(run(S, 12, 0.18, 1)).toEqual(['holdDone', 'roundStart'])
+        expect(S.level).toBe(1)
+    })
+    it('empties when let go', () => {
+        const S = holding()
+        run(S, 60, 0.18, 1)
+        run(S, 60, 0.18, 0)
+        expect(S.holdTime).toBe(0)
+        expect(S.phase).toBe('hold')
+    })
+    it('comes after a won round, not after a lost one', () => {
+        for (const [win, phase] of [[true, 'hold'], [false, 'rest']] as const) {
+            const S = createState()
+            S.phase = 'result'
+            S.win = win
+            S.t = 5
+            run(S, 1, 0.5, 0)
+            expect(S.phase).toBe(phase)
+        }
     })
 })
 
@@ -94,6 +225,19 @@ describe('helpers', () => {
         expect(comboMultiplier(0)).toBe(1)
         expect(comboMultiplier(2)).toBe(1.5)
         expect(comboMultiplier(20)).toBe(2.5)
+    })
+    it('linked zones go down the teat, at least 0.3 long, and stay on it', () => {
+        let seed = 1
+        const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
+        const types = new Set<string>()
+        for (let i = 0; i < 300; i++) {
+            const z = pickZone(0.5, rng)
+            types.add(z.type)
+            if (z.type === 'click') continue
+            expect(z.end - z.center).toBeGreaterThanOrEqual(0.3 - 1e-9)
+            expect(z.end).toBeLessThanOrEqual(0.9 + 1e-9)
+        }
+        expect([...types].sort()).toEqual(['click', 'double', 'slide'])
     })
     it('next box centre is never closer than 0.25', () => {
         let seed = 1

@@ -4,6 +4,7 @@ The 2D canvas prototype "Traite – proto mini-jeu anneau" remade in three.js. S
 
 ```bash
 pnpm start:mini-game   # http://localhost:5177
+pnpm start:storybook   # the same server, opened on /storybook (if it already runs, just open that page)
 pnpm --filter @gob/mini-game test
 pnpm --filter @gob/mini-game build
 ```
@@ -11,8 +12,8 @@ pnpm --filter @gob/mini-game build
 ## How it plays
 
 - **Ring position** = mouse height (the screen height of the teat is mapped onto 0..1). **Pressure** = held click or Space.
-- A target box appears on the teat. Reach it before it fills: **squeeze going down, release going up**. A clean pass builds a combo (x0.25 per step, up to 6).
-- Milk only flows when you squeeze while the ring goes down. Squeezing on the way up makes the cow nervous; too nervous and she throws a tantrum (you lose part of the milk).
+- A round target zone appears on the teat. Move the ring into it, then **press**, before it fills up. Pressing is only needed inside a zone, whatever the direction; arriving already pressed does not count. Each validated zone builds the combo (x0.25 per step, up to 6).
+- Milk comes from validated zones (and from going down during a slide). A missed zone loses the combo and makes the cow nervous.
 - A flashing "!" means a hoof is coming: be released when it lands, or lose 25% of the milk and the combo.
 - Fill the bucket before the timer ends. Three lives; each won round is shorter and needs more milk.
 - The udder squashes and wobbles (damped springs) on every validated box, while milk flows, and when the cow is hurt. The player's hand follows the position and its fingers close when you squeeze.
@@ -43,6 +44,25 @@ The GUI folder "udder bounce" switches between `PR_Udder_B` (rigged, the default
 The player sees their own right arm: Émilien's rigged `CH_Hand_A`, placed by `src/riggedHand.ts` as in `exploration/hand/main_autour_du_pis_fps.blend` (the arm comes from the bottom right, the hand holds the front teat). The hand slides along the teat with the controller's position, the elbow bends with two-bone IK, and the fingers hold the teat in the `CH_Hand_A@Milk` pose, then tighten with the pressure. The hand is resized to the teat's thickness where it is, so it touches it at every height as in Blender; "milked teat evenness" makes the teat less conical, so that size changes little. The arm fades a little towards the elbow and shoulder. Settings are in the GUI folder "first-person hand" (grip, size, turn, fade). The milking ring is hidden, since the hand now holds the teat itself; "show the milking ring" brings it back.
 
 The pink background's camera is close and wide like that file's, so the arm leaves the picture before its cut end. The udder is raised (`riggedUdder.lift`) so the whole hand fits under it.
+
+## Zone storybook
+
+http://localhost:5177/storybook (`storybook.html`, `src/storybook.ts`) shows one zone kind at a time, again and again, with the game's own rules, scene and controller, but no round timer, hoof or nervous cow. Keys 1 to 4 pick the zone, R resets. It says why a try passed or failed, shows live position and pressure, and its sliders change that zone's values; "Copy changed values" lists them, ready to put in `src/config.ts` (nothing is saved). The zone's time limit is off until you tick it. Dev only: it is not in the build.
+
+## Target zones
+
+Four kinds (Émilien's sketch, 2026-12-14); rules in `src/logic.ts`, values in the GUI folders "gameplay · zoneTypes" and "gameplay · hold":
+
+| Zone | What to do | Looks like |
+|---|---|---|
+| Click | Bring the ring in, then press | one ring |
+| Slide | Press in the ring, stay pressed, let go at the end of the line. Letting go elsewhere loses the combo | a ring, a line, a smaller ring where to let go |
+| Double | Two linked click zones, top then bottom, one press in each; nothing is paid until both are validated | two rings and a line |
+| Hold | Stay pressed for 1.2 s to go from a won round to the next one; no time limit | one wider ring, filling up |
+
+Click, slide and double are drawn at random by weight (2, 1, 1); a weight of 0 removes a kind, handy to test one. No hoof is announced during a slide, and letting go for a hoof restarts the slide instead of failing it. After a lost round, the ring goes back up and released, as before.
+
+`src/targetZone.ts` draws each zone as a cylinder round the teat: it fills from below with time, and dark lines mark its limits. The rules still only use its height (`src/logic.ts`). "zone diameter" and "next zone opacity" are in "mini-game scene".
 
 ## Assets
 

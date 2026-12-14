@@ -23,18 +23,18 @@ export const CFG = {
         velRate: 20,
     },
     milk: {
-        pressMin: 0.55, // pressure needed to push milk
-        velMin: 0.2, // downward speed needed to push milk
+        pressMin: 0.55, // during a slide: pressure needed to push milk ...
+        velMin: 0.2, // ... and downward speed
         speedDiv: 1.8,
         speedMin: 0.3,
         speedMax: 1.2,
         comboStep: 0.25, // multiplier gained per combo step
         comboMax: 6,
+        jetTime: 0.3, // a validated zone squirts milk for this long (looks only)
+        jetFlow: 1,
         flowVisible: 0.15, // flow above which the jet and the drops show
     },
     agitation: {
-        upSqueezeVel: -0.35, // squeezing while going up makes the cow nervous
-        upSqueezeRate: 0.9,
         decay: 0.2,
         missAdd: 0.12,
         kickAdd: 0.3,
@@ -52,21 +52,34 @@ export const CFG = {
         durPerLevel: 0.03,
         durMin: 0.65,
         firstExtra: 0.6,
-        holdTime: 0.06, // time inside the box to validate it
         centerMin: 0.1,
         centerMax: 0.9,
         minGap: 0.25, // next box is at least this far from the previous one
-        downProgMin: 0.2, // trajectory checks: where "dirty" is judged
-        downProgMax: 0.9,
-        downVelMin: 0.3,
-        downPressMax: 0.4,
-        upProgMin: 0.1,
-        upVelMax: -0.2,
-        upPressMin: 0.45,
-        dirtyMilk: 0.3,
         okMilk: 0.5,
         perfectBonus: 0.4,
         perfectFrac: 0.5, // box still more than this full = perfect
+    },
+    // Which zones come up, and the rules of the linked ones (slide and double).
+    zoneTypes: {
+        clickWeight: 2, // odds of each type; 0 = never
+        slideWeight: 1,
+        doubleWeight: 1,
+        linkMin: 0.3, // distance between the two ends of a slide or a double
+        linkMax: 0.5,
+        slideExtraTime: 0.6, // added to the time of a click zone of the same distance
+        doubleExtraTime: 0.4,
+        slideReward: 1.5, // milk, times the reward of a click zone
+        doubleReward: 2,
+        pressOn: 0.55, // pressure that counts as pressing ...
+        pressOff: 0.3, // ... and as letting go
+        slideEndTolerance: 1.5, // the release area, times the half height of a zone
+    },
+    // Hold zone: stay pressed in it to go from a won round to the next difficulty.
+    hold: {
+        time: 1.2, // seconds to stay pressed
+        center: 0.18,
+        half: 0.14,
+        drain: 1.5, // how fast the progress goes back down when let go
     },
     kick: {
         gapBase: 1.8,
