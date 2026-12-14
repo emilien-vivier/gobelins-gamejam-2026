@@ -1,0 +1,220 @@
+import GUI from 'lil-gui'
+import { Audio } from './audio'
+import { CFG } from './config'
+import { zoneLabel } from './hud'
+import { Input } from './input'
+import { createState, practiceZone, update, type GameEvent, type ZoneType } from './logic'
+import Scene from './scene'
+
+// Storybook-like page: one target zone at a time, again and again, with the game's own rules,
+// scene and controller. No round timer, hoof or nervous cow. Dev only: not part of the build.
+
+type Story = ZoneType | 'hold'
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
+const percent = (x: number) => Math.round(x * 100) + '%'
+
+const stories: Record<Story, string> = {
+    click: 'Move the hand into the zone, then press.',
+    slide: 'Press in the top zone, stay pressed going down, let go in the small zone.',
+    double: 'Press in the top zone, let go, then press in the bottom one.',
+    hold: 'Press in the zone and stay pressed until it is full.',
+}
+const names = Object.keys(stories) as Story[]
+
+// Where the zones sit, 0 = top of the teat, 1 = tip.
+const place = { click: { center: 0.5, end: 0.5 }, slide: { center: 0.25, end: 0.7 }, double: { center: 0.25, end: 0.7 } }
+const options = { timeLimit: false, pause: 0.9 }
+const startCfg = structuredClone(CFG)
+
+const scene = new Scene($<HTMLCanvasElement>('c'))
+const audio = new Audio()
+const S = createState()
+const input = new Input($<HTMLCanvasElement>('c'), () => scene.tubeScreenRange(), () => audio.init())
+
+let story: Story = 'click'
+let wait = 0 // seconds before the zone comes back after a result
+let spent = 0 // seconds since the zone appeared
+let tally = { ok: 0, failed: 0 }
+let gui: GUI | undefined
+
+function verdict(text: string, detail = '', kind: 'good' | 'bad' | '' = '') {
+    const el = $('verdict')
+    el.hidden = !text
+    el.className = kind
+    el.textContent = text
+    const small = document.createElement('small')
+    small.textContent = detail
+    el.append(small)
+    if (!text || !kind) return
+    tally[kind === 'good' ? 'ok' : 'failed']++
+    const li = document.createElement('li')
+    li.textContent = `${kind === 'good' ? '✓' : '✗'} ${text}. ${detail}`
+    $('log').prepend(li)
+    while ($('log').children.length > 5) $('log').lastChild?.remove()
+}
+
+/** Puts the current zone back, untouched. */
+function restart() {
+    wait = 0
+    spent = 0
+    S.holdTime = 0
+    if (story === 'hold') S.phase = 'hold'
+    else practiceZone(S, { type: story, ...place[story], end: story === 'click' ? place.click.center : place[story].end })
+}
+
+function select(next: Story) {
+    story = next
+    tally = { ok: 0, failed: 0 }
+    $('log').replaceChildren()
+    verdict('')
+    for (const b of $('list').children) b.classList.toggle('on', (b as HTMLElement).dataset.story === next)
+    $('how').textContent = stories[next]
+    location.hash = next
+    buildGui()
+    restart()
+}
+
+function buildGui() {
+    gui?.destroy()
+    gui = new GUI({ title: `${story} settings` })
+    const T = CFG.zoneTypes, Z = CFG.zone, H = CFG.hold
+    const changed = () => restart()
+    if (story === 'hold') {
+        gui.add(H, 'time', 0.1, 5, 0.05).name('time to hold (s)')
+        gui.add(H, 'half', 0.03, 0.4, 0.005).name('tolerance (±)')
+        gui.add(H, 'center', 0, 1, 0.01).name('position')
+        gui.add(H, 'drain', 0, 5, 0.1).name('drain when let go')
+    } else {
+        const p = place[story]
+        gui.add(p, 'center', 0, 1, 0.01).name(story === 'click' ? 'position' : 'top position').onChange(changed)
+        if (story !== 'click') gui.add(p, 'end', 0, 1, 0.01).name('bottom position').onChange(changed)
+        gui.add(Z, 'halfBase', 0.02, 0.3, 0.005).name('tolerance (±)').onChange(changed)
+        if (story === 'slide') gui.add(T, 'slideEndTolerance', 0.5, 4, 0.05).name('end tolerance (x)')
+        const time = gui.addFolder('time')
+        time.add(options, 'timeLimit').name('time limit').onChange(changed)
+        time.add(Z, 'durBase', 0.1, 4, 0.05).name('base time (s)').onChange(changed)
+        time.add(Z, 'durPerDistance', 0, 4, 0.05).name('per distance (s)').onChange(changed)
+        if (story === 'slide') time.add(T, 'slideExtraTime', 0, 4, 0.05).name('slide extra (s)').onChange(changed)
+        if (story === 'double') time.add(T, 'doubleExtraTime', 0, 4, 0.05).name('double extra (s)').onChange(changed)
+        const reward = gui.addFolder('milk')
+        reward.add(Z, 'okMilk', 0, 3, 0.05).name('base')
+        reward.add(Z, 'perfectBonus', 0, 3, 0.05).name('speed bonus (max)')
+        reward.add(Z, 'perfectFrac', 0, 1, 0.01).name('perfect: time left')
+        if (story === 'slide') reward.add(T, 'slideReward', 0, 5, 0.1).name('slide (x)')
+        if (story === 'double') reward.add(T, 'doubleReward', 0, 5, 0.1).name('double (x)')
+    }
+    const press = gui.addFolder('pressure (all zones)')
+    press.add(T, 'pressOn', 0.05, 1, 0.01).name('counts as pressed')
+    press.add(T, 'pressOff', 0, 0.95, 0.01).name('counts as let go')
+    gui.add(options, 'pause', 0, 3, 0.1).name('pause after a try (s)')
+    gui.add({ copy: copyChanges }, 'copy').name('Copy changed values')
+}
+
+/** The values that differ from config.ts, ready to paste in a message. */
+async function copyChanges() {
+    const lines: string[] = []
+    for (const group of Object.keys(CFG) as (keyof typeof CFG)[]) {
+        const now = CFG[group] as Record<string, number>, before = startCfg[group] as Record<string, number>
+        for (const key of Object.keys(now)) if (now[key] !== before[key]) lines.push(`${group}.${key}: ${before[key]} -> ${now[key]}`)
+    }
+    if (!lines.length) return verdict('Nothing changed yet')
+    try {
+        await navigator.clipboard.writeText(lines.join('\n'))
+        verdict('Copied', lines.join(', '))
+    } catch {
+        verdict('Could not copy', lines.join(', '))
+    }
+}
+
+/** Turns what the rules returned into a plain sentence. */
+function explain(events: GameEvent[], pressedNow: boolean, pressedBefore: boolean) {
+    const Z = S.zone, took = `${spent.toFixed(2)} s`
+    for (const e of events) {
+        if (e.type === 'zoneHit') verdict(e.perfect ? 'Validated: perfect' : 'Validated', `${took}, milk +${S.milk.toFixed(2)}`, 'good')
+        else if (e.type === 'holdDone') verdict('Validated', `held for ${CFG.hold.time} s, done in ${took}`, 'good')
+        else if (e.type === 'zoneDirty') {
+            const half = CFG.zone.halfBase * CFG.zoneTypes.slideEndTolerance, end = place.slide.end
+            verdict('Failed: let go in the wrong place', `at ${percent(S.pos)}, the zone is ${percent(end - half)} to ${percent(end + half)}`, 'bad')
+        } else if (e.type === 'zoneMiss') verdict('Failed: too late', `the zone lasted ${took}`, 'bad')
+        else if (e.type === 'zoneStep') verdict(story === 'slide' ? 'Started: slide down' : 'First zone done')
+        else continue
+        if (e.type !== 'zoneStep') wait = Math.max(0.001, options.pause)
+        return
+    }
+    if (pressedNow && !pressedBefore) {
+        const at = story === 'hold' ? CFG.hold : { center: Z.stage ? Z.end : Z.center, half: Z.half }
+        if (Math.abs(S.pos - at.center) >= at.half) verdict('Pressed outside the zone', `at ${percent(S.pos)}, the zone is ${percent(at.center - at.half)} to ${percent(at.center + at.half)}`)
+    }
+}
+
+function meters() {
+    const Z = S.zone, T = CFG.zoneTypes
+    const band = (id: string, center: number, half: number) => Object.assign($(id).style, { left: percent(center - half), width: percent(2 * half) })
+    if (story === 'hold') band('bandA', CFG.hold.center, CFG.hold.half)
+    else band('bandA', place[story].center, Z.half)
+    $('bandB').hidden = story === 'hold' || story === 'click'
+    if (story === 'slide' || story === 'double') band('bandB', place[story].end, Z.half * (story === 'slide' ? T.slideEndTolerance : 1))
+    $('posDot').style.left = percent(S.pos)
+    $('posText').textContent = percent(S.pos)
+    $('pressFill').style.width = percent(S.press)
+    $('pressText').textContent = percent(S.press) + (S.squeezed ? ' (pressed)' : '')
+    $('tickOn').style.left = percent(T.pressOn)
+    $('tickOff').style.left = percent(T.pressOff)
+    $('tally').textContent = `${tally.ok} validated, ${tally.failed} failed`
+    const label = $('zoneLabel')
+    label.hidden = wait > 0
+    const [text, color] = story === 'hold' ? ['● STAY PRESSED', '#b8860b'] : zoneLabel(S), p = scene.zoneScreen(S)
+    label.textContent = text
+    label.style.color = color
+    label.style.transform = `translate(${p.x - 14}px, ${p.y}px) translate(-100%, -50%)`
+}
+
+let last = performance.now()
+function frame(now: number) {
+    const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000))
+    last = now
+    if (wait > 0) {
+        wait -= dt
+        S.phase = 'idle' // the zone is away; the ring still follows the controller
+        if (wait <= 0) restart()
+    } else {
+        // Only the zone matters here: the round never ends (time or milk) and no hoof comes.
+        S.timeLeft = S.time
+        S.target = 1e6
+        S.nextKick = 999
+        S.agit = 0
+        if (S.phase === 'play' && !options.timeLimit) S.zone.left = S.zone.duration
+        spent += dt
+    }
+    const before = S.squeezed, trying = wait <= 0
+    const events = update(S, input.sample(), dt)
+    if (trying) explain(events, S.squeezed, before)
+    for (const e of events) if (e.type !== 'roundStart') audio.play(e)
+    scene.update(S, dt, events)
+    meters()
+    requestAnimationFrame(frame)
+}
+
+for (const [i, name] of names.entries()) {
+    const b = document.createElement('button')
+    b.dataset.story = name
+    b.textContent = `${i + 1}  ${name[0].toUpperCase()}${name.slice(1)}`
+    b.addEventListener('click', () => { select(name); b.blur() }) // keep Space for pressing
+    $('list').append(b)
+}
+$('reset').addEventListener('click', () => { select(story); $('reset').blur() })
+addEventListener('keydown', (e) => {
+    if (e.target instanceof HTMLInputElement) return
+    if (e.key.toLowerCase() === 'r') select(story)
+    else if (names[+e.key - 1]) select(names[+e.key - 1])
+})
+addEventListener('resize', () => scene.resize())
+
+if (import.meta.env.DEV) Object.assign(window, { __mg: { scene, S } })
+
+void scene.init().then(() => {
+    const asked = location.hash.slice(1) as Story
+    select(names.includes(asked) ? asked : 'click')
+    requestAnimationFrame(frame)
+})
