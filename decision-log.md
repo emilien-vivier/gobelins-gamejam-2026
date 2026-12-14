@@ -198,3 +198,12 @@ A lighter version of the Adonis ecommerce template rules, picked one by one.
 - "Nervous" (Claude's choices, to confirm): shorter transitions (intro 0.6 s, result 0.9 s, rest 1.6 s), faster controller smoothing (position 45, press 34 and 24 per second), a box validated after 0.06 s, a field-of-view punch and camera shake on every hit, bigger udder kicks. Round difficulty and scoring are unchanged.
 - No new dependency: `three`, `lil-gui`, `vite`, `vitest`, `typescript` from the workspace catalog.
 
+## 2026-12-14
+
+### Rigged udder in the milking mini-game
+- Émilien asked to test a rigged udder, `PR_Udder_B`, that bounces in real time, in five steps validated one by one: export, display, continuous spring bounce, bounce driven by precision, pink studio background.
+- Émilien: in the exported copy, fix the origin (bottom centre), the UV map and the palette material; keep 2,400 triangles (over the prop budget, so it bends smoothly), the source size and the bone names (no `DEF-` prefix).
+- Claude's choices, to confirm: with the rigged udder the cow's own modelled udder is hidden, because it covered the new one.
+- Émilien: show the udder on the pink gradient as in Blender, without the scene around it. So step 5 (pink studio background) was done before step 3. It is a GUI switch, on by default (the default is Claude's choice, to confirm); off, the farm scene renders exactly as before.
+- Émilien: the player milks and shakes one of the udder's own teats, instead of a separate one in the middle. Claude's choices, to confirm: the front right teat (`teat_F_R`), because it faces the camera and the hand reaches it without crossing another teat; udder scale 0.55 and ring and hand 1.25 times bigger to fit it; that teat hangs straight down and is longer than the others so the ring keeps its run; the export remakes its lower part as clean round rings so it stays smooth when pinched (2,934 triangles instead of 2,400). The first udder keeps its middle teat.
+- Émilien: turn the udder 45° so the milked teat faces the player, centre the udder on screen, remove the bucket. Claude's reading: the turn applies everywhere; the centring (a separate camera) and the bucket removal apply to the pink background only, and the farm scene keeps its camera and bucket.

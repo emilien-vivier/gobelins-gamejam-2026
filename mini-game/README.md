@@ -30,7 +30,18 @@ It draws like the game (`apps/game`): the plastic look and look files (`@gob/pla
 - `src/scene.ts`: loads the models, deforms the teat under the ring, moves the hand and the cow's leg, milk, jet and drops. `src/udder.ts`: the bounce springs.
 - Debug GUI (rule C7): shown in dev, `#debug` in a build, `H` toggles; one folder per group of values (gameplay, scene, camera, cow kick, udder bounce, lights, plastic looks, post-processing).
 
+## Udder models
+
+The GUI folder "udder bounce" switches between `PR_Udder_B` (rigged, the default) and `PR_Udder_A` (the first one). With the rigged one, the cow's own modelled udder is hidden (its triangles are left out of the cow's index) and the separate big teat too: the player milks the udder's own front right teat (`teat_F_R`). `src/milkedTeat.ts` reshapes that teat in its bind pose (longer, thinner, pinched under the ring), so its bone stays free for the bounce. The udder is placed so this teat hangs where the ring runs. Scale, turn (45° by default, so the milked teat faces the player), lift, teat width and ring size are in the same folder.
+
+## Studio background
+
+"pink studio background" (GUI folder "udder bounce", on by default) shows the milking pieces alone on the pink gradient of the Blender file: the cow, ground, shadow catcher, fence, house and bucket are hidden ("bucket on pink background" brings the bucket back). It has its own camera ("studio camera" sub-folder), which always aims at the udder's centre. Without the bucket, nothing on screen shows how much milk is left to collect. The gradient (`src/studio.ts`) is drawn in screen space through `scene.backgroundNode`; its colours, centre and shape are in the "studio gradient" sub-folder. Off, the render is the farm scene as before.
+
 ## Assets
+
+`PR_Udder_B` comes from `models/source/props/PR_Udder_B.blend`, exported by `models/scripts/build_pr_udder_b_game.py`.
+
 
 The milking pieces come from `models/source/props/PR_Milking_A.blend`, rebuilt headless by `models/scripts/build_pr_milking_game.py` (see `models/README.md`): `PR_Udder_A`, `PR_Teat_A`, `PR_MilkRing_A`, `PR_MilkBucket_A`, `CH_FarmerHand_A`, `CH_FarmerFingers_A` in `models/production/`, with their look files in `packages/plastic/src/looks/`. They are not compressed or simplified (Émilien: simplest path). The teat has 30 height rings so it can be pinched under the ring every frame.
 
