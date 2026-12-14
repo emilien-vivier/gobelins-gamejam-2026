@@ -19,6 +19,7 @@ export default class MilkedTeat {
     private axis = new THREE.Vector3()
     private points: { i: number; w: number; h: number; base: THREE.Vector3; side: THREE.Vector3; normal: THREE.Vector3 }[] = []
     private tipLength: number
+    private taper = { at0: 0, slope: 0, mean: 0 } // radius of the modelled shaft: at0 + slope * h
     private p = new THREE.Vector3()
     private n = new THREE.Vector3()
 
@@ -43,21 +44,37 @@ export default class MilkedTeat {
             this.points.push({ i, w, h, base, side, normal: new THREE.Vector3().fromBufferAttribute(normal, i) })
         }
         this.length = Math.max(...this.points.map((q) => q.h))
+        const shaft = this.points.filter((q) => q.w > 0.98 && q.h < this.length * 0.8).map((q) => ({ h: q.h, r: q.side.length() }))
+        const mean = (f: (q: { h: number; r: number }) => number) => shaft.reduce((sum, q) => sum + f(q), 0) / shaft.length
+        const h0 = mean((q) => q.h), r0 = mean((q) => q.r)
+        const slope = mean((q) => (q.h - h0) * (q.r - r0)) / mean((q) => (q.h - h0) ** 2)
+        this.taper = { at0: r0 - slope * h0, slope, mean: r0 }
         this.tipLength = Math.max(...this.points.filter((q) => q.h > this.length * 0.8).map((q) => q.side.length()))
+    }
+
+    /** Radius of the shaft at a distance from the pivot, along the lengthened teat, without the pinch. */
+    radiusAt(at: number, extra: number, width: number, even: number) {
+        const h = at / (1 + extra / (this.length - this.tipLength))
+        return (this.taper.at0 + this.taper.slope * h) * this.evenness(h, even) * width
+    }
+
+    private evenness(h: number, even: number) {
+        return 1 + even * (this.taper.mean / (this.taper.at0 + this.taper.slope * h) - 1)
     }
 
     /**
      * @param extra added length; the rounded tip keeps its shape and only the shaft stretches
      * @param width thickness, 1 = as modelled
+     * @param even 0 = tapered as modelled, 1 = the same radius all along, so the hand fits everywhere
      * @param ringAt distance of the ring from the pivot, along the lengthened teat
      * @param pinch how much the teat narrows there (0..1), over `pinchLength`
      */
-    shape(extra: number, width: number, ringAt: number, pinch: number, pinchLength: number) {
+    shape(extra: number, width: number, even: number, ringAt: number, pinch: number, pinchLength: number) {
         const { position, normal } = this.geometry.attributes, shaft = this.length - this.tipLength
         for (const q of this.points) {
             const h = q.h + extra * clamp01(q.h / shaft)
             const d = (h - ringAt) / pinchLength, bump = pinch * Math.exp(-d * d)
-            const k = width * (1 - bump)
+            const full = width * this.evenness(q.h, even), k = full * (1 - bump)
             this.p.copy(this.pivot).addScaledVector(this.axis, h).addScaledVector(q.side, k)
             this.p.lerpVectors(q.base, this.p, q.w)
             position.setXYZ(q.i, this.p.x, this.p.y, this.p.z)
@@ -65,7 +82,7 @@ export default class MilkedTeat {
             // The modelled normal, carried through the same reshaping (inverse transpose of its
             // Jacobian). Normals rebuilt from the triangles every frame showed ripples.
             const stretch = q.h > 0 && q.h < shaft ? 1 + extra / shaft : 1
-            const kSlope = width * bump * 2 * d / pinchLength * stretch
+            const kSlope = full * bump * 2 * d / pinchLength * stretch
             const along = q.normal.dot(this.axis)
             this.n.copy(q.normal).addScaledVector(this.axis, -along)
             const outwards = this.n.dot(q.side)

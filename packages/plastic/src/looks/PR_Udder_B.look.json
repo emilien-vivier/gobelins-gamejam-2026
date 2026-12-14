@@ -35,18 +35,18 @@
     }
   },
   "global": {
-    "clearcoatMultiplier": 0,
-    "clearcoatRoughnessOffset": 0.1,
-    "roughnessOffset": -0.13,
-    "specularMultiplier": 0.7,
+    "clearcoatMultiplier": 1,
+    "clearcoatRoughnessOffset": 0,
+    "roughnessOffset": 0,
+    "specularMultiplier": 1,
     "sheenColor": "#ffb878",
     "sheenRoughness": 0.16,
     "emissiveIntensity": 1.44,
-    "cheap": true,
+    "cheap": false,
     "cheapCoatToRoughness": 0
   },
   "scene": {
-    "toneMapping": "AgX",
+    "toneMapping": "None",
     "exposure": 0.93,
     "background": "#f1dcc0",
     "envIntensity": 1,

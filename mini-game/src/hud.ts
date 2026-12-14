@@ -31,7 +31,7 @@ export class Hud {
         e.label.hidden = !showZone
         if (showZone) {
             const p = scene.zoneScreen(S)
-            e.label.style.transform = `translate(${p.x + 14}px, ${p.y}px) translateY(-50%)`
+            e.label.style.transform = `translate(${p.x - 14}px, ${p.y}px) translate(-100%, -50%)`
             e.label.textContent = S.zone.dir === 1 ? '↓ SQUEEZE' : '↑ RELEASE'
             e.label.style.color = S.zone.dir === 1 ? '#b8860b' : '#2b9a5b'
         }
@@ -59,7 +59,7 @@ export class Hud {
                 return `<h1>${S.phase === 'idle' ? 'MILKING' : 'END OF MILKING'}</h1>` +
                     (S.phase === 'over' ? `<p class="big">Score ${S.score} · best ${S.best}</p>` : '') +
                     `<p class="cta">Click to ${S.phase === 'idle' ? 'start' : 'play again'}</p>` +
-                    `<p class="hint">Mouse = controller: height = ring position, held click (or Space) = pressure</p>` +
+                    `<p class="hint">Mouse = controller: height = hand position, held click (or Space) = pressure</p>` +
                     `<p class="hint">Reach the box before it fills: squeeze going down, release going up. A clean run builds a combo.</p>` +
                     `<p class="hint">When "!" flashes, a hoof is coming: be released when it lands.</p>`
             case 'intro':

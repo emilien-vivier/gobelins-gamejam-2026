@@ -15,7 +15,7 @@ pnpm --filter @gob/mini-game build
 - Milk only flows when you squeeze while the ring goes down. Squeezing on the way up makes the cow nervous; too nervous and she throws a tantrum (you lose part of the milk).
 - A flashing "!" means a hoof is coming: be released when it lands, or lose 25% of the milk and the combo.
 - Fill the bucket before the timer ends. Three lives; each won round is shorter and needs more milk.
-- The udder squashes and wobbles (damped springs) on every validated box, while milk flows, and when the cow is hurt. The farmer's hand follows the ring and its fingers close when you squeeze.
+- The udder squashes and wobbles (damped springs) on every validated box, while milk flows, and when the cow is hurt. The player's hand follows the position and its fingers close when you squeeze.
 - A real controller connects through Web Serial (115200 baud, lines of numbers); the panel at the bottom left picks the channels and range. Same behaviour as the prototype.
 
 ## Art direction
@@ -27,7 +27,7 @@ It draws like the game (`apps/game`): the plastic look and look files (`@gob/pla
 - `src/config.ts`: every gameplay tuning value (rule C6).
 - `src/logic.ts`: pure rules, no DOM or three.js; `src/logic.test.ts` covers them (Vitest).
 - `src/input.ts`: mouse, keyboard and Web Serial. `src/audio.ts`: synth sounds. `src/hud.ts`: DOM overlay.
-- `src/scene.ts`: loads the models, deforms the teat under the ring, moves the hand and the cow's leg, milk, jet and drops. `src/udder.ts`: the bounce springs.
+- `src/scene.ts`: loads the models, deforms the teat under the ring, moves the hand and the cow's leg, milk, jet and drops. `src/riggedHand.ts`: the player's arm. `src/udder.ts`: the bounce springs.
 - Debug GUI (rule C7): shown in dev, `#debug` in a build, `H` toggles; one folder per group of values (gameplay, scene, camera, cow kick, udder bounce, lights, plastic looks, post-processing).
 
 ## Udder models
@@ -36,9 +36,19 @@ The GUI folder "udder bounce" switches between `PR_Udder_B` (rigged, the default
 
 ## Studio background
 
-"pink studio background" (GUI folder "udder bounce", on by default) shows the milking pieces alone on the pink gradient of the Blender file: the cow, ground, shadow catcher, fence, house and bucket are hidden ("bucket on pink background" brings the bucket back). It has its own camera ("studio camera" sub-folder), which always aims at the udder's centre. Without the bucket, nothing on screen shows how much milk is left to collect. The gradient (`src/studio.ts`) is drawn in screen space through `scene.backgroundNode`; its colours, centre and shape are in the "studio gradient" sub-folder. Off, the render is the farm scene as before.
+"pink studio background" (GUI folder "udder bounce", on by default) shows the milking pieces alone on the pink gradient of the Blender file: the cow, ground, shadow catcher, fence, house and bucket are hidden ("bucket on pink background" brings the bucket back). It has its own camera ("studio camera" sub-folder), close to the milked teat; "aim: udder / teat" slides it back towards the udder's centre. Without the bucket, nothing on screen shows how much milk is left to collect. The gradient (`src/studio.ts`) is drawn in screen space through `scene.backgroundNode`; its colours, centre and shape are in the "studio gradient" sub-folder. Off, the render is the farm scene as before.
+
+## First-person hand
+
+The player sees their own right arm: Émilien's rigged `CH_Hand_A`, placed by `src/riggedHand.ts` as in `exploration/hand/main_autour_du_pis_fps.blend` (the arm comes from the bottom right, the hand holds the front teat). The hand slides along the teat with the controller's position, the elbow bends with two-bone IK, and the fingers hold the teat in the `CH_Hand_A@Milk` pose, then tighten with the pressure. The hand is resized to the teat's thickness where it is, so it touches it at every height as in Blender; "milked teat evenness" makes the teat less conical, so that size changes little. The arm fades a little towards the elbow and shoulder. Settings are in the GUI folder "first-person hand" (grip, size, turn, fade). The milking ring is hidden, since the hand now holds the teat itself; "show the milking ring" brings it back.
+
+The pink background's camera is close and wide like that file's, so the arm leaves the picture before its cut end. The udder is raised (`riggedUdder.lift`) so the whole hand fits under it.
 
 ## Assets
+
+`CH_Hand_A` comes from `models/source/characters/CH_Hand_A.blend`, which Émilien retouches by hand: never rebuild it with `build_ch_hand_a.py`. Export it with `models/scripts/build_ch_hand_a_game.py`, which only reads it (and takes the milking pose from the FPS framing file) and also writes `CH_Hand_A_Game.blend`, the exported version, for looking only.
+
+`CH_FarmerHand_A` and `CH_FarmerFingers_A` are no longer used by the mini-game.
 
 `PR_Udder_B` comes from `models/source/props/PR_Udder_B.blend`, exported by `models/scripts/build_pr_udder_b_game.py`. The script also writes `PR_Udder_B_Game.blend`, the exported version (round milked teat) to look at in Blender: edit `PR_Udder_B.blend`, never that one.
 

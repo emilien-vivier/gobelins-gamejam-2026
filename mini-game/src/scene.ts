@@ -13,6 +13,7 @@ import presetFile from '@gob/post/game.post.json'
 import { UdderBounce } from './udder'
 import MilkedTeat from './milkedTeat'
 import StudioBackdrop from './studio'
+import RiggedHand from './riggedHand'
 import type { GameEvent, State } from './logic'
 
 // The .glb stay in models/production/ (their single home), as in the game.
@@ -22,8 +23,7 @@ import udderRiggedUrl from '../../models/production/props/PR_Udder_B.glb?url'
 import teatUrl from '../../models/production/props/PR_Teat_A.glb?url'
 import ringUrl from '../../models/production/props/PR_MilkRing_A.glb?url'
 import bucketUrl from '../../models/production/props/PR_MilkBucket_A.glb?url'
-import handUrl from '../../models/production/characters/CH_FarmerHand_A.glb?url'
-import fingersUrl from '../../models/production/characters/CH_FarmerFingers_A.glb?url'
+import handUrl from '../../models/production/characters/CH_Hand_A.glb?url'
 import fenceUrl from '../../models/production/props/PR_Fence_A.glb?url'
 import houseUrl from '../../models/production/environment/EN_House_A.glb?url'
 
@@ -37,6 +37,7 @@ interface Piece {
     /** Bounding box centre of the loaded model (the game copy is centred on its footprint, lowest point on the ground). */
     center: THREE.Vector3
     size: THREE.Vector3
+    clips: THREE.AnimationClip[]
 }
 
 /**
@@ -65,19 +66,23 @@ export default class Scene {
     // Rigged udder, design units. Its front right teat is the one milked: the udder is placed so this
     // teat hangs where the ring runs. `lift` raises the udder; the teat then lengthens so its tip
     // stays just under the ring's lowest point.
-    riggedUdder = { scale: 0.55, lift: 0, turn: 45, teatWidth: 0.8, ringScale: 1.25 } // turn: degrees, brings the milked teat to the front
+    riggedUdder = { scale: 0.55, lift: 0.17, turn: 45, teatWidth: 1, teatEven: 0.6, ringScale: 1.25 } // turn: degrees, brings the milked teat to the front
     studioBackground = true // pink gradient, without the cow, ground, fence and house
     studioBucket = false // show the bucket on the studio background
-    // Camera of the studio background: it always aims at the udder's centre. Angles in degrees
-    // (angle 0 = straight in front, positive = from the hand's side), distances in metres.
-    studioCam = { angle: 8.5, rise: 5, distance: 3.7, fov: 30, aimUp: 0 }
+    // Camera of the studio background. It aims between the udder's centre (onTeat 0) and the middle
+    // of the ring's run (onTeat 1). Angles in degrees (angle 0 = straight in front, positive = from
+    // the right), distances in metres. Close and wide, like the camera of the FPS framing file, so the
+    // arm grows towards the player and leaves the picture before its cut end shows.
+    studioCam = { angle: 0, rise: 9, distance: 1.2, fov: 51, onTeat: 0.85, aimUp: 0 }
+    handScale = 1.25 // the arm's size; the hand itself is fitted to the teat
+    handTurn = -15 // degrees round the teat: the FPS framing looks from 15 degrees to the right, this camera from the front
+    showRing = false // the milking ring, where the hand holds the teat
     hideCowUdder = true // the cow's own modelled udder would cover the rigged one (first udder: always shown)
     ringTop = -0.46 // design units, in the rig: ring y at position 0 ...
     ringBottom = -0.84 // ... and at position 1 (just above the tip)
-    pinch = 0.4 // how much the teat narrows under the ring when pressed
-    pinchLength = 0.12 // length of the pinch, as a share of the teat run
+    pinch = 0.32 // how much the teat narrows under the ring when pressed
+    pinchLength = 0.25 // length of the pinch, as a share of the teat run
     ringShrink = 0.12
-    handSqueeze = 0.045 // design units: how far the fingers close in when pressed
     zoneWidth = 0.5
     zoneDepth = 0.4
     cam = { x: -1.0, y: 1.3, z: 3.5, lookX: 0.1, lookY: 0.6, lookZ: 0, fov: 35 }
@@ -100,8 +105,7 @@ export default class Scene {
     private teatBase!: Float32Array
     private ringGroup = new THREE.Group()
     private ringMats: THREE.MeshPhysicalNodeMaterial[] = []
-    private fingers!: Piece
-    private hand!: Piece
+    private hand!: RiggedHand
     private teat!: Piece
     private udderPiece!: Piece
     private udderRigged!: Piece
@@ -120,6 +124,8 @@ export default class Scene {
     private lighting!: StudioLighting
     private udderCenter = new THREE.Vector3() // world, at rest
     private probe = new THREE.Vector3()
+    private travel = new THREE.Vector3()
+    private q = new THREE.Quaternion()
     private ringY = 0
     private streamA = 0
     private kickAnim = 0
@@ -153,7 +159,7 @@ export default class Scene {
             look.apply(object)
         }
         const box = new THREE.Box3().setFromObject(object)
-        const piece: Piece = { name, object, look, center: box.getCenter(new THREE.Vector3()), size: box.getSize(new THREE.Vector3()) }
+        const piece: Piece = { name, object, look, center: box.getCenter(new THREE.Vector3()), size: box.getSize(new THREE.Vector3()), clips: gltf.animations as unknown as THREE.AnimationClip[] }
         this.pieces.push(piece)
         return piece
     }
@@ -200,8 +206,6 @@ export default class Scene {
         this.teat = await this.piece(loader, 'PR_Teat_A', teatUrl)
         this.ring = await this.piece(loader, 'PR_MilkRing_A', ringUrl)
         const bucket = await this.piece(loader, 'PR_MilkBucket_A', bucketUrl)
-        this.hand = await this.piece(loader, 'CH_FarmerHand_A', handUrl)
-        this.fingers = await this.piece(loader, 'CH_FarmerFingers_A', fingersUrl)
         this.udderH = this.udderPiece.size.y
 
         s.add(this.rig)
@@ -214,15 +218,14 @@ export default class Scene {
         this.rig.add(this.teatGroup)
         this.teat.object.traverse((o) => { if (o instanceof THREE.Mesh) this.teatMesh = o })
         this.teatBase = Float32Array.from(this.teatMesh.geometry.attributes.position.array as ArrayLike<number>)
-        // ring (the hand is placed from the ring's centre, as it was designed)
         this.ring.object.position.sub(this.ring.center)
         this.ringGroup.add(this.ring.object)
         this.ring.object.traverse((o) => { if (o instanceof THREE.Mesh) this.ringMats.push(o.material as THREE.MeshPhysicalNodeMaterial) })
         this.rig.add(this.ringGroup)
-        // hand and fingers: design centres from the build script
-        const place = (p: Piece, design: THREE.Vector3) => { p.object.position.copy(design).sub(p.center); this.ringGroup.add(p.object) }
-        place(this.hand, new THREE.Vector3(0.42, 0, 0))
-        place(this.fingers, new THREE.Vector3(0.0216, 0.0133, 0.0708)) // Blender (x, y, z) = three (x, z, -y)
+        // the player's right hand, closed on the teat
+        const hand = await this.piece(loader, 'CH_Hand_A', handUrl)
+        this.hand = new RiggedHand(hand.object, hand.clips)
+        this.rig.add(this.hand.group)
 
         // bucket, standing on the ground under the teat
         this.bucketGroup.add(bucket.object)
@@ -314,6 +317,7 @@ export default class Scene {
         const top = this.rigged ? this.riggedBase() + this.udderRigged.size.y * r.scale : 0
         this.udderCenter.set(this.rigged ? -pivot.x : 0, (top + this.ringBottom - 0.06) / 2, this.rigged ? -pivot.z : 0).multiplyScalar(S).add(this.rig.position)
         this.bucketGroup.visible = this.bucketShown
+        this.ringGroup.visible = this.showRing
         this.teatGroup.visible = this.udderModel === 'PR_Udder_A'
         this.udderPiece.object.visible = this.udderModel === 'PR_Udder_A'
         this.udderRigged.object.visible = this.udderModel === 'PR_Udder_B'
@@ -334,16 +338,19 @@ export default class Scene {
     private setCamera(shake: number) {
         const c = this.cam, s = this.studioCam, t = this.udderCenter
         if (this.studioBackground) {
-            const angle = THREE.MathUtils.degToRad(s.angle), rise = THREE.MathUtils.degToRad(s.rise), y = t.y + s.aimUp
+            const angle = THREE.MathUtils.degToRad(s.angle), rise = THREE.MathUtils.degToRad(s.rise),
+                y = THREE.MathUtils.lerp(t.y, this.rig.position.y + this.ringRigY(0.5) * this.rigScale, s.onTeat) + s.aimUp
+            const x = THREE.MathUtils.lerp(t.x, this.rig.position.x, s.onTeat), z = THREE.MathUtils.lerp(t.z, this.rig.position.z, s.onTeat)
             this.camera.position.set(
-                t.x + Math.sin(angle) * Math.cos(rise) * s.distance, y + Math.sin(rise) * s.distance, t.z + Math.cos(angle) * Math.cos(rise) * s.distance)
-            this.camera.lookAt(t.x, y, t.z)
+                x + Math.sin(angle) * Math.cos(rise) * s.distance, y + Math.sin(rise) * s.distance, z + Math.cos(angle) * Math.cos(rise) * s.distance)
+            this.camera.lookAt(x, y, z)
         } else {
             this.camera.position.set(c.x, c.y, c.z)
             this.camera.lookAt(c.lookX, c.lookY, c.lookZ)
         }
         this.camera.fov = (this.studioBackground ? s.fov : c.fov) - this.punchAmount * this.punch + (innerWidth / innerHeight < 1.1 ? 12 : 0)
         this.camera.updateProjectionMatrix()
+        this.camera.updateMatrixWorld()
         if (shake > 0) {
             this.camera.position.x += (Math.random() - 0.5) * this.shakeAmount * shake
             this.camera.position.y += (Math.random() - 0.5) * this.shakeAmount * shake * 0.7
@@ -364,9 +371,9 @@ export default class Scene {
         return [this.toScreen(this.toWorld(0, this.ringRigY(0), 0)).y, this.toScreen(this.toWorld(0, this.ringRigY(1), 0)).y]
     }
 
-    /** Screen position (px) of the current target box, for its label. */
+    /** Screen position (px) of the current target box's edge, for its label: on the left, as the arm is on the right. */
     zoneScreen(S: State): { x: number; y: number } {
-        return this.toScreen(this.toWorld(this.zoneWidth / 2, this.ringRigY(S.zone.center), 0))
+        return this.toScreen(this.toWorld(-this.zoneWidth / 2, this.ringRigY(S.zone.center), 0))
     }
 
     update(S: State, dt: number, events: GameEvent[]) {
@@ -407,8 +414,14 @@ export default class Scene {
         this.ringGroup.rotation.z = tilt
         this.ringGroup.scale.set(1 - this.ringShrink * q, 1, 1 - this.ringShrink * q).multiplyScalar(ringScale)
         for (const m of this.ringMats) m.color.setRGB(1, 1 - 0.7 * q, 1 - 0.75 * q)
-        this.fingers.object.position.z = 0.0708 - this.fingers.center.z - this.handSqueeze * q
-        this.hand.object.position.x = 0.42 - this.hand.center.x - this.handSqueeze * 0.5 * q
+
+        // The arm's frame stays at the middle of the run; the hand travels from there.
+        const middle = this.ringRigY(0.5), g = this.hand.group
+        g.position.set(0, middle, 0)
+        g.rotation.y = THREE.MathUtils.degToRad(this.handTurn)
+        g.scale.setScalar(this.handScale)
+        this.travel.copy(this.ringGroup.position).sub(g.position).divideScalar(this.handScale).applyQuaternion(this.q.copy(g.quaternion).invert())
+        this.hand.update(this.travel, this.teatRadius() / this.handScale, q)
 
         if (this.rigged) this.shapeMilkedTeat(q)
         else { this.pinchTeat(q); this.tip.set(0, this.teatGroup.position.y, 0) }
@@ -428,11 +441,19 @@ export default class Scene {
         this.post.render()
     }
 
+    /** Radius of the milked teat where the hand is, before the squeeze, in the rig. */
+    private teatRadius() {
+        const r = this.riggedUdder
+        if (!this.rigged) return 0.055 // PR_Teat_A, about the same all along
+        const top = this.riggedBase() + this.milked.pivot.y * r.scale, bottom = this.ringBottom - 0.06
+        return this.milked.radiusAt((top - this.ringY / this.udder.scaleY) / r.scale, (top - bottom) / r.scale - this.milked.length, r.teatWidth, r.teatEven) * r.scale * this.udder.scaleXZ
+    }
+
     private shapeMilkedTeat(q: number) {
         const r = this.riggedUdder, squash = this.udder.scaleY, sigma = this.pinchLength * (this.ringTop - this.ringBottom)
         const top = this.riggedBase() + this.milked.pivot.y * r.scale, bottom = this.ringBottom - 0.06
         // The whole udder squashes about the belly, so the ring's height is undone by that squash.
-        this.milked.shape((top - bottom) / r.scale - this.milked.length, r.teatWidth, (top - this.ringY / squash) / r.scale, this.pinch * q, sigma / r.scale)
+        this.milked.shape((top - bottom) / r.scale - this.milked.length, r.teatWidth, r.teatEven, (top - this.ringY / squash) / r.scale, this.pinch * q, sigma / r.scale)
         const y = bottom * squash
         this.tip.set(-Math.sin(this.udder.tilt) * y, Math.cos(this.udder.tilt) * y, 0)
     }
@@ -503,6 +524,20 @@ export default class Scene {
         }
     }
 
+    private addHandGui(parent: GUI) {
+        const f = parent.addFolder('first-person hand'), h = this.hand
+        f.add(h.grip, 'released', 0, 1.3, 0.01).name('grip, released')
+        f.add(h.grip, 'pressed', 0, 1.3, 0.01).name('grip, pressed')
+        f.add(h.grip, 'palmIn', 0, 0.05, 0.001).name('palm follows the squeeze')
+        f.add(this, 'handScale', 0.5, 2, 0.01).name('arm size')
+        f.add(this, 'handTurn', -90, 90, 1).name('turn round the teat °')
+        f.add(h, 'shoulderFollow', 0, 1, 0.01).name('shoulder follows the hand')
+        f.add(h.fade, 'opacity', 0, 1, 0.01).name('elbow and shoulder opacity')
+        f.add(h.fade, 'from', 0, 2, 0.01).name('fade starts (1 = elbow)')
+        f.add(h.fade, 'to', 0, 2, 0.01).name('fade ends (1 = elbow)')
+        f.add(this, 'showRing').name('show the milking ring').onChange(() => this.layout())
+    }
+
     addGui(parent: GUI) {
         const f = parent.addFolder('mini-game scene')
         f.add(this, 'cowScale', 1, 4, 0.01).onChange(() => this.layout())
@@ -518,7 +553,7 @@ export default class Scene {
         f.add(this, 'ringShrink', 0, 0.4, 0.01)
         f.add(this, 'zoneWidth', 0.2, 1.2, 0.01)
         f.add(this, 'zoneDepth', 0.2, 1.2, 0.01)
-        parent.addFolder('farmer hand').add(this, 'handSqueeze', 0, 0.12, 0.002)
+        this.addHandGui(parent)
         const c = parent.addFolder('camera')
         c.add(this.cam, 'x', -4, 4, 0.01); c.add(this.cam, 'y', 0, 4, 0.01); c.add(this.cam, 'z', 0.5, 8, 0.01)
         c.add(this.cam, 'lookX', -2, 2, 0.01); c.add(this.cam, 'lookY', 0, 2, 0.01); c.add(this.cam, 'fov', 15, 70, 0.1)
@@ -535,13 +570,15 @@ export default class Scene {
         this.studio.addGui(u)
         const studioCam = u.addFolder('studio camera').close()
         studioCam.add(this.studioCam, 'angle', -90, 90, 0.5); studioCam.add(this.studioCam, 'rise', -30, 60, 0.5)
-        studioCam.add(this.studioCam, 'distance', 1.5, 8, 0.05); studioCam.add(this.studioCam, 'aimUp', -1, 1, 0.01).name('aim up / down')
-        studioCam.add(this.studioCam, 'fov', 10, 60, 0.5)
+        studioCam.add(this.studioCam, 'onTeat', 0, 1, 0.01).name('aim: udder / teat')
+        studioCam.add(this.studioCam, 'distance', 0.8, 8, 0.05); studioCam.add(this.studioCam, 'aimUp', -1, 1, 0.01).name('aim up / down')
+        studioCam.add(this.studioCam, 'fov', 10, 80, 0.5)
         u.add(this.riggedUdder, 'scale', 0.1, 1, 0.005).name('rigged scale').onChange(() => this.layout())
         u.add(this.riggedUdder, 'turn', -180, 180, 1).name('udder turn °').onChange(() => this.layout())
         u.add(this.riggedUdder, 'lift', -0.3, 0.3, 0.005).name('rigged lift').onChange(() => this.layout())
         u.add(this.riggedUdder, 'teatWidth', 0.4, 1.5, 0.01).name('milked teat width')
-        u.add(this.riggedUdder, 'ringScale', 0.5, 2, 0.01).name('ring and hand size')
+        u.add(this.riggedUdder, 'teatEven', 0, 1, 0.01).name('milked teat evenness')
+        u.add(this.riggedUdder, 'ringScale', 0.5, 2, 0.01).name('ring size')
         u.add(this, 'hideCowUdder').name('hide cow udder (rigged)').onChange(() => this.layout())
         const ranges = { stiffness: [20, 400], damping: [0.5, 30], squash: [0, 0.6], sway: [0, 0.4], hitKick: [0, 12], perfectKick: [0, 12], hoofKick: [0, 18], flowDrive: [0, 40], flowFreq: [5, 60] } as const
         for (const key of Object.keys(ranges) as (keyof typeof ranges)[]) u.add(this.udder, key, ranges[key][0], ranges[key][1], 0.01)
