@@ -2,7 +2,8 @@
 
     "/Applications/Blender 2.app/Contents/MacOS/Blender" -b models/source/props/PR_Udder_B.blend --python models/scripts/build_pr_udder_b_game.py
 
-What it does to the copy in memory (the .blend is never saved):
+What it does to the copy in memory (the source .blend is never saved; the result is also written
+to PR_Udder_B_Game.blend, to look at in Blender. Never edit that one, it is rebuilt each time):
 - removes the rig's leftover `.001` bones (zero length, no weight) and puts the rig at rest;
 - moves the origin to the bottom centre, mesh and bones together;
 - remakes the lower part of the teat the mini-game milks (teat_F_R) as clean round rings, same
@@ -23,6 +24,7 @@ from mathutils import Matrix
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 NAME, RIG = "PR_Udder_B", "RIG_Udder_B"
 SRC_DIR = REPO + "/models/source/props"
+GAME_BLEND = SRC_DIR + "/PR_Udder_B_Game.blend"
 LOOK = "%s/packages/plastic/src/looks/%s.look.json" % (REPO, NAME)
 TRIS = 3000
 MILKED = "teat_F_R"   # the teat the mini-game milks: it needs a clean round mesh to pinch under the ring
@@ -207,3 +209,13 @@ bpy.ops.export_scene.gltf(
     export_skins=True, export_animations=False, export_rest_position_armature=True,
     export_image_format='AUTO')
 print("EXPORTED", OUT)
+
+# The same result as a .blend, with the source's camera and lights moved along with the model.
+for o in bpy.data.objects:
+    if o.type in ('CAMERA', 'LIGHT'):
+        o.matrix_world = shift @ o.matrix_world
+bpy.ops.outliner.orphans_purge(do_recursive=True)
+bpy.ops.file.pack_all()
+bpy.context.preferences.filepaths.save_version = 0   # no .blend1 next to it
+bpy.ops.wm.save_as_mainfile(filepath=GAME_BLEND, copy=True)
+print("SAVED", GAME_BLEND)
