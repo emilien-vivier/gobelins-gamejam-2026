@@ -22,7 +22,16 @@ const STORE = 'mini-game-logs'
 function saveGame(game: GameRecord) {
     const kept = JSON.parse(localStorage.getItem(STORE) ?? '[]') as GameRecord[]
     localStorage.setItem(STORE, JSON.stringify([...kept, game].slice(-50)))
-    if (import.meta.env.DEV) void fetch(LOG_ROUTE, { method: 'POST', body: JSON.stringify(game) }).catch(() => {})
+    hud.logNote = 'Game log kept in the browser (debug panel, "game logs")'
+    if (!import.meta.env.DEV) return
+    // Says where the log went, on the end screen and in the console, so it can be found.
+    void fetch(LOG_ROUTE, { method: 'POST', body: JSON.stringify(game) })
+        .then((r) => r.json() as Promise<{ file?: string; error?: string }>)
+        .then((r) => {
+            hud.logNote = r.file ? `Game log saved to ${r.file}` : `Game log not saved: ${r.error}`
+            console.info(`[mini-game] ${hud.logNote}`)
+        })
+        .catch((err) => { hud.logNote = `Game log not saved: ${err}` })
 }
 function downloadLogs() {
     const kept = JSON.parse(localStorage.getItem(STORE) ?? '[]') as GameRecord[]

@@ -32,6 +32,7 @@ export class Hud {
         warn: $('warn'), kick: $('kick'), msg: $('msg'),
     }
     private lastCenter = ''
+    logNote = '' // where the last game's log went, shown on the end screen
 
     update(S: State, scene: Scene) {
         const e = this.el
@@ -75,7 +76,7 @@ export class Hud {
             case 'idle':
             case 'over':
                 return `<h1>${S.phase === 'idle' ? 'MILKING' : 'END OF MILKING'}</h1>` +
-                    (S.phase === 'over' ? `<p class="big">Score ${S.score} · ${clock(S.elapsed)} · best ${S.best} · longest ${clock(S.bestTime)}</p>` : '') +
+                    (S.phase === 'over' ? `<p class="big">Score ${S.score} · ${clock(S.elapsed)} · best ${S.best} · longest ${clock(S.bestTime)}</p>` + (this.logNote ? `<p class="hint">${this.logNote}</p>` : '') : '') +
                     `<p class="cta">Click to ${S.phase === 'idle' ? 'start' : 'play again'}</p>` +
                     `<p class="hint">Mouse = controller: height = hand position, held click (or Space) = pressure</p>` +
                     `<p class="hint">Milk as long as you can: a missed zone costs a heart, and it gets faster the longer you last.</p>` +
