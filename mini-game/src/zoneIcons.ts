@@ -4,11 +4,11 @@ import type GUI from 'lil-gui'
  * The target zones as flat 2D icons over the canvas (Émilien's icon sheet, 2026-12-15): a ring
  * round a disc for a click, a disc with a tapering tail for a slide, a big and a small disc joined
  * by a neck for a double, a rounded hexagon for a hold. Pink, half see-through, with a dot on the
- * point to reach now.
+ * point to reach now that grows, as its time runs out, until it fills its disc.
  *
  * Shapes are drawn in the sheet's own units: the main disc has radius 100 and its ring 113.5, so
  * the scene only gives a centre, a ring radius in pixels and, for a slide or a double, where the
- * second point is. The part to reach now fills up as its time runs out, like the old 3D zones.
+ * second point is. A first point already done stays full.
  */
 
 const SVG = 'http://www.w3.org/2000/svg'
@@ -54,7 +54,7 @@ export interface ZoneView {
     radius: number // ring radius, px
     to?: Point // slide: where to let go; double: centre of the second disc (px)
     stage: 0 | 1 // 1: the first point is done, `to` is the one to reach
-    fill: number // 0..1, the part to reach now fills up as its time runs out
+    fill: number // 0..1, share of the time used: the dot grows from its size to its disc's
     inside: boolean // the hand is in the part to reach now
 }
 
@@ -99,9 +99,9 @@ class Icon {
 
     hide() { this.g.setAttribute('display', 'none') }
 
-    /** `parts`: the clip shape and the band [top, bottom] that fills, per part (at most two). */
+    /** `parts`: the clip shape and the band [top, bottom] that fills, per part (at most two). `dot.r`: its disc's radius. */
     draw(at: Point, scale: number, angle: number, style: IconStyle, color: string, shape: string, ring: string, ring2: string,
-        parts: { clip: string; top: number; bottom: number; fill: number }[], dot: Point) {
+        parts: { clip: string; top: number; bottom: number; fill: number }[], dot: Point & { r: number }, grow: number) {
         this.g.removeAttribute('display')
         this.g.setAttribute('transform', `translate(${at.x} ${at.y}) rotate(${angle}) scale(${scale})`)
         this.body.setAttribute('opacity', String(style.body))
@@ -122,6 +122,7 @@ class Icon {
         this.ring2.setAttribute('d', ring2)
         this.dot.setAttribute('cx', String(dot.x))
         this.dot.setAttribute('cy', String(dot.y))
+        this.dot.setAttribute('r', String(DOT + (Math.max(DOT, dot.r) - DOT) * Math.max(0, Math.min(1, grow))))
         this.dot.setAttribute('fill', color)
         this.dot.setAttribute('opacity', String(style.dot))
     }
@@ -134,7 +135,7 @@ export default class ZoneIcons {
     color = '#ffb2c2' // the zone to do now
     nextColor = '#ffccdd' // the zone after it
     bodyOpacity = 0.4
-    fillOpacity = 0.8 // the part that fills with time, and a part already done
+    fillOpacity = 0.8 // a first point already done
     dotOpacity = 0.8
     nextOpacity = 1 // the whole next zone
     ringWidth = 2 // px
@@ -176,29 +177,28 @@ export default class ZoneIcons {
         const done = zone.stage === 1
         switch (zone.kind) {
             case 'click':
-                this.current.draw(zone.at, scale, 0, style, this.color, disc(), disc(0, RING), '', [{ ...big, fill: zone.fill }], { x: 0, y: 0 })
+                this.current.draw(zone.at, scale, 0, style, this.color, disc(), disc(0, RING), '', [], { x: 0, y: 0, r: 100 }, zone.fill)
                 break
             case 'hold':
-                this.current.draw(zone.at, scale, 0, style, this.color, HEX, HEX_RING, '', [{ clip: HEX, top: -100, bottom: 100, fill: zone.fill }], { x: 0, y: 0 })
+                this.current.draw(zone.at, scale, 0, style, this.color, HEX, HEX_RING, '', [], { x: 0, y: 0, r: 100 }, zone.fill)
                 break
             case 'slide': {
-                const shape = slidePath(d + this.tailOver), tip = Math.max(d + this.tailOver, 120)
-                const parts = done ? [{ ...big, fill: 1 }, { clip: shape, top: JOIN, bottom: tip, fill: zone.fill }] : [{ ...big, fill: zone.fill }]
-                this.current.draw(zone.at, scale, angle, style, this.color, shape, disc(0, RING), '', parts, { x: 0, y: done ? d : 0 })
+                const shape = slidePath(d + this.tailOver)
+                const parts = done ? [{ ...big, fill: 1 }] : []
+                this.current.draw(zone.at, scale, angle, style, this.color, shape, disc(0, RING), '', parts, { x: 0, y: done ? d : 0, r: done ? SMALL : 100 }, zone.fill)
                 break
             }
             case 'double': {
                 d = Math.max(d, 150)
-                const small = { clip: disc(d, SMALL), top: d - SMALL, bottom: d + SMALL }
-                const parts = done ? [{ ...big, fill: 1 }, { ...small, fill: zone.fill }] : [{ ...big, fill: zone.fill }]
-                this.current.draw(zone.at, scale, angle, style, this.color, doublePath(d) + disc(d, SMALL), disc(0, RING), disc(d, SMALL_RING), parts, { x: 0, y: done ? d : 0 })
+                const parts = done ? [{ ...big, fill: 1 }] : []
+                this.current.draw(zone.at, scale, angle, style, this.color, doublePath(d) + disc(d, SMALL), disc(0, RING), disc(d, SMALL_RING), parts, { x: 0, y: done ? d : 0, r: done ? SMALL : 100 }, zone.fill)
                 break
             }
         }
         if (!next) return this.next.hide()
         const n = next.radius / RING
         const nextStyle: IconStyle = { body: this.bodyOpacity * this.nextOpacity, fill: 0, dot: this.dotOpacity * this.nextOpacity, ring: this.ringWidth, ringOpacity: this.nextOpacity }
-        this.next.draw(next.at, n, 0, nextStyle, this.nextColor, disc(), disc(0, RING), '', [], { x: 0, y: 0 })
+        this.next.draw(next.at, n, 0, nextStyle, this.nextColor, disc(), disc(0, RING), '', [], { x: 0, y: 0, r: 100 }, 0)
     }
 
     addGui(parent: GUI) {
@@ -206,7 +206,7 @@ export default class ZoneIcons {
         f.addColor(this, 'color').name('zone colour')
         f.addColor(this, 'nextColor').name('next zone colour')
         f.add(this, 'bodyOpacity', 0, 1, 0.01).name('body opacity')
-        f.add(this, 'fillOpacity', 0, 1, 0.01).name('time fill opacity')
+        f.add(this, 'fillOpacity', 0, 1, 0.01).name('done point opacity')
         f.add(this, 'dotOpacity', 0, 1, 0.01).name('dot opacity')
         f.add(this, 'nextOpacity', 0, 1, 0.01).name('next zone opacity')
         f.add(this, 'ringWidth', 0.5, 8, 0.1).name('ring width (px)')

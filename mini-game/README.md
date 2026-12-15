@@ -62,7 +62,7 @@ Four kinds (Émilien's sketch, 2026-12-14); rules in `src/logic.ts`, values in t
 
 Click, slide and double are drawn at random by weight (2, 1, 1); a weight of 0 removes a kind, handy to test one. No hoof is announced during a slide, and letting go for a hoof restarts the slide instead of failing it. After a lost round, the ring goes back up and released, as before.
 
-`src/zoneIcons.ts` draws each zone as a flat 2D icon (SVG over the canvas), from Émilien's icon sheet: pink `#FFB2C2` for the zone to do, lighter `#FFCCDD` for the next one, a see-through body (40%), a ring round it and a dot (80%) on the point to reach now. That part fills from below as its time runs out; a first point already done stays full; the ring gets thicker while the hand is in. The ring's radius is the zone's height on screen, so it marks the limits that count. The rules still only use that height (`src/logic.ts`). Colours, opacities, ring widths and size are in "mini-game scene · zone icons".
+`src/zoneIcons.ts` draws each zone as a flat 2D icon (SVG over the canvas), from Émilien's icon sheet: pink `#FFB2C2` for the zone to do, lighter `#FFCCDD` for the next one, a see-through body (40%), a ring round it and a dot (80%) on the point to reach now. That dot grows as its time runs out, until it fills its disc (the time left to reach the spot); a first point already done stays full; the ring gets thicker while the hand is in. The ring's radius is the zone's height on screen, so it marks the limits that count. The rules still only use that height (`src/logic.ts`). Colours, opacities, ring widths and size are in "mini-game scene · zone icons".
 
 ## Assets
 
