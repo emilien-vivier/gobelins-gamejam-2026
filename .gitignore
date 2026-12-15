@@ -6,3 +6,4 @@ dist
 .claude-*
 .sim
 tests/mini-game/logs
+__pycache__
