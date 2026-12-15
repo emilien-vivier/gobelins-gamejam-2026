@@ -15,14 +15,19 @@ Python 3.9+, standard library only.
 ## Bots that play like a real player, and the tuning loop
 
 ```bash
-python3 tests/mini-game/calibrate.py --name emilien      # from logs/player-*.jsonl -> profiles.json
+python3 tests/mini-game/calibrate.py                     # one profile per player or session + "human" -> profiles.json
+python3 tests/mini-game/calibrate.py --name emilien --who "session A"   # one named profile
 pnpm analyze:mini-game --sim --skills emilien,novice,average   # compare the bots with the real games
 python3 tests/mini-game/tune.py                          # search values for the survival targets
 python3 tests/mini-game/tune.py --target novice=45,average=120 --hoof both --out tuning.md
 ```
 
-- `calibrate.py` estimates a player's profile from their logs (games with no zone done are left out): reaction time and hand speed (a line through time to reach a click point against distance), aim error (clicks missed without a hoof), slips during a slide, letting go on arriving at an end hold, and how often a hoof is ignored. It writes `profiles.json`, which the bot simulation reads. With few games the numbers are rough: replay the calibration as logs accumulate.
+- `calibrate.py` estimates each player's profile from their logs (games with no zone done are left out): reaction time and hand speed (a line through time to reach a click point against distance), aim error (clicks missed without a hoof), slips during a slide, letting go on arriving at an end hold, and how often a hoof is ignored. It writes `profiles.json`, which the bot simulation reads. With few games the numbers are rough: replay the calibration as logs accumulate.
 - `tune.py` is the "simulate, measure, adjust" loop: one setting at a time (zone time, its decrease per level, level length, hoof frequency, linked zone mix, hold odds) it plays bot games, measures the median survival per profile and the level 1 success rate, and keeps the values closest to the targets (default novice 45 s, average 2 min, Claude's guess; level 1 success 80% for the calibrated profile). It also tries `kick.pauseZoneTimer` (the zone's timer stopping during a hoof, off in the game). It never edits `config.ts`: it prints a before/after table.
+
+## Cleaning and players
+
+Every script first cleans the logs (`sanitize.py`, also runs alone): it leaves out corrupt lines, duplicates, idle games (no zone done), games abandoned mid-game, games whose tuning changed during play (debug panel), impossible times, and drops impossible zones; the report says how many and why. Name the player before a test with `?player=name` in the URL (or "player" in the debug panel's "game logs" folder): each name is analysed apart. Unnamed games are grouped in sessions, cut by a pause of over 2 minutes or 3 idle games in a row.
 
 ## Where the logs come from
 
