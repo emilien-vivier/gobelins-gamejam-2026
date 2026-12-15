@@ -28,14 +28,15 @@ REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
 GAME = os.path.join(REPO, "mini-game")
 PROFILES = os.path.join(HERE, "profiles.json")
 
-# The settings searched, with the values tried. Linked zones are a mix: weights at level 1 and growth per level.
+# The settings searched, with the values tried; the first of each is the starting point (read from config.ts by --from-config).
 SEARCH: dict[str, list] = {
     "zone.durBase": [0.7, 0.85, 1.0, 1.2],
     "zone.durPerLevel": [0.03, 0.02, 0.01],
     "endless.levelTime": [15, 20, 30],
     "kick.gapBase,kick.afterGapBase": [(1.8, 1.5), (2.7, 2.25), (4.0, 3.3)],
-    "zoneTypes.slideWeight,zoneTypes.doubleWeight,endless.linkedWeightPerLevel": [(1, 1, 0.1), (0.5, 0.3, 0.25), (0.3, 0.15, 0.4)],
-    "zoneTypes.holdPointChance,endless.holdChancePerLevel": [(0.3, 0.02), (0.15, 0.03), (0.1, 0.04)],
+    "tiers.mediumLevel,tiers.hardLevel,tiers.milkmaidLevel": [(2, 4, 6), (1, 3, 5), (3, 6, 9), (2, 5, 8)],
+    "variants.slideClick,variants.hold": [(1.5, 1.5), (1, 1), (0.6, 0.6)],
+    "variants.growPerLevel": [0.25, 0.15, 0.4],
 }
 
 
@@ -108,7 +109,7 @@ def clock(s: float) -> str:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--target", default="novice=45,average=120", help="median survival per profile, in seconds")
+    ap.add_argument("--target", default="human=60,novice=45,average=120", help="median survival per profile, in seconds (human: calibrated on real players)")
     ap.add_argument("--wall", default="", help="profile whose level 1 success should reach 80%% (default: human if calibrated, else emilien, else novice)")
     ap.add_argument("--games", type=int, default=24, help="games per profile per trial (default 24)")
     ap.add_argument("--passes", type=int, default=2)
@@ -122,15 +123,24 @@ def main() -> None:
     profiles = sorted(set(targets) | {wall})
     subprocess.run(["pnpm", "--silent", "exec", "vite", "build", "--ssr", "src/sim/run.ts", "--outDir", ".sim", "--emptyOutDir", "--logLevel", "warn"], cwd=GAME, check=True)
 
-    current = {k: v[0] for k, v in SEARCH.items()}  # the first option of each is config.ts today
+    # Today's values, as config.ts has them (read from a one-game run), tried first.
+    cfg = simulate({}, ["average"], 1, 1)[0]["config"]
+    current = {}
+    for key in list(SEARCH):
+        vals = tuple(cfg[k.split(".")[0]][k.split(".")[1]] for k in key.split(","))
+        current[key] = vals if len(vals) > 1 else vals[0]
+        if current[key] not in SEARCH[key]:
+            SEARCH[key] = [current[key]] + SEARCH[key]
     rows, lines = [], []
-    before = measure(simulate(flat({**current, "kick.pauseZoneTimer": 0}), profiles, a.games * 2, 1000))
-    rows.append(("now", current, 0, before))
+    now_pause = int(cfg["kick"]["pauseZoneTimer"])
+    before = measure(simulate(flat(current), profiles, a.games * 2, 1000))
+    rows.append(("now", current, now_pause, before))
     for hoof in ([0, 1] if a.hoof == "both" else [int(a.hoof == "on")]):
         print(f"searching, hoof pauses the timer: {'yes' if hoof else 'no'}", file=sys.stderr)
-        base = {**current, "kick.pauseZoneTimer": hoof}
         SEARCH["kick.pauseZoneTimer"] = [hoof]
+        base = {**current, "kick.pauseZoneTimer": hoof}
         choice, after = search(base, targets, wall, profiles, a.games, a.passes)
+        del SEARCH["kick.pauseZoneTimer"]
         rows.append((f"tuned, hoof {'pauses' if hoof else 'does not pause'} the timer", choice, hoof, after))
 
     head = ["setting"] + [r[0] for r in rows]

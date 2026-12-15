@@ -143,7 +143,11 @@ def report(games: list[dict], target: float, cleaning: str = "") -> str:
         rows.append([k, n, pct(c["miss (too slow)"], n), pct(c["miss during a hoof"], n), pct(c["fail (let go too early)"], n),
                      f"{sum(1 for kk in kicks if kk['hit'])}/{len(kicks)}"])
     w(table(["group", "lives lost", "miss (too slow)", "miss during a hoof", "fail (let go)", "hoof hits (milk lost)"], rows))
-    w("\nA hoof does not cost a life itself, but the zone's timer keeps running while you must stay released.\n")
+    paused = any((g.get("config") or {}).get("kick", {}).get("pauseZoneTimer") for g in games)
+    if paused:
+        w("\nA hoof does not cost a life itself; the zone's timer stops while it is announced (kick.pauseZoneTimer).\n")
+    else:
+        w("\nA hoof does not cost a life itself, but the zone's timer keeps running while you must stay released.\n")
 
     # 3. Variants
     w("\n## Success per zone variant\n")
@@ -225,7 +229,7 @@ def suggest(gs: list[dict], by_level: dict[int, list[dict]], target: float, ref:
     for v in ["hold", "slide click", "slide hold", "double click-hold", "double hold-hold"]:
         r, n = rate(v)
         if base is not None and r is not None and n >= 10 and r < base - 0.15:
-            fix = (f"zoneTypes.holdPointTime {T['holdPointTime']} -> {T['holdPointTime'] * 0.8:.2f} or fewer holds (zoneTypes.holdPointChance {T['holdPointChance']})"
+            fix = (f"zoneTypes.holdPointTime {T['holdPointTime']} -> {T['holdPointTime'] * 0.8:.2f}, or a lower weight or later tier for it (config groups variants and tiers)"
                    if "hold" in v else f"zoneTypes.slideEndTolerance {T['slideEndTolerance']} -> {T['slideEndTolerance'] + 0.5}")
             tips.append(f"'{v}' succeeds {r:.0%} of the time against {base:.0%} for a click ({n} zones): {fix}.")
     if ref.startswith("bot"):

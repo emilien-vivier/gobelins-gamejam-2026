@@ -23,7 +23,7 @@ python3 tests/mini-game/tune.py --target novice=45,average=120 --hoof both --out
 ```
 
 - `calibrate.py` estimates each player's profile from their logs (games with no zone done are left out): reaction time and hand speed (a line through time to reach a click point against distance), aim error (clicks missed without a hoof), slips during a slide, letting go on arriving at an end hold, and how often a hoof is ignored. It writes `profiles.json`, which the bot simulation reads. With few games the numbers are rough: replay the calibration as logs accumulate.
-- `tune.py` is the "simulate, measure, adjust" loop: one setting at a time (zone time, its decrease per level, level length, hoof frequency, linked zone mix, hold odds) it plays bot games, measures the median survival per profile and the level 1 success rate, and keeps the values closest to the targets (default novice 45 s, average 2 min, Claude's guess; level 1 success 80% for the calibrated profile). It also tries `kick.pauseZoneTimer` (the zone's timer stopping during a hoof, off in the game). It never edits `config.ts`: it prints a before/after table.
+- `tune.py` is the "simulate, measure, adjust" loop: one setting at a time (zone time, its decrease per level, level length, hoof frequency, tier levels, variant weights and their growth) it plays bot games, measures the median survival per profile and the level 1 success rate, and keeps the values closest to the targets (default novice 45 s, average 2 min, Claude's guess; level 1 success 80% for the calibrated profile). It also tries `kick.pauseZoneTimer` (the zone's timer stopping during a hoof, on in the game since 2026-12-15) with `--hoof off|on|both`. It never edits `config.ts`: it prints a before/after table.
 
 ## Cleaning and players
 

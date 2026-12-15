@@ -1,5 +1,5 @@
 import { CFG } from './config'
-import { comboMultiplier, endHalf, pointKind, TUTORIAL, type State } from './logic'
+import { comboMultiplier, endHalf, pointKind, tierAt, TIERS, TUTORIAL, type State } from './logic'
 import type Scene from './scene'
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
@@ -37,7 +37,8 @@ export class Hud {
 
     update(S: State, scene: Scene) {
         const e = this.el
-        e.time.textContent = clock(S.elapsed) + ' · LEVEL ' + (S.level + 1)
+        // The tier's name, discreet: Easy, Medium, Hard, Milkmaid (Émilien's sheet); the level within it.
+        e.time.textContent = clock(S.elapsed) + ' · ' + TIERS[tierAt(S.level)] + ' · ' + (S.level + 1)
         e.score.textContent = 'SCORE ' + S.score
         e.lives.textContent = '♥'.repeat(Math.max(0, S.lives)) + '♡'.repeat(Math.max(0, CFG.endless.lives - S.lives))
         e.combo.textContent = 'COMBO ' + S.combo + '  ×' + comboMultiplier(S.combo).toFixed(2)

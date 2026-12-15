@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createState, holdChance, levelAt, pickCenter, pickZone, resetGame, startTutorial, TUTORIAL, update, comboMultiplier, type State } from './logic'
+import { createState, levelAt, tierAt, variantWeights, pickCenter, pickZone, resetGame, startTutorial, TUTORIAL, update, comboMultiplier, type State } from './logic'
 import { Bot, SKILLS, seeded } from './sim/bot'
 
 const DT = 1 / 60
@@ -230,21 +230,25 @@ describe('endless mode', () => {
         expect(S.phase).toBe('play')
         expect(S.lives).toBe(3)
     })
-    it('goes up one level every 15 s survived, up to 20', () => {
-        expect(levelAt(14.9)).toBe(0)
-        expect(levelAt(15)).toBe(1)
-        expect(levelAt(46)).toBe(3)
+    it('goes up one level every 20 s survived, up to 20', () => {
+        expect(levelAt(19.9)).toBe(0)
+        expect(levelAt(20)).toBe(1)
+        expect(levelAt(61)).toBe(3)
         expect(levelAt(10000)).toBe(20)
         const S = playing()
         S.zone.duration = S.zone.left = 1000
-        S.elapsed = 14.99
+        S.elapsed = 19.99
         expect(run(S, 1, 0.5, 0)).toEqual(['levelUp'])
         expect(S.level).toBe(1)
     })
-    it('holds get more frequent with the level: 0.3, then +0.02 a level, up to 0.6', () => {
-        expect(holdChance(0)).toBeCloseTo(0.3, 5)
-        expect(holdChance(5)).toBeCloseTo(0.4, 5)
-        expect(holdChance(20)).toBeCloseTo(0.6, 5)
+    it('tiers: Easy from level 0, Medium from 2, Hard from 4, Milkmaid from 6', () => {
+        expect([0, 1, 2, 3, 4, 5, 6, 20].map(tierAt)).toEqual([0, 0, 1, 1, 2, 2, 3, 3])
+    })
+    it('each tier brings its variant in, and newer variants grow by 25% a level, up to 3 times', () => {
+        expect(variantWeights(0)).toEqual({ click: 3, slideClick: 1, hold: 1, slideHold: 0, clickHold: 0, holdHold: 0 })
+        expect(variantWeights(2).slideHold).toBe(1)
+        expect(variantWeights(4)).toMatchObject({ slideHold: 1.5, clickHold: 1, holdHold: 0 })
+        expect(variantWeights(20)).toMatchObject({ click: 3, slideHold: 3, clickHold: 3, holdHold: 3 })
     })
     it('a new game starts full: 3 lives, level 0, no milk', () => {
         const S = playing()
@@ -265,7 +269,7 @@ describe('helpers', () => {
         const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
         const types = new Set<string>()
         for (let i = 0; i < 300; i++) {
-            const z = pickZone(0.5, rng)
+            const z = pickZone(0.5, rng, 10)
             types.add(z.type)
             if (z.type === 'click') continue
             expect(z.end - z.center).toBeGreaterThanOrEqual(0.3 - 1e-9)
@@ -345,15 +349,19 @@ describe('hold points', () => {
         run(S, 20, 0.7, 1)
         expect(run(S, 10, 0.7, 0)).toEqual(['zoneDirty', 'lifeLost'])
     })
-    it('every variant comes up, hold to hold included, and no double ends on a click', () => {
+    it('Easy only brings click, slide click and hold; the Milkmaid brings all six', () => {
         let seed = 7
         const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
-        const seen = new Set<string>()
-        for (let i = 0; i < 400; i++) {
-            const z = pickZone(0.5, rng)
-            seen.add(`${z.type} ${z.first}${z.type === 'double' ? '-' + z.second : ''}`)
+        const seen = (level: number) => {
+            const out = new Set<string>()
+            for (let i = 0; i < 400; i++) {
+                const z = pickZone(0.5, rng, level)
+                out.add(`${z.type} ${z.first}${z.type === 'double' ? '-' + z.second : ''}`)
+            }
+            return [...out].sort()
         }
-        expect([...seen].sort()).toEqual(['click click', 'click hold', 'double click-hold', 'double hold-hold', 'slide click', 'slide hold'])
+        expect(seen(0)).toEqual(['click click', 'click hold', 'slide click'])
+        expect(seen(6)).toEqual(['click click', 'click hold', 'double click-hold', 'double hold-hold', 'slide click', 'slide hold'])
     })
 })
 

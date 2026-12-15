@@ -142,39 +142,62 @@ export function pointKind(Z: Zone): PointKind | undefined {
 /** Half height of the area where a slide ends by letting go. */
 export const endHalf = (Z: Zone) => Z.half * CFG.zoneTypes.slideEndTolerance
 
-/** Odds that a point is a hold at this difficulty: `holdPointChance`, growing with the level. */
-export function holdChance(level: number) {
-    const T = CFG.zoneTypes, E = CFG.endless
-    return T.holdPointChance <= 0 ? 0 : Math.min(Math.max(T.holdPointChance, E.holdChanceMax), T.holdPointChance + E.holdChancePerLevel * level)
+/**
+ * The six variants and the difficulty tier that brings each in (Émilien's sheet, 2026-12-15):
+ * Easy = click, slide click, hold; Medium adds slide hold; Hard adds double click-hold;
+ * the Milkmaid adds hold to hold. A variant's weight is in CFG.variants.
+ */
+export type Variant = 'click' | 'slideClick' | 'hold' | 'slideHold' | 'clickHold' | 'holdHold'
+export const VARIANTS: Record<Variant, { type: ZoneType; first: PointKind; second: PointKind; tier: number }> = {
+    click: { type: 'click', first: 'click', second: 'click', tier: 0 },
+    slideClick: { type: 'slide', first: 'click', second: 'click', tier: 0 },
+    hold: { type: 'click', first: 'hold', second: 'click', tier: 0 },
+    slideHold: { type: 'slide', first: 'hold', second: 'click', tier: 1 },
+    clickHold: { type: 'double', first: 'click', second: 'hold', tier: 2 },
+    holdHold: { type: 'double', first: 'hold', second: 'hold', tier: 3 },
 }
+export const TIERS = ['EASY', 'MEDIUM', 'HARD', 'MILKMAID']
+
+/** The level each tier starts at. */
+const tierStarts = () => [0, CFG.tiers.mediumLevel, CFG.tiers.hardLevel, CFG.tiers.milkmaidLevel]
+
+/** The difficulty tier at a level: 0 Easy, 1 Medium, 2 Hard, 3 Milkmaid. */
+export const tierAt = (level: number) => tierStarts().filter((start) => level >= start).length - 1
 
 /**
- * Kinds of a zone's points: the first is a hold with odds `holdChance(level)`. A double always ends
- * on a hold: the doubles ending on a click (click-click, hold-click) were removed (Émilien, 2026-12-15).
+ * Each variant's weight at a level: 0 before its tier, then its base weight, which grows by
+ * `growPerLevel` (up to `growMax` times) for every level since it came in. So the longer you
+ * last, the more of the harder variants come.
  */
-function pickPoints(type: ZoneType, rng: Rng, level: number): { first: PointKind; second: PointKind } {
-    const chance = holdChance(level)
-    const first: PointKind = chance > 0 && rng() < chance ? 'hold' : 'click'
-    return { first, second: type === 'double' ? 'hold' : 'click' }
+export function variantWeights(level: number): Record<Variant, number> {
+    const V = CFG.variants, starts = tierStarts()
+    const out = {} as Record<Variant, number>
+    for (const v of Object.keys(VARIANTS) as Variant[]) {
+        const tier = VARIANTS[v].tier, since = level - starts[tier]
+        out[v] = since < 0 ? 0 : V[v] * (tier === 0 ? 1 : Math.min(V.growMax, 1 + V.growPerLevel * since))
+    }
+    return out
 }
 
-/**
- * The zone after one that ends at `from`: its type by weight, then a place for it. Links go down the teat.
- * The higher the level, the more often linked zones come (their weights grow by `linkedWeightPerLevel`).
- */
+/** The zone after one that ends at `from`: its variant by weight at this level, then a place for it. Links go down the teat. */
 export function pickZone(from: number, rng: Rng, level = 0): ZoneSpec {
-    const z = CFG.zone, T = CFG.zoneTypes, grow = 1 + CFG.endless.linkedWeightPerLevel * level
-    const slideW = T.slideWeight * grow, doubleW = T.doubleWeight * grow
-    let roll = rng() * (T.clickWeight + slideW + doubleW)
-    const type: ZoneType = (roll -= slideW) < 0 ? 'slide' : (roll -= doubleW) < 0 ? 'double' : 'click'
+    const z = CFG.zone, T = CFG.zoneTypes, weights = variantWeights(level)
+    const total = Object.values(weights).reduce((a, b) => a + b, 0)
+    let roll = rng() * total, variant: Variant = 'click'
+    for (const v of Object.keys(weights) as Variant[]) {
+        if (weights[v] <= 0) continue
+        variant = v
+        if ((roll -= weights[v]) < 0) break
+    }
+    const { type, first, second } = VARIANTS[variant]
     if (type !== 'click') {
         for (let i = 0; i < 40; i++) {
             const center = rnd(rng, z.centerMin, z.centerMax - T.linkMin)
             if (Math.abs(center - from) < z.minGap) continue
-            return { type, center, end: rnd(rng, center + T.linkMin, Math.min(z.centerMax, center + T.linkMax)), ...pickPoints(type, rng, level) }
+            return { type, center, end: rnd(rng, center + T.linkMin, Math.min(z.centerMax, center + T.linkMax)), first, second }
         }
     }
-    return { ...click(pickCenter(from, rng)), ...pickPoints('click', rng, level) }
+    return { ...click(pickCenter(from, rng)), first, second }
 }
 
 /** The height to reach now. */
@@ -364,8 +387,9 @@ export function update(S: State, c: Controls, dt: number, rng: Rng = Math.random
         S.elapsed += dt
         const level = levelAt(S.elapsed)
         if (level > S.level) {
+            const tier = tierAt(level)
+            addFloat(S, tier > tierAt(S.level) ? TIERS[tier] + '!' : 'FASTER!', true)
             S.level = level
-            addFloat(S, 'FASTER!', true)
             ev.push({ type: 'levelUp' })
         }
         const d = S.pos - prev

@@ -5,11 +5,8 @@ export const CFG = {
     endless: {
         lives: 3, // a missed or failed zone costs one
         introTime: 0.6,
-        levelTime: 15, // seconds survived per difficulty level
+        levelTime: 20, // seconds survived per difficulty level
         levelMax: 20,
-        holdChancePerLevel: 0.02, // hold points get more frequent ...
-        holdChanceMax: 0.6, // ... up to these odds
-        linkedWeightPerLevel: 0.1, // slide and double weights grow by this much per level
         pointsPerMilk: 10, // score = milk collected x this
         bucketMilk: 30, // milk that fills the bucket (looks and sound only)
     },
@@ -45,9 +42,9 @@ export const CFG = {
         halfBase: 0.1, // half height of the target box
         halfPerLevel: 0.004,
         halfMin: 0.06,
-        durBase: 0.7, // time before the box is gone
+        durBase: 1.0, // time before the box is gone
         durPerDistance: 0.8,
-        durPerLevel: 0.03,
+        durPerLevel: 0.02,
         durMin: 0.65,
         firstExtra: 0.6,
         centerMin: 0.1,
@@ -57,11 +54,27 @@ export const CFG = {
         perfectBonus: 0.4,
         perfectFrac: 0.5, // box still more than this full = perfect
     },
-    // Which zones come up, and the rules of the linked ones (slide and double).
+    // Difficulty tiers (Émilien's sheet, 2026-12-15): the level each one starts at. Easy: click,
+    // slide click, hold; Medium adds slide hold; Hard adds double click-hold; Milkmaid adds hold to hold.
+    tiers: {
+        mediumLevel: 2,
+        hardLevel: 4,
+        milkmaidLevel: 6,
+    },
+    // How often each variant comes once its tier is reached (0 = never). A newer variant's weight
+    // grows with every level since it came in, so harder zones get more frequent.
+    variants: {
+        click: 3,
+        slideClick: 1,
+        hold: 1,
+        slideHold: 1,
+        clickHold: 1,
+        holdHold: 1,
+        growPerLevel: 0.25,
+        growMax: 3,
+    },
+    // The rules of the linked zones (slide and double).
     zoneTypes: {
-        clickWeight: 2, // odds of each type; 0 = never
-        slideWeight: 1,
-        doubleWeight: 1,
         linkMin: 0.3, // distance between the two ends of a slide or a double
         linkMax: 0.5,
         slideReward: 1.5, // milk, times the reward of a click zone
@@ -69,18 +82,17 @@ export const CFG = {
         pressOn: 0.55, // pressure that counts as pressing ...
         pressOff: 0.3, // ... and as letting go
         slideEndTolerance: 1.5, // the release area, times the half height of a zone
-        holdPointChance: 0.3, // odds that a point is a hold instead of a click
         holdPointTime: 0.6, // seconds to stay pressed in a hold point; the zone's timer stops meanwhile
         holdPointDrain: 1.5, // how fast a hold point's progress goes back down when let go or out
     },
     kick: {
-        gapBase: 1.8,
+        gapBase: 2.7,
         gapRand: 1.2,
         gapLevelFactor: 0.04,
         firstGapMin: 1.2,
         firstGapExtra: 0.9,
         afterGapMin: 1.0,
-        afterGapBase: 1.5,
+        afterGapBase: 2.25,
         afterGapRand: 1.5,
         warnTime: 0.5,
         hitTime: 0.35, // the hoof lands: be released
@@ -88,7 +100,7 @@ export const CFG = {
         milkKept: 0.75,
         agitAdd: 0.3,
         agitCap: 0.9,
-        pauseZoneTimer: 0, // 1: the zone's timer stops while a hoof is announced or landing (a rule to try, off = as before)
+        pauseZoneTimer: 1, // the zone's timer stops while a hoof is announced or landing (Émilien, from tuning.md); 0 = it keeps running
     },
 }
 
