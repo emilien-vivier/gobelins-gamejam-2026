@@ -32,6 +32,7 @@ export interface GameRecord {
     version: number
     source: 'player' | 'bot'
     bot?: string // the bot's skill profile
+    player?: string // who played, when set (URL ?player=name or the debug panel)
     date: string
     seed?: number
     survived: number // seconds
@@ -40,7 +41,8 @@ export interface GameRecord {
     milk: number
     zones: ZoneEntry[]
     kicks: KickEntry[]
-    config: typeof CFG // the tuning values this game was played with
+    config: typeof CFG // the tuning values at the end of the game
+    configChanged?: boolean // the values changed during the game (debug panel): not comparable
 }
 
 interface Open { entry: Omit<ZoneEntry, 'took' | 'result' | 'perfect' | 'livesAfter' | 'comboBefore' | 'hoof'>; start: number; combo: number; hoof: boolean }
@@ -53,6 +55,8 @@ export class GameLog {
     private source: GameRecord['source']
     private bot?: string
     private seed?: number
+    private configAtStart = ''
+    player?: string
 
     constructor(source: GameRecord['source'], bot?: string, seed?: number) {
         this.source = source
@@ -65,6 +69,7 @@ export class GameLog {
         for (const e of events) {
             if (e.type === 'start') {
                 this.zones = []
+                this.configAtStart = JSON.stringify(CFG)
                 this.kicks = []
                 this.kickOpen = null
                 this.openZone(S)
@@ -88,7 +93,8 @@ export class GameLog {
     /** The finished game. */
     finish(S: State): GameRecord {
         return {
-            version: LOG_VERSION, source: this.source, bot: this.bot, date: new Date().toISOString(), seed: this.seed,
+            version: LOG_VERSION, source: this.source, bot: this.bot, player: this.player, date: new Date().toISOString(), seed: this.seed,
+            configChanged: JSON.stringify(CFG) !== this.configAtStart,
             survived: round(S.elapsed), level: S.level, score: S.score, milk: round(S.milk),
             zones: this.zones, kicks: this.kicks, config: structuredClone(CFG),
         }

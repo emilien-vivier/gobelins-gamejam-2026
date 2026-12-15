@@ -13,6 +13,11 @@ const audio = new Audio()
 const hud = new Hud()
 const S = createState()
 const log = new GameLog('player')
+// Who is playing, so each tester's games can be analysed apart: ?player=name in the URL, or the
+// debug panel's "game logs" folder; kept in the browser between games.
+const who = { name: new URLSearchParams(location.search).get('player') ?? localStorage.getItem('mini-game-player') ?? '' }
+localStorage.setItem('mini-game-player', who.name)
+log.player = who.name || undefined
 
 // Every finished game is logged for the balance analysis (tests/mini-game/analyze.py, rule T2):
 // the dev server writes it to tests/mini-game/logs/; a build keeps the last ones in the browser
@@ -67,15 +72,41 @@ for (const [name, group] of Object.entries(CFG)) bind(gui.addFolder('gameplay ·
 audio.streamVolume = 0.05
 gui.addFolder('audio').add(audio, 'streamVolume', 0, 0.2, 0.001)
 const logs = gui.addFolder('game logs').close()
+logs.add(who, 'name').name('player (for the logs)').onFinishChange((v: string) => {
+    localStorage.setItem('mini-game-player', v)
+    log.player = v || undefined
+})
 logs.add({ download: downloadLogs }, 'download').name('Download kept logs (.jsonl)')
 logs.add({ clear: () => localStorage.removeItem(STORE) }, 'clear').name('Clear kept logs')
 
 addEventListener('resize', () => scene.resize())
 
+// Dev pause (Émilien, 2026-12-15): P or the debug panel freezes the whole game where it is (rules,
+// timers, hoofs, udder springs, animations); the controller does nothing meanwhile. The frame is
+// still drawn, unchanged, so the debug panel's changes show.
+const pause = { on: false }
+const pausedTag = document.getElementById('paused') as HTMLElement
+function setPaused(on: boolean) {
+    pause.on = on
+    pausedTag.hidden = !on
+    audio.stream(false, 0)
+}
+gui.add(pause, 'on').name('pause (P)').listen().onChange((v: boolean) => setPaused(v))
+addEventListener('keydown', (e) => {
+    if (e.key.toLowerCase() === 'p' && !(e.target instanceof HTMLInputElement)) setPaused(!pause.on)
+})
+
 let last = performance.now()
 function frame(now: number) {
     const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000))
     last = now
+    if (pause.on) {
+        input.sample() // read and dropped: nothing the controller does while paused counts
+        scene.update(S, 0, [])
+        hud.update(S, scene)
+        requestAnimationFrame(frame)
+        return
+    }
     const events: GameEvent[] = update(S, input.sample(), dt)
     for (const e of events) audio.play(e)
     log.record(S, events)
