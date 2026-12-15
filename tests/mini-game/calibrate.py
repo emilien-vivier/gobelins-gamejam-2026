@@ -10,7 +10,10 @@ Reads player logs and estimates, from what the logs record:
 Writes them to tests/mini-game/profiles.json (merged with what is there), which the bot simulation
 reads (`--profiles`). Games with no zone done (nobody playing) are left out.
 
-    python3 tests/mini-game/calibrate.py --name emilien tests/mini-game/logs/player-*.jsonl
+    python3 tests/mini-game/calibrate.py                 # one profile per player or session, and "human" for them all
+    python3 tests/mini-game/calibrate.py --name emilien --who "session A,session B"   # one profile from chosen sessions
+
+The logs are cleaned first (sanitize.py).
 """
 from __future__ import annotations
 
@@ -21,23 +24,22 @@ import os
 import statistics
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import sanitize  # noqa: E402  (same folder)
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROFILES = os.path.join(HERE, "profiles.json")
 CLICK_TIME = 0.1  # seconds a bot's click stays pressed
 
 
-def active(games: list[dict]) -> list[dict]:
-    return [g for g in games if g.get("source") == "player" and any(z["result"] == "hit" for z in g["zones"])]
-
-
-def fit(games: list[dict]) -> dict:
+def fit(games: list[dict]) -> dict | None:
     zs = [z for g in games for z in g["zones"]]
     pts = [(z["distance"], z["took"]) for z in zs
            if z["type"] == "click" and z["first"] == "click" and z["result"] == "hit" and not z["hoof"] and z["t"] > 0]
     pts += [(z["distance"], z["firstAt"]) for z in zs
             if z["type"] != "click" and z["first"] == "click" and z["firstAt"] is not None and not z["hoof"]]
     if len(pts) < 5:
-        sys.exit(f"Only {len(pts)} usable zones: play a few more games first.")
+        return None  # too few zones to say anything
     xs, ys = [p[0] for p in pts], [p[1] for p in pts]
     mx, my = statistics.mean(xs), statistics.mean(ys)
     var = sum((x - mx) ** 2 for x in xs)
@@ -71,20 +73,39 @@ def fit(games: list[dict]) -> dict:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("logs", nargs="*", help="player logs (.jsonl); default: tests/mini-game/logs/player-*.jsonl")
-    ap.add_argument("--name", default="player", help="profile name (default: player)")
+    ap.add_argument("--name", help="make one profile with this name (default: one per player or session, and 'human')")
+    ap.add_argument("--who", help="with --name: the players or sessions to use, comma-separated (default: all)")
     a = ap.parse_args()
     paths = a.logs or sorted(glob.glob(os.path.join(HERE, "logs", "player-*.jsonl")))
-    games = active([json.loads(l) for p in paths for l in open(p, encoding="utf-8") if l.strip()])
+    games, summary = sanitize.clean(paths)
+    games = [g for g in games if g.get("source") != "bot"]
+    print(sanitize.summary_text(summary) + "\n")
     if not games:
-        sys.exit("No player games with at least one zone done.")
-    profile = {"name": a.name, **fit(games)}
+        sys.exit("No player games left after cleaning.")
+    wanted: dict[str, list[dict]] = {}
+    if a.name:
+        who = set(a.who.split(",")) if a.who else None
+        wanted[a.name] = [g for g in games if who is None or g["who"] in who]
+    else:
+        for g in games:
+            wanted.setdefault(slug(g["who"]), []).append(g)
+        wanted["human"] = games  # everyone together: the average real player
     profiles = json.load(open(PROFILES, encoding="utf-8")) if os.path.exists(PROFILES) else {}
-    profiles[a.name] = profile
+    for name, gs in wanted.items():
+        p = fit(gs)
+        if p is None:
+            print(f"{name}: too few zones to calibrate ({len(gs)} games), skipped")
+            continue
+        profiles[name] = {"name": name, **p}
+        print(f"{name}: " + ", ".join(f"{k} {v}" for k, v in p.items() if not k.startswith("_")))
     with open(PROFILES, "w", encoding="utf-8") as f:
         json.dump(profiles, f, indent=2)
         f.write("\n")
-    print(json.dumps(profile, indent=2))
     print(f"saved to {os.path.relpath(PROFILES)}")
+
+
+def slug(who: str) -> str:
+    return who.lower().replace(" ", "-")
 
 
 if __name__ == "__main__":

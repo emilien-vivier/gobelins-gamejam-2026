@@ -109,7 +109,7 @@ def clock(s: float) -> str:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--target", default="novice=45,average=120", help="median survival per profile, in seconds")
-    ap.add_argument("--wall", default="", help="profile whose level 1 success should reach 80%% (default: emilien if calibrated, else novice)")
+    ap.add_argument("--wall", default="", help="profile whose level 1 success should reach 80%% (default: human if calibrated, else emilien, else novice)")
     ap.add_argument("--games", type=int, default=24, help="games per profile per trial (default 24)")
     ap.add_argument("--passes", type=int, default=2)
     ap.add_argument("--hoof", choices=["off", "on", "both"], default="both", help="kick.pauseZoneTimer: as now (off), paused during a hoof (on), or both")
@@ -118,7 +118,7 @@ def main() -> None:
 
     targets = {k: float(v) for k, v in (p.split("=") for p in a.target.split(","))}
     known = json.load(open(PROFILES, encoding="utf-8")) if os.path.exists(PROFILES) else {}
-    wall = a.wall or ("emilien" if "emilien" in known else "novice")
+    wall = a.wall or next((p for p in ("human", "emilien") if p in known), "novice")
     profiles = sorted(set(targets) | {wall})
     subprocess.run(["pnpm", "--silent", "exec", "vite", "build", "--ssr", "src/sim/run.ts", "--outDir", ".sim", "--emptyOutDir", "--logLevel", "warn"], cwd=GAME, check=True)
 

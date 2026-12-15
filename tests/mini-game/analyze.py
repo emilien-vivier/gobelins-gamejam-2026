@@ -24,6 +24,9 @@ import subprocess
 import sys
 from collections import Counter, defaultdict
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import sanitize  # noqa: E402  (same folder)
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
 LOGS = os.path.join(HERE, "logs")
@@ -46,7 +49,7 @@ def load(paths: list[str]) -> list[dict]:
 
 
 def group_of(g: dict) -> str:
-    return f"bot:{g.get('bot')}" if g.get("source") == "bot" else "player"
+    return f"bot:{g.get('bot')}" if g.get("source") == "bot" else f"player: {g.get('who', '?')}"
 
 
 def variant(z: dict) -> str:
@@ -94,16 +97,20 @@ def reach_time(z: dict) -> float | None:
     return None
 
 
-def report(games: list[dict], target: float) -> str:
+def report(games: list[dict], target: float, cleaning: str = "") -> str:
     out: list[str] = []
     w = out.append
     groups: dict[str, list[dict]] = defaultdict(list)
     for g in games:
         groups[group_of(g)].append(g)
-    names = sorted(groups, key=lambda k: (k != "player", k))
-    ref = "player" if "player" in groups else ("bot:average" if "bot:average" in groups else names[0])
+        if g.get("source") != "bot":
+            groups["all players"].append(g)
+    names = sorted(groups, key=lambda k: (not k.startswith("all"), not k.startswith("player"), k))
+    ref = "all players" if "all players" in groups else ("bot:average" if "bot:average" in groups else names[0])
 
     w(f"# Mini-game balance report\n\n{len(games)} games. Reference group for the suggestions: **{ref}**.\n")
+    if cleaning:
+        w("## Data cleaning\n\n" + cleaning + "\n")
 
     # 1. Survival
     w("## Survival\n")
@@ -235,7 +242,7 @@ def main() -> None:
     ap.add_argument("--set", default="", help="tuning values for the bots, e.g. zone.durBase=0.9,endless.levelTime=20")
     ap.add_argument("--target", type=float, default=120, help="median survival aimed for, in seconds (default 120, a guess)")
     ap.add_argument("--out", help="also write the report to this file")
-    ap.add_argument("--keep-idle", action="store_true", help="keep player games where no zone was done")
+    ap.add_argument("--raw", action="store_true", help="skip the cleaning (sanitize.py)")
     ap.add_argument("--profiles", help="extra bot profiles for --sim (default: tests/mini-game/profiles.json)")
     a = ap.parse_args()
 
@@ -250,14 +257,14 @@ def main() -> None:
     paths = a.logs or sorted(glob.glob(os.path.join(LOGS, "*.jsonl")))
     if not paths:
         sys.exit("No logs: play a game in dev (pnpm start:mini-game) or add --sim.")
-    games = load(paths)
-    idle = [g for g in games if g.get("source") == "player" and not any(z["result"] == "hit" for z in g["zones"])]
-    if idle and not a.keep_idle:
-        print(f"Left out {len(idle)} player games with no zone done (nobody playing; --keep-idle keeps them).\n")
-        games = [g for g in games if g not in idle]
+    if a.raw:
+        games, cleaning = load(paths), "Raw logs, not cleaned (--raw)."
+    else:
+        games, summary = sanitize.clean(paths)
+        cleaning = sanitize.summary_text(summary)
     if not games:
         sys.exit("The logs are empty.")
-    text = report(games, a.target)
+    text = report(games, a.target, cleaning)
     print(text)
     if a.out:
         with open(a.out, "w", encoding="utf-8") as f:
