@@ -24,7 +24,7 @@ const names = Object.keys(stories) as Story[]
 
 // Where the zones sit, 0 = top of the teat, 1 = tip.
 const place = { click: { center: 0.5, end: 0.5 }, slide: { center: 0.25, end: 0.7 }, double: { center: 0.25, end: 0.7 } }
-const options = { timeLimit: false, pause: 0.9 }
+const options = { timeLimit: true, pause: 0.9 } // on: the dot grows with the time to reach the zone
 const startCfg = structuredClone(CFG)
 
 const scene = new Scene($<HTMLCanvasElement>('c'))

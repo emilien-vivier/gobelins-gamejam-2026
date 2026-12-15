@@ -47,7 +47,7 @@ The pink background's camera is close and wide like that file's, so the arm leav
 
 ## Zone storybook
 
-http://localhost:5177/storybook (`storybook.html`, `src/storybook.ts`) shows one zone kind at a time, again and again, with the game's own rules, scene and controller, but no round timer, hoof or nervous cow. Keys 1 to 4 pick the zone, R resets. It says why a try passed or failed, shows live position and pressure, and its sliders change that zone's values; "Copy changed values" lists them, ready to put in `src/config.ts` (nothing is saved). The zone's time limit is off until you tick it. Dev only: it is not in the build.
+http://localhost:5177/storybook (`storybook.html`, `src/storybook.ts`) shows one zone kind at a time, again and again, with the game's own rules, scene and controller, but no round timer, hoof or nervous cow. Keys 1 to 4 pick the zone, R resets. It says why a try passed or failed, shows live position and pressure, and its sliders change that zone's values; "Copy changed values" lists them, ready to put in `src/config.ts` (nothing is saved). The zone's time limit is on, as in the game: the dot grows until the time runs out, then the try fails and the zone comes back. Untick "time limit" to take your time. Dev only: it is not in the build.
 
 ## Target zones
 
@@ -58,7 +58,7 @@ Four kinds (Émilien's sketch, 2026-12-14); rules in `src/logic.ts`, values in t
 | Click | Bring the ring in, then press | a disc in a ring |
 | Slide | Press in the ring, stay pressed, let go at the end of the line. Letting go elsewhere loses the combo | a disc with a tail that tapers down to where to let go |
 | Double | Two linked click zones, top then bottom, one press in each; nothing is paid until both are validated | a big and a small disc joined by a neck |
-| Hold | Stay pressed for 1.2 s to go from a won round to the next one; no time limit | a rounded hexagon, filling up |
+| Hold | Stay pressed for 1.2 s to go from a won round to the next one; no time limit | a rounded hexagon, its dot growing as you hold |
 
 Click, slide and double are drawn at random by weight (2, 1, 1); a weight of 0 removes a kind, handy to test one. No hoof is announced during a slide, and letting go for a hoof restarts the slide instead of failing it. After a lost round, the ring goes back up and released, as before.
 
