@@ -3,7 +3,7 @@ import { Audio } from './audio'
 import { CFG } from './config'
 import { Hud } from './hud'
 import { Input } from './input'
-import { createState, resetGame, update, type GameEvent } from './logic'
+import { bucketFill, createState, resetGame, update, type GameEvent } from './logic'
 import Scene from './scene'
 
 const canvas = document.getElementById('c') as HTMLCanvasElement
@@ -38,7 +38,7 @@ function frame(now: number) {
     last = now
     const events: GameEvent[] = update(S, input.sample(), dt)
     for (const e of events) audio.play(e)
-    audio.stream(S.flow > CFG.milk.flowVisible, S.milk / S.target)
+    audio.stream(S.flow > CFG.milk.flowVisible, bucketFill(S.milk))
     scene.update(S, dt, events)
     hud.update(S, scene)
     requestAnimationFrame(frame)

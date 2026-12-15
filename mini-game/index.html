@@ -9,8 +9,6 @@ html,body{margin:0;height:100%;background:#f4efe6;overflow:hidden;touch-action:n
 canvas{display:block;width:100vw;height:100vh;cursor:ns-resize;user-select:none;-webkit-user-select:none}
 [hidden]{display:none!important}
 .hud{position:fixed;pointer-events:none;font-weight:800}
-#timeBarWrap{position:fixed;left:0;top:0;width:100%;height:12px;background:#2b2a33}
-#timeBar{height:100%;width:100%;background:#ffc83d}
 #stats{left:16px;top:24px;font-size:18px;line-height:26px}
 #lives{color:#ff5a4f;font-size:20px}
 #agit{right:16px;top:20px;width:180px;text-align:center;font-size:12px;font-weight:700}
@@ -31,7 +29,6 @@ canvas{display:block;width:100vw;height:100vh;cursor:ns-resize;user-select:none;
 #center .big{font-size:24px;font-weight:800;margin:8px 0}
 #center .cta{font-size:24px;font-weight:800;color:#ff5a4f;margin:14px 0}
 #center .hint{font-size:16px;font-weight:600;color:#6b6a73;margin:4px 0}
-#center.rest .rest{background:rgba(244,239,230,.55);padding:10px 40px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 #ui{position:fixed;left:12px;bottom:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;max-width:calc(100vw - 24px);font:600 13px system-ui,sans-serif;background:rgba(244,239,230,.88);padding:6px 8px;border-radius:12px}
 #ui button{font:700 13px system-ui,sans-serif;padding:7px 11px;border:3px solid #2b2a33;border-radius:10px;background:#fffdf7;color:#2b2a33;cursor:pointer}
@@ -43,8 +40,7 @@ canvas{display:block;width:100vw;height:100vh;cursor:ns-resize;user-select:none;
 </head>
 <body>
 <canvas id="c"></canvas>
-<div id="timeBarWrap"><div id="timeBar"></div></div>
-<div class="hud" id="stats"><div id="round"></div><div id="score"></div><div id="lives"></div><div id="combo"></div></div>
+<div class="hud" id="stats"><div id="time"></div><div id="score"></div><div id="lives"></div><div id="combo"></div></div>
 <div class="hud" id="agit">NERVOUS COW<div id="agitBar"><div id="agitFill"></div></div></div>
 <div class="hud" id="zoneLabel" hidden></div>
 <div class="hud" id="floats"></div>

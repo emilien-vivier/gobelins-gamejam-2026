@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createState, pickCenter, pickZone, update, comboMultiplier, type State } from './logic'
+import { createState, holdChance, levelAt, pickCenter, pickZone, resetGame, update, comboMultiplier, type State } from './logic'
 
 const DT = 1 / 60
 
@@ -96,7 +96,7 @@ describe('slide zone', () => {
         S.zone.next = { type: 'click', center: 0.9, end: 0.9 } // away from where we let go
         run(S, 10, 0.2, 1)
         run(S, 10, 0.4, 1)
-        expect(run(S, 10, 0.4, 0)).toEqual(['zoneDirty'])
+        expect(run(S, 10, 0.4, 0)).toEqual(['zoneDirty', 'lifeLost'])
         expect(S.combo).toBe(0)
     })
     it('does not start when the press began outside the start', () => {
@@ -139,7 +139,7 @@ describe('double zone', () => {
     it('fails when let go on the way down', () => {
         const S = double()
         run(S, 10, 0.2, 1)
-        expect(run(S, 10, 0.35, 0)).toEqual(['zoneDirty'])
+        expect(run(S, 10, 0.35, 0)).toEqual(['zoneDirty', 'lifeLost'])
     })
     it('ignores the second half while the first is not done', () => {
         const S = double()
@@ -151,41 +151,8 @@ describe('double zone', () => {
         S.combo = 1
         run(S, 10, 0.2, 1)
         S.zone.left = 0.01
-        expect(run(S, 1, 0.2, 1)).toEqual(['zoneMiss'])
+        expect(run(S, 1, 0.2, 1)).toEqual(['zoneMiss', 'lifeLost'])
         expect(S.combo).toBe(0)
-    })
-})
-
-describe('hold zone', () => {
-    function holding(): State {
-        const S = createState()
-        S.phase = 'hold'
-        S.pos = 0.18
-        return S
-    }
-    it('starts the next difficulty after 1.2 s pressed', () => {
-        const S = holding()
-        expect(run(S, 66, 0.18, 1)).toEqual([]) // 1.1 s
-        expect(S.level).toBe(0)
-        expect(run(S, 12, 0.18, 1)).toEqual(['holdDone', 'roundStart'])
-        expect(S.level).toBe(1)
-    })
-    it('empties when let go', () => {
-        const S = holding()
-        run(S, 60, 0.18, 1)
-        run(S, 60, 0.18, 0)
-        expect(S.holdTime).toBe(0)
-        expect(S.phase).toBe('hold')
-    })
-    it('comes after a won round, not after a lost one', () => {
-        for (const [win, phase] of [[true, 'hold'], [false, 'rest']] as const) {
-            const S = createState()
-            S.phase = 'result'
-            S.win = win
-            S.t = 5
-            run(S, 1, 0.5, 0)
-            expect(S.phase).toBe(phase)
-        }
     })
 })
 
@@ -213,15 +180,67 @@ describe('hoof', () => {
     })
 })
 
-describe('round end', () => {
-    it('costs a life when time is up', () => {
+describe('endless mode', () => {
+    it('a missed zone costs a life, and the game goes on', () => {
         const S = playing()
         S.zone.center = 2
-        S.timeLeft = 0.01
+        S.zone.left = 0.01
         const ev = update(S, { pos: 0, press: 0, serial: false }, DT)
         expect(S.lives).toBe(2)
-        expect(S.phase).toBe('result')
-        expect(ev[0]).toEqual({ type: 'lose' })
+        expect(S.phase).toBe('play')
+        expect(ev[1]).toEqual({ type: 'lifeLost', lives: 2 })
+    })
+    it('a failed zone costs a life too', () => {
+        const S = playing()
+        Object.assign(S.zone, { type: 'slide', center: 0.3, end: 0.7 })
+        run(S, 10, 0.3, 0)
+        run(S, 10, 0.3, 1)
+        expect(run(S, 10, 0.5, 0)).toEqual(['zoneDirty', 'lifeLost'])
+        expect(S.lives).toBe(2)
+    })
+    it('ends when the last life is lost, and keeps the best score and time', () => {
+        const S = playing()
+        S.lives = 1
+        S.milk = 4.04
+        S.elapsed = 42
+        S.level = 2 // already the level of 42 s
+        S.zone.center = 2
+        S.zone.left = 0.01
+        const ev = update(S, { pos: 0, press: 0, serial: false }, DT).map((e) => e.type)
+        expect(ev).toEqual(['zoneMiss', 'lifeLost', 'lose'])
+        expect(S.phase).toBe('over')
+        expect(S.score).toBe(40)
+        expect(S.best).toBe(40)
+        expect(S.bestTime).toBeCloseTo(42 + DT, 5)
+    })
+    it('has no round timer: a minute without a zone result changes nothing', () => {
+        const S = playing()
+        S.zone.duration = S.zone.left = 1000
+        run(S, 3600, 0.5, 0)
+        expect(S.phase).toBe('play')
+        expect(S.lives).toBe(3)
+    })
+    it('goes up one level every 15 s survived, up to 20', () => {
+        expect(levelAt(14.9)).toBe(0)
+        expect(levelAt(15)).toBe(1)
+        expect(levelAt(46)).toBe(3)
+        expect(levelAt(10000)).toBe(20)
+        const S = playing()
+        S.zone.duration = S.zone.left = 1000
+        S.elapsed = 14.99
+        expect(run(S, 1, 0.5, 0)).toEqual(['levelUp'])
+        expect(S.level).toBe(1)
+    })
+    it('holds get more frequent with the level: 0.3, then +0.02 a level, up to 0.6', () => {
+        expect(holdChance(0)).toBeCloseTo(0.3, 5)
+        expect(holdChance(5)).toBeCloseTo(0.4, 5)
+        expect(holdChance(20)).toBeCloseTo(0.6, 5)
+    })
+    it('a new game starts full: 3 lives, level 0, no milk', () => {
+        const S = playing()
+        Object.assign(S, { lives: 0, level: 7, elapsed: 120, milk: 9, score: 90, phase: 'over' })
+        expect(resetGame(S, () => 0.5).map((e) => e.type)).toEqual(['start'])
+        expect([S.lives, S.level, S.elapsed, S.milk, S.score, S.phase]).toEqual([3, 0, 0, 0, 0, 'intro'])
     })
 })
 
@@ -314,7 +333,7 @@ describe('hold points', () => {
         S.pos = 0.3
         run(S, 10, 0.3, 1)
         run(S, 20, 0.7, 1)
-        expect(run(S, 10, 0.7, 0)).toEqual(['zoneDirty'])
+        expect(run(S, 10, 0.7, 0)).toEqual(['zoneDirty', 'lifeLost'])
     })
     it('every variant comes up, hold to hold included', () => {
         let seed = 7

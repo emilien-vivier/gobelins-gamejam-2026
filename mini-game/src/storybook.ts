@@ -186,8 +186,9 @@ function frame(now: number) {
         if (wait <= 0) restart()
     } else {
         // Only the zone matters here: the round never ends (time or milk) and no hoof comes.
-        S.timeLeft = S.time
-        S.target = 1e6
+        // Nor does a missed try cost a life, or time survived raise the difficulty.
+        S.lives = CFG.endless.lives
+        S.elapsed = 0
         S.nextKick = 999
         S.agit = 0
         if (S.phase === 'play' && !options.timeLimit) S.zone.left = S.zone.duration
@@ -196,7 +197,7 @@ function frame(now: number) {
     const before = S.squeezed, trying = wait <= 0
     const events = update(S, input.sample(), dt)
     if (trying) explain(events, S.squeezed, before)
-    for (const e of events) if (e.type !== 'roundStart') audio.play(e)
+    for (const e of events) if (e.type !== 'start' && e.type !== 'lifeLost') audio.play(e)
     scene.update(S, dt, events)
     meters()
     requestAnimationFrame(frame)

@@ -3,13 +3,15 @@ import { CFG } from './config'
 // Pure game rules, ported from the 2D prototype. No DOM, no audio, no three.js: the caller
 // feeds the controller values and reads the state and the events back (rule T1).
 
-export type Phase = 'idle' | 'intro' | 'play' | 'result' | 'rest' | 'hold' | 'over'
+// Endless (Émilien, 2026-12-15): no rounds and no round timer, play as long as you can. A missed or
+// failed zone costs a life; the game is over when none is left.
+export type Phase = 'idle' | 'intro' | 'play' | 'over'
 export type KickPhase = 0 | 1 | 2 // 0 none, 1 warning, 2 the hoof lands
 
 /**
  * click: bring the ring in, then press. Pressing is only ever needed inside a zone. slide: press at `center`, stay pressed down to `end`, let go there.
  * double: two click zones, `center` then `end`, that only pay once both are validated.
- * Each point is a click or a hold (PointKind). The hold phase between two difficulties is separate: see CFG.hold.
+ * Each point is a click or a hold (PointKind).
  */
 export type ZoneType = 'click' | 'slide' | 'double'
 
@@ -22,9 +24,9 @@ export type ZoneType = 'click' | 'slide' | 'double'
 export type PointKind = 'click' | 'hold'
 
 export type GameEvent =
-    | { type: 'roundStart' }
+    | { type: 'start' }
     | { type: 'zoneStep' } // a slide has started, or the first half of a double is validated
-    | { type: 'holdDone' }
+    | { type: 'levelUp' }
     | { type: 'zoneHit'; perfect: boolean; combo: number }
     | { type: 'zoneDirty'; lostCombo: boolean }
     | { type: 'zoneMiss'; lostCombo: boolean }
@@ -32,8 +34,8 @@ export type GameEvent =
     | { type: 'kickLand' }
     | { type: 'kickHit' }
     | { type: 'tantrum' }
-    | { type: 'win'; points: number }
-    | { type: 'lose' }
+    | { type: 'lifeLost'; lives: number }
+    | { type: 'lose' } // no life left: game over
 
 export interface ZoneSpec {
     type: ZoneType
@@ -62,16 +64,14 @@ export interface Float {
 export interface State {
     phase: Phase
     t: number
-    level: number
+    level: number // difficulty, from the time survived
+    elapsed: number // seconds survived in this game
     score: number
     best: number
+    bestTime: number
     lives: number
-    milk: number
-    target: number
-    time: number
-    timeLeft: number
+    milk: number // milk collected in this game; the score follows it
     agit: number
-    win: boolean
     shake: number
     msg: string
     msgLife: number
@@ -82,7 +82,6 @@ export interface State {
     kickT: number
     nextKick: number
     kickHit: boolean
-    holdTime: number // seconds spent pressed in the hold zone
     squeezed: boolean // pressed or not, with a margin so a noisy sensor cannot flicker
     floats: Float[]
     zone: Zone
@@ -103,10 +102,9 @@ const rnd = (rng: Rng, a: number, b: number) => a + rng() * (b - a)
 
 export function createState(): State {
     return {
-        phase: 'idle', t: 0, level: 0, score: 0, best: 0, lives: CFG.round.lives,
-        milk: 0, target: CFG.round.targetBase, time: CFG.round.timeBase, timeLeft: CFG.round.timeBase,
-        agit: 0, win: false, shake: 0, msg: '', msgLife: 0, flow: 0, jet: 0, combo: 0,
-        kick: 0, kickT: 0, nextKick: 2, kickHit: false, holdTime: 0, squeezed: false, floats: [],
+        phase: 'idle', t: 0, level: 0, elapsed: 0, score: 0, best: 0, bestTime: 0, lives: CFG.endless.lives,
+        milk: 0, agit: 0, shake: 0, msg: '', msgLife: 0, flow: 0, jet: 0, combo: 0,
+        kick: 0, kickT: 0, nextKick: 2, kickHit: false, squeezed: false, floats: [],
         zone: { type: 'click', center: 0.7, end: 0.7, stage: 0, prev: 0, next: { type: 'click', center: 0.3, end: 0.3 }, half: 0.1, duration: 1.2, left: 1.2, held: 0, first: 'click', second: 'click' },
         pos: 0, press: 0, vel: 0,
     }
@@ -142,27 +140,37 @@ export function pointKind(Z: Zone): PointKind | undefined {
 /** Half height of the area where a slide ends by letting go. */
 export const endHalf = (Z: Zone) => Z.half * CFG.zoneTypes.slideEndTolerance
 
-/** Kinds of a zone's points, each a hold with odds `holdPointChance`. */
-function pickPoints(type: ZoneType, rng: Rng): { first: PointKind; second: PointKind } {
-    const chance = CFG.zoneTypes.holdPointChance
+/** Odds that a point is a hold at this difficulty: `holdPointChance`, growing with the level. */
+export function holdChance(level: number) {
+    const T = CFG.zoneTypes, E = CFG.endless
+    return T.holdPointChance <= 0 ? 0 : Math.min(Math.max(T.holdPointChance, E.holdChanceMax), T.holdPointChance + E.holdChancePerLevel * level)
+}
+
+/** Kinds of a zone's points, each a hold with odds `holdChance(level)`. */
+function pickPoints(type: ZoneType, rng: Rng, level: number): { first: PointKind; second: PointKind } {
+    const chance = holdChance(level)
     const first: PointKind = chance > 0 && rng() < chance ? 'hold' : 'click'
     const second: PointKind = type === 'double' && chance > 0 && rng() < chance ? 'hold' : 'click'
     return { first, second }
 }
 
-/** The zone after one that ends at `from`: its type by weight, then a place for it. Links go down the teat. */
-export function pickZone(from: number, rng: Rng): ZoneSpec {
-    const z = CFG.zone, T = CFG.zoneTypes
-    let roll = rng() * (T.clickWeight + T.slideWeight + T.doubleWeight)
-    const type: ZoneType = (roll -= T.slideWeight) < 0 ? 'slide' : (roll -= T.doubleWeight) < 0 ? 'double' : 'click'
+/**
+ * The zone after one that ends at `from`: its type by weight, then a place for it. Links go down the teat.
+ * The higher the level, the more often linked zones come (their weights grow by `linkedWeightPerLevel`).
+ */
+export function pickZone(from: number, rng: Rng, level = 0): ZoneSpec {
+    const z = CFG.zone, T = CFG.zoneTypes, grow = 1 + CFG.endless.linkedWeightPerLevel * level
+    const slideW = T.slideWeight * grow, doubleW = T.doubleWeight * grow
+    let roll = rng() * (T.clickWeight + slideW + doubleW)
+    const type: ZoneType = (roll -= slideW) < 0 ? 'slide' : (roll -= doubleW) < 0 ? 'double' : 'click'
     if (type !== 'click') {
         for (let i = 0; i < 40; i++) {
             const center = rnd(rng, z.centerMin, z.centerMax - T.linkMin)
             if (Math.abs(center - from) < z.minGap) continue
-            return { type, center, end: rnd(rng, center + T.linkMin, Math.min(z.centerMax, center + T.linkMax)), ...pickPoints(type, rng) }
+            return { type, center, end: rnd(rng, center + T.linkMin, Math.min(z.centerMax, center + T.linkMax)), ...pickPoints(type, rng, level) }
         }
     }
-    return { ...click(pickCenter(from, rng)), ...pickPoints('click', rng) }
+    return { ...click(pickCenter(from, rng)), ...pickPoints('click', rng, level) }
 }
 
 /** The height to reach now. */
@@ -181,14 +189,14 @@ function setZone(S: State, extra: number) {
 function initZones(S: State, rng: Rng) {
     S.zone.prev = 0
     Object.assign(S.zone, click(rnd(rng, 0.45, 0.9)))
-    S.zone.next = pickZone(S.zone.end, rng)
+    S.zone.next = pickZone(S.zone.end, rng, S.level)
     setZone(S, CFG.zone.firstExtra)
 }
 
 function advanceZone(S: State, rng: Rng) {
     S.zone.prev = S.zone.type === 'click' ? S.zone.center : S.zone.end
     Object.assign(S.zone, plainPoints, S.zone.next)
-    S.zone.next = pickZone(S.zone.type === 'click' ? S.zone.center : S.zone.end, rng)
+    S.zone.next = pickZone(S.zone.type === 'click' ? S.zone.center : S.zone.end, rng, S.level)
     setZone(S, 0)
 }
 
@@ -249,33 +257,41 @@ function updateZone(S: State, wasSqueezed: boolean, ev: GameEvent[], dt: number)
 
 const addFloat = (S: State, text: string, good: boolean) => S.floats.push({ text, good, life: 0.9 })
 
-export function startRound(S: State, ev: GameEvent[], rng: Rng = Math.random) {
-    const r = CFG.round, k = CFG.kick
-    S.target = Math.min(r.targetMax, r.targetBase + r.targetPerLevel * S.level)
-    S.time = Math.max(r.timeMin, r.timeBase - r.timePerLevel * S.level)
-    S.timeLeft = S.time
-    S.milk = 0
-    S.agit = 0
-    S.flow = 0
-    S.jet = 0
-    S.phase = 'intro'
-    S.t = 0
-    S.combo = 0
-    S.kick = 0
-    S.kickHit = false
-    S.floats.length = 0
-    initZones(S, rng)
-    S.nextKick = Math.max(k.firstGapMin, (k.gapBase + rng() * k.gapRand) * (1 - k.gapLevelFactor * S.level)) + k.firstGapExtra
-    ev.push({ type: 'roundStart' })
-}
-
+/** A new endless game: full lives, level 0, no milk. */
 export function resetGame(S: State, rng: Rng = Math.random): GameEvent[] {
     const ev: GameEvent[] = []
-    S.level = 0
-    S.score = 0
-    S.lives = CFG.round.lives
-    startRound(S, ev, rng)
+    const k = CFG.kick
+    Object.assign(S, {
+        level: 0, elapsed: 0, score: 0, lives: CFG.endless.lives, milk: 0, agit: 0, flow: 0, jet: 0,
+        phase: 'intro', t: 0, combo: 0, kick: 0, kickHit: false,
+    })
+    S.floats.length = 0
+    initZones(S, rng)
+    S.nextKick = k.firstGapMin + k.firstGapExtra + rng() * k.gapRand
+    ev.push({ type: 'start' })
     return ev
+}
+
+/** How full the bucket looks (and how high the milk stream sounds): it fills over `bucketMilk`, then stays full. */
+export const bucketFill = (milk: number) => Math.min(1, Math.max(0, milk / CFG.endless.bucketMilk))
+
+/** The difficulty after `elapsed` seconds survived: one level every `levelTime`, up to `levelMax`. */
+export const levelAt = (elapsed: number) => Math.min(CFG.endless.levelMax, Math.floor(elapsed / CFG.endless.levelTime))
+
+/** A missed or failed zone: one life less, and the end of the game at zero. */
+function loseLife(S: State, ev: GameEvent[]) {
+    S.score = Math.round(S.milk * CFG.endless.pointsPerMilk)
+    S.lives--
+    S.shake = Math.max(S.shake, 0.5)
+    ev.push({ type: 'lifeLost', lives: S.lives })
+    if (S.lives > 0) return
+    S.lives = 0
+    S.best = Math.max(S.best, S.score)
+    S.bestTime = Math.max(S.bestTime, S.elapsed)
+    S.phase = 'over'
+    S.t = 0
+    S.kick = 0
+    ev.push({ type: 'lose' })
 }
 
 /** Advances the game by `dt` seconds and returns what happened (for sound and effects). */
@@ -300,9 +316,15 @@ export function update(S: State, c: Controls, dt: number, rng: Rng = Math.random
     let flow = 0
 
     if (S.phase === 'intro') {
-        if (S.t > CFG.round.introTime) { S.phase = 'play'; S.t = 0 }
+        if (S.t > CFG.endless.introTime) { S.phase = 'play'; S.t = 0 }
     } else if (S.phase === 'play') {
-        S.timeLeft -= dt
+        S.elapsed += dt
+        const level = levelAt(S.elapsed)
+        if (level > S.level) {
+            S.level = level
+            addFloat(S, 'FASTER!', true)
+            ev.push({ type: 'levelUp' })
+        }
         const d = S.pos - prev
         const mult = comboMultiplier(S.combo)
         const Zo = S.zone
@@ -324,6 +346,7 @@ export function update(S: State, c: Controls, dt: number, rng: Rng = Math.random
             S.combo = 0
             addFloat(S, pointKind(Zo) === 'hold' ? 'HOLD UNTIL FULL' : 'LET GO AT THE END', false)
             advanceZone(S, rng)
+            loseLife(S, ev)
         } else if (result === 'done') {
             const reward = Zo.type === 'slide' ? CFG.zoneTypes.slideReward : Zo.type === 'double' ? CFG.zoneTypes.doubleReward : 1
             const frac = Math.max(0, Zo.left / Zo.duration)
@@ -339,14 +362,15 @@ export function update(S: State, c: Controls, dt: number, rng: Rng = Math.random
             ev.push({ type: 'zoneMiss', lostCombo: S.combo > 0 })
             S.combo = 0
             S.agit = Math.min(A.cap + 0.05, S.agit + A.missAdd)
-            addFloat(S, 'COMBO LOST', false)
+            addFloat(S, 'MISSED', false)
             advanceZone(S, rng)
+            loseLife(S, ev)
         }
 
         // Hoof kicks: announced, then you must be released when it lands.
         S.nextKick -= dt
         // No hoof while you must stay pressed.
-        if (S.kick === 0 && S.nextKick <= 0 && !(Zo.type !== 'click' && Zo.stage === 1) && Zo.held === 0) {
+        if (S.phase === 'play' && S.kick === 0 && S.nextKick <= 0 && !(Zo.type !== 'click' && Zo.stage === 1) && Zo.held === 0) {
             S.kick = 1; S.kickT = K.warnTime
             ev.push({ type: 'kickWarn' })
         } else if (S.kick === 1) {
@@ -381,45 +405,7 @@ export function update(S: State, c: Controls, dt: number, rng: Rng = Math.random
             S.msgLife = 0.7
             ev.push({ type: 'tantrum' })
         }
-        if (S.milk >= S.target) {
-            S.milk = S.target
-            S.win = true
-            const pts = CFG.round.winPoints + Math.round(S.timeLeft * CFG.round.pointsPerSecondLeft)
-            S.score += pts
-            S.best = Math.max(S.best, S.score)
-            S.msg = '+' + pts
-            S.phase = 'result'
-            S.t = 0
-            ev.push({ type: 'win', points: pts })
-        } else if (S.timeLeft <= 0) {
-            S.timeLeft = 0
-            S.win = false
-            S.lives--
-            S.msg = 'TIME!'
-            S.phase = 'result'
-            S.t = 0
-            ev.push({ type: 'lose' })
-        }
-    } else if (S.phase === 'result') {
-        if (S.t > CFG.round.resultTime) {
-            if (S.lives <= 0) { S.phase = 'over'; S.t = 0 }
-            else {
-                S.phase = S.win ? 'hold' : 'rest'
-                S.holdTime = 0
-                S.t = 0
-            }
-        }
-    } else if (S.phase === 'hold') {
-        const H = CFG.hold
-        if (S.squeezed && Math.abs(S.pos - H.center) < H.half) S.holdTime += dt
-        else S.holdTime = Math.max(0, S.holdTime - dt * H.drain)
-        if (S.holdTime >= H.time) {
-            S.level++
-            ev.push({ type: 'holdDone' })
-            startRound(S, ev, rng)
-        }
-    } else if (S.phase === 'rest') {
-        if (S.t > CFG.round.restMin && isNeutral(S)) startRound(S, ev, rng)
+        S.score = Math.round(S.milk * CFG.endless.pointsPerMilk)
     }
 
     for (let i = S.floats.length - 1; i >= 0; i--) {
@@ -431,6 +417,3 @@ export function update(S: State, c: Controls, dt: number, rng: Rng = Math.random
     S.flow += (flow - S.flow) * Math.min(1, dt * 25)
     return ev
 }
-
-/** Ring back at the top and released: ready for the next round. */
-export const isNeutral = (S: State) => S.pos < 0.15 && S.press < 0.15

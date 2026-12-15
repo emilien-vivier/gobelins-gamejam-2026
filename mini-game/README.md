@@ -15,7 +15,9 @@ pnpm --filter @gob/mini-game build
 - A round target zone appears on the teat. Move the ring into it, then **press**, before it fills up. Pressing is only needed inside a zone, whatever the direction; arriving already pressed does not count. Each validated zone builds the combo (x0.25 per step, up to 6).
 - Milk comes from validated zones (and from going down during a slide). A missed zone loses the combo and makes the cow nervous.
 - A flashing "!" means a hoof is coming: be released when it lands, or lose 25% of the milk and the combo.
-- Fill the bucket before the timer ends. Three lives; each won round is shorter and needs more milk.
+- **Endless** (Émilien, 2026-12-15): no rounds and no round timer, you milk as long as you can. A missed zone (its time ran out) or a failed one (let go on the way, or before a hold was full) costs one of three lives; at zero the game is over. Score = milk collected × 10. The HUD shows the time survived, the level, the score, the lives and the combo; the end screen also keeps the best score and the longest time.
+- The difficulty goes up one level every 15 s survived (up to 20): smaller zones and less time to reach them (the existing `zone` per-level values), more frequent hoofs, more linked zones (their weights grow 10% per level) and more hold points (+0.02 per level, up to 0.6). Values in `CFG.endless` (GUI folder "gameplay · endless").
+- The bucket (hidden on the pink background) fills over 30 milk, then stays full; it is looks only.
 - The udder squashes and wobbles (damped springs) on every validated box, while milk flows, and when the cow is hurt. The player's hand follows the position and its fingers close when you squeeze.
 - A real controller connects through Web Serial (115200 baud, lines of numbers); the panel at the bottom left picks the channels and range. Same behaviour as the prototype.
 
@@ -47,7 +49,7 @@ The pink background's camera is close and wide like that file's, so the arm leav
 
 ## Zone storybook
 
-http://localhost:5177/storybook (`storybook.html`, `src/storybook.ts`) shows one zone kind at a time, again and again, with the game's own rules, scene and controller, but no round timer, hoof or nervous cow. Keys 1 to 8 pick the zone variant, R resets. It says why a try passed or failed, shows live position and pressure, and its sliders change that zone's values; "Copy changed values" lists them, ready to put in `src/config.ts` (nothing is saved). The zone's time limit is on, as in the game: the dot grows until the time runs out, then the try fails and the zone comes back. Untick "time limit" to take your time. Dev only: it is not in the build.
+http://localhost:5177/storybook (`storybook.html`, `src/storybook.ts`) shows one zone kind at a time, again and again, with the game's own rules, scene and controller, but no hoof, nervous cow, lives or rising difficulty. Keys 1 to 8 pick the zone variant, R resets. It says why a try passed or failed, shows live position and pressure, and its sliders change that zone's values; "Copy changed values" lists them, ready to put in `src/config.ts` (nothing is saved). The zone's time limit is on, as in the game: the dot grows until the time runs out, then the try fails and the zone comes back. Untick "time limit" to take your time. Dev only: it is not in the build.
 
 ## Target zones
 
@@ -63,11 +65,10 @@ Four kinds (Émilien's sketch, 2026-12-14); rules in `src/logic.ts`, values in t
 | Double click-hold | Press at the top point, stay pressed going down, hold the bottom point until done | a disc joined to a small hexagon |
 | Double hold-click | Hold the top point until done, stay pressed going down, then click again in the bottom point (let go inside it, press again) | a hexagon joined to a small disc |
 | Hold to hold | Hold the top point until done, stay pressed going down, hold the bottom point until done | two hexagons joined by a neck |
-| Between rounds | Stay pressed for 1.2 s to go from a won round to the next one; no time limit | a rounded hexagon, like a hold |
 
-Variants (Émilien, 2026-12-15): each point is a click or a hold (`holdPointChance`, 0.3, per point). A linked zone is played without letting go between its two points: letting go on the way, or before a hold is done, fails it (except for a hoof, which restarts it). Once a hold point is pressed, the zone's timer stops and only the hold counts. The storybook has all eight on keys 1 to 8. The hold between rounds looks and plays like a hold, without a time limit (its own values: "gameplay · hold").
+Variants (Émilien, 2026-12-15): each point is a click or a hold (`holdPointChance`, 0.3, per point). A linked zone is played without letting go between its two points: letting go on the way, or before a hold is done, fails it (except for a hoof, which restarts it). Once a hold point is pressed, the zone's timer stops and only the hold counts. The storybook has all eight on keys 1 to 8.
 
-Click, slide and double are drawn at random by weight (2, 1, 1); a weight of 0 removes a kind, handy to test one. No hoof is announced during a slide, and letting go for a hoof restarts the slide instead of failing it. After a lost round, the ring goes back up and released, as before.
+Click, slide and double are drawn at random by weight (2, 1, 1); a weight of 0 removes a kind, handy to test one. No hoof is announced during a slide, and letting go for a hoof restarts the slide instead of failing it.
 
 `src/zoneIcons.ts` draws each zone as a flat 2D icon (SVG over the canvas), from Émilien's icon sheet: pink `#FFB2C2` for the zone to do, lighter `#FFCCDD` for the next one, a see-through body (40%), a ring round it and a dot (80%) on the point to reach now. That dot (a hexagon for a hold) grows as its time runs out, until it fills its point (the time left to reach the spot); a hold's ring disappears evenly as it is held; a missed or failed zone shakes sideways as it fades out ("error shake" values in the GUI); a first point already done stays full; the ring gets thicker while the hand is in. Only the current zone shows ("show the next zone" brings the preview back). The ring's radius is the zone's height on screen, so it marks the limits that count. The rules still only use that height (`src/logic.ts`). Colours, opacities, ring widths and size are in "mini-game scene · zone icons".
 

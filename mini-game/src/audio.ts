@@ -44,16 +44,16 @@ export class Audio {
 
     play(e: GameEvent) {
         switch (e.type) {
-            case 'roundStart': this.blip(520, 0.12, 'square', 0.07); break
+            case 'start': this.blip(520, 0.12, 'square', 0.07); break
             case 'zoneStep': this.blip(320, 0.06, 'square', 0.05); break
-            case 'holdDone': this.blip(780, 0.15, 'square', 0.07); break
+            case 'levelUp': this.blip(780, 0.15, 'square', 0.07); break
             case 'zoneHit': this.blip(380 + e.combo * 70, 0.09, 'square', 0.07); break
             case 'zoneDirty':
             case 'zoneMiss': if (e.lostCombo) this.blip(140, 0.15, 'sawtooth'); break
             case 'kickWarn': this.blip(300, 0.12); break
             case 'kickLand': this.blip(90, 0.25, 'sawtooth', 0.12); break
             case 'tantrum': this.blip(110, 0.35, 'sawtooth', 0.12); break
-            case 'win': this.blip(660, 0.1); setTimeout(() => this.blip(880, 0.18), 90); break
+            case 'lifeLost': if (e.lives > 0) this.blip(200, 0.25, 'sawtooth', 0.09); break
             case 'lose': this.blip(150, 0.4, 'sawtooth', 0.1); break
         }
     }

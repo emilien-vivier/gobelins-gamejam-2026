@@ -1,13 +1,14 @@
 import { CFG } from './config'
-import { comboMultiplier, endHalf, isNeutral, pointKind, type State } from './logic'
+import { comboMultiplier, endHalf, pointKind, type State } from './logic'
 import type Scene from './scene'
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
+/** Seconds as m:ss. */
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 
 /** What to do now, next to the target zone. */
 export function zoneLabel(S: State): [string, string] {
     const press = '#b8860b', release = '#2b9a5b', Z = S.zone
-    if (S.phase === 'hold') return [`● HOLD FOR ROUND ${S.level + 2}`, press]
     const kind = pointKind(Z)
     if (!kind) return Math.abs(S.pos - Z.end) < endHalf(Z) ? ['LET GO', release] : ['↓ SLIDE, STAY PRESSED', press]
     if (kind === 'click' && Z.stage === 1 && S.squeezed) {
@@ -26,7 +27,7 @@ export function zoneLabel(S: State): [string, string] {
 // DOM overlay: bars, counters, floating messages and the title / result screens.
 export class Hud {
     private el = {
-        timeBar: $('timeBar'), round: $('round'), score: $('score'), lives: $('lives'), combo: $('combo'),
+        time: $('time'), score: $('score'), lives: $('lives'), combo: $('combo'),
         agit: $('agitFill'), center: $('center'), label: $('zoneLabel'), floats: $('floats'),
         warn: $('warn'), kick: $('kick'), msg: $('msg'),
     }
@@ -34,19 +35,16 @@ export class Hud {
 
     update(S: State, scene: Scene) {
         const e = this.el
-        const tp = S.phase === 'play' || S.phase === 'result' ? S.timeLeft / S.time : S.phase === 'intro' ? 1 : 0
-        e.timeBar.style.width = tp * 100 + '%'
-        e.timeBar.style.background = tp < 0.3 ? '#ff5a4f' : '#ffc83d'
-        e.round.textContent = 'ROUND ' + (S.level + 1)
+        e.time.textContent = clock(S.elapsed) + ' · LEVEL ' + (S.level + 1)
         e.score.textContent = 'SCORE ' + S.score
-        e.lives.textContent = '♥'.repeat(Math.max(0, S.lives)) + '♡'.repeat(Math.max(0, CFG.round.lives - S.lives))
+        e.lives.textContent = '♥'.repeat(Math.max(0, S.lives)) + '♡'.repeat(Math.max(0, CFG.endless.lives - S.lives))
         e.combo.textContent = 'COMBO ' + S.combo + '  ×' + comboMultiplier(S.combo).toFixed(2)
         e.combo.style.color = S.combo > 0 ? '#2b9a5b' : '#6b6a73'
         e.agit.style.width = Math.max(7, 100 * Math.min(1, S.agit)) + '%'
         e.agit.style.background = S.agit > 0.7 ? '#ff5a4f' : '#f2a7b4'
 
         // label of the target box
-        const showZone = S.phase === 'play' || S.phase === 'intro' || S.phase === 'hold'
+        const showZone = S.phase === 'play' || S.phase === 'intro'
         e.label.hidden = !showZone
         if (showZone) {
             const p = scene.zoneScreen(S)
@@ -77,21 +75,15 @@ export class Hud {
             case 'idle':
             case 'over':
                 return `<h1>${S.phase === 'idle' ? 'MILKING' : 'END OF MILKING'}</h1>` +
-                    (S.phase === 'over' ? `<p class="big">Score ${S.score} · best ${S.best}</p>` : '') +
+                    (S.phase === 'over' ? `<p class="big">Score ${S.score} · ${clock(S.elapsed)} · best ${S.best} · longest ${clock(S.bestTime)}</p>` : '') +
                     `<p class="cta">Click to ${S.phase === 'idle' ? 'start' : 'play again'}</p>` +
                     `<p class="hint">Mouse = controller: height = hand position, held click (or Space) = pressure</p>` +
-                    `<p class="hint">Move the hand into the zone, then press, before it fills up. Never press outside a zone. A clean run builds a combo.</p>` +
-                    `<p class="hint">Zone with a tail: press on it, slide down, let go at the end. Two linked zones: press in both. Wide zone: stay pressed.</p>` +
+                    `<p class="hint">Milk as long as you can: a missed zone costs a heart, and it gets faster the longer you last.</p>` +
+                    `<p class="hint">Move the hand into the zone, then press, before the dot fills it. Never press outside a zone. A clean run builds a combo.</p>` +
+                    `<p class="hint">Zone with a tail: press on it, slide down, let go at the end. Two linked zones: press the first, slide down still pressed, then do the second. Hexagon: stay pressed until it is full.</p>` +
                     `<p class="hint">When "!" flashes, a hoof is coming: be released when it lands.</p>`
             case 'intro':
                 return `<h1 class="pop">MILK!</h1><p class="big">Press only inside the zones</p>`
-            case 'result':
-                return `<h1 style="color:${S.win ? '#2b9a5b' : '#ff5a4f'}">${S.win ? 'WELL MILKED!' : 'MISSED'}</h1><p class="big">${S.msg}</p>`
-            case 'rest': {
-                const ok = isNeutral(S)
-                return `<div class="rest"><p class="big" style="color:${ok ? '#2b9a5b' : '#2b2a33'}">${ok ? 'Ready…' : 'Bring the ring up and release'}</p>` +
-                    `<p class="hint">Round ${S.level + 1} · target ${S.target.toFixed(1)} · ${S.time.toFixed(1)} s</p></div>`
-            }
             default:
                 return ''
         }

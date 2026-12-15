@@ -1,19 +1,17 @@
 // Every gameplay tuning value lives here (rule C6). The debug GUI edits these objects live (C7).
 // Positions are 0..1 along the teat (0 = top, 1 = tip); times are seconds.
 export const CFG = {
-    round: {
-        targetBase: 7, // milk needed in round 1
-        targetPerLevel: 0.9,
-        targetMax: 16,
-        timeBase: 7, // seconds to fill the bucket in round 1
-        timePerLevel: 0.25,
-        timeMin: 5.5,
+    // Endless mode (Émilien, 2026-12-15): no rounds and no round timer, play as long as you can.
+    endless: {
+        lives: 3, // a missed or failed zone costs one
         introTime: 0.6,
-        resultTime: 0.9,
-        restMin: 1.6, // the ring must go back up and be released before the next round
-        lives: 3,
-        winPoints: 100,
-        pointsPerSecondLeft: 20,
+        levelTime: 15, // seconds survived per difficulty level
+        levelMax: 20,
+        holdChancePerLevel: 0.02, // hold points get more frequent ...
+        holdChanceMax: 0.6, // ... up to these odds
+        linkedWeightPerLevel: 0.1, // slide and double weights grow by this much per level
+        pointsPerMilk: 10, // score = milk collected x this
+        bucketMilk: 30, // milk that fills the bucket (looks and sound only)
     },
     input: {
         posRate: 45, // smoothing speeds (per second) of ring position and pressure
@@ -76,13 +74,6 @@ export const CFG = {
         holdPointChance: 0.3, // odds that a point is a hold instead of a click
         holdPointTime: 0.6, // seconds to stay pressed in a hold point; the zone's timer stops meanwhile
         holdPointDrain: 1.5, // how fast a hold point's progress goes back down when let go or out
-    },
-    // Hold zone: stay pressed in it to go from a won round to the next difficulty.
-    hold: {
-        time: 1.2, // seconds to stay pressed
-        center: 0.18,
-        half: 0.14,
-        drain: 1.5, // how fast the progress goes back down when let go
     },
     kick: {
         gapBase: 1.8,

@@ -16,7 +16,7 @@ import StudioBackdrop from './studio'
 import RiggedHand from './riggedHand'
 import ZoneIcons, { type Point } from './zoneIcons'
 import { CFG } from './config'
-import { zoneAim, type GameEvent, type State } from './logic'
+import { bucketFill, zoneAim, type GameEvent, type State } from './logic'
 
 // The .glb stay in models/production/ (their single home), as in the game.
 import cowUrl from '../../models/production/characters/CH_Cow_A.glb?url'
@@ -29,7 +29,6 @@ import handUrl from '../../models/production/characters/CH_Hand_A.glb?url'
 import fenceUrl from '../../models/production/props/PR_Fence_A.glb?url'
 import houseUrl from '../../models/production/environment/EN_House_A.glb?url'
 
-const clamp01 = (x: number) => Math.max(0, Math.min(1, x))
 
 /** A loaded asset with its plastic look (the same code and look files as the game). */
 interface Piece {
@@ -364,7 +363,7 @@ export default class Scene {
 
     /** Screen position (px) of the current target zone's edge, for its label: on the left, as the arm is on the right. */
     zoneScreen(S: State): { x: number; y: number } {
-        const y = this.ringRigY(S.phase === 'hold' ? CFG.hold.center : zoneAim(S.zone))
+        const y = this.ringRigY(zoneAim(S.zone))
         const p = this.toScreen(this.toWorld(0, y, 0))
         return { x: p.x - this.iconAt.radius, y: p.y }
     }
@@ -375,8 +374,8 @@ export default class Scene {
             if (e.type === 'zoneHit') { this.udder.kick(e.perfect ? this.udder.perfectKick : this.udder.hitKick); this.punch = Math.max(this.punch, e.perfect ? 0.8 : 0.5) }
             else if (e.type === 'kickLand') { this.udder.kick(this.udder.hitKick); this.punch = 1.2 }
             else if (e.type === 'kickHit' || e.type === 'tantrum') { this.udder.kick(this.udder.hoofKick); this.punch = 1.6 }
-            else if (e.type === 'holdDone') this.punch = 1
-            else if (e.type === 'win') this.punch = 1
+            else if (e.type === 'levelUp') this.punch = 1
+            else if (e.type === 'lifeLost') this.punch = Math.max(this.punch, 1.2)
         }
         this.punch = Math.max(0, this.punch - dt * 5)
         this.setCamera(S.shake)
@@ -423,7 +422,7 @@ export default class Scene {
         this.updateZone(S)
 
         // milk
-        const fill = clamp01(S.milk / S.target)
+        const fill = bucketFill(S.milk)
         const b = this.bucketInner
         this.milk.visible = fill > 0.001
         this.milk.scale.y = Math.max(0.001, fill * (b.top - b.bottom))
@@ -476,15 +475,8 @@ export default class Scene {
     }
 
     private updateZone(S: State) {
-        const Z = S.zone, hold = S.phase === 'hold', show = S.phase === 'play' || S.phase === 'intro' || hold
+        const Z = S.zone, show = S.phase === 'play' || S.phase === 'intro'
         if (!show) { this.icons.hide(); return }
-        if (hold) {
-            const H = CFG.hold, at = this.onTeat(H.center), radius = this.iconRadius(H.center, H.half)
-            this.iconAt = { ...at, radius }
-            // Same look as a hold point, without a time limit: its ring disappears as it is held.
-            this.icons.update({ kind: 'hold', at, radius, stage: 0, fill: 0, held: S.holdTime / H.time, inside: Math.abs(S.pos - H.center) < H.half }, null)
-            return
-        }
         const frac = S.phase === 'play' ? Math.max(0, Z.left / Z.duration) : 1
         const at = this.onTeat(Z.center), radius = this.iconRadius(Z.center, Z.half)
         this.iconAt = { ...at, radius }
