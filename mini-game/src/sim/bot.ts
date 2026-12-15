@@ -139,7 +139,9 @@ export class Bot {
         if (this.stuck < 0.2 + this.skill.reaction * 0.5) return
         this.stuck = 0
         this.setAim(Z, 0.4)
-        if (pointKind(Z) === 'click' && Z.type === 'click') { this.press = 0; this.clickLeft = 0 }
+        // Nothing happens: let go, so the next press is a new one (a point only counts a new press,
+        // e.g. after staying pressed through a hoof). Not on the way down, where letting go fails.
+        if (Z.stage === 0) { this.press = 0; this.clickLeft = 0 }
     }
 
     private out(): Controls {

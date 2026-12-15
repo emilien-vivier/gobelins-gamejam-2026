@@ -96,6 +96,9 @@ def assign_sessions(players: list[dict]) -> None:
 def clean(paths: list[str]) -> tuple[list[dict], dict]:
     """The games to analyse, and a summary of what was left out."""
     games, dropped, notes = read(paths)
+    for g in games:  # tests/mini-game/play.py plays in the browser as player "pybot-<profile>": a bot
+        if str(g.get("player") or "").startswith("pybot-"):
+            g["source"], g["bot"] = "bot", "py-" + g["player"][6:]
     seen, unique = set(), []
     for g in games:
         key = (g.get("source"), g.get("bot"), g.get("seed"), g["date"], g["survived"], g["score"])
