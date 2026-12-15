@@ -1,5 +1,5 @@
 import { CFG } from './config'
-import { comboMultiplier, endHalf, pointKind, type State } from './logic'
+import { comboMultiplier, endHalf, pointKind, TUTORIAL, type State } from './logic'
 import type Scene from './scene'
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
@@ -29,7 +29,7 @@ export function zoneLabel(S: State): [string, string] {
 export class Hud {
     private el = {
         time: $('time'), score: $('score'), lives: $('lives'), combo: $('combo'),
-        agit: $('agitFill'), last: $('last'), label: $('zoneLabel'), floats: $('floats'),
+        agit: $('agitFill'), last: $('last'), tutorial: $('tutorial'), label: $('zoneLabel'), floats: $('floats'),
         warn: $('warn'), kick: $('kick'), msg: $('msg'),
     }
     /** One discrete line about the last game (score, time, where its log went), instead of an end screen. */
@@ -46,7 +46,7 @@ export class Hud {
         e.agit.style.background = S.agit > 0.7 ? '#ff5a4f' : '#f2a7b4'
 
         // label of the target box
-        const showZone = S.phase === 'play' || S.phase === 'intro'
+        const showZone = S.phase === 'play' || S.phase === 'intro' || S.phase === 'tutorial'
         e.label.hidden = !showZone
         if (showZone) {
             const p = scene.zoneScreen(S)
@@ -67,5 +67,9 @@ export class Hud {
         e.kick.hidden = !(S.phase === 'play' && S.kick === 2)
 
         e.last.textContent = this.lastGame
+        // The tutorial's step, at the top: what this move is called, and how many are left.
+        const step = TUTORIAL[S.tutorial]
+        e.tutorial.hidden = S.phase !== 'tutorial' || !step
+        if (step) e.tutorial.textContent = `Try each move once · ${S.tutorial + 1}/${TUTORIAL.length} · ${step.name}`
     }
 }

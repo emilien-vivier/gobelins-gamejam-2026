@@ -5,7 +5,7 @@ import { CFG } from './config'
 
 // Endless (Émilien, 2026-12-15): no rounds and no round timer, play as long as you can. A missed or
 // failed zone costs a life; the game is over when none is left.
-export type Phase = 'idle' | 'intro' | 'play' | 'over'
+export type Phase = 'idle' | 'tutorial' | 'intro' | 'play' | 'over'
 export type KickPhase = 0 | 1 | 2 // 0 none, 1 warning, 2 the hoof lands
 
 /**
@@ -36,6 +36,7 @@ export type GameEvent =
     | { type: 'tantrum' }
     | { type: 'lifeLost'; lives: number }
     | { type: 'lose' } // no life left: game over
+    | { type: 'tutorialDone' } // every variant was shown and done once
 
 export interface ZoneSpec {
     type: ZoneType
@@ -85,6 +86,7 @@ export interface State {
     squeezed: boolean // pressed or not, with a margin so a noisy sensor cannot flicker
     floats: Float[]
     zone: Zone
+    tutorial: number // the tutorial's step: the variant shown now
     // smoothed controller
     pos: number
     press: number
@@ -104,7 +106,7 @@ export function createState(): State {
     return {
         phase: 'idle', t: 0, level: 0, elapsed: 0, score: 0, best: 0, bestTime: 0, lives: CFG.endless.lives,
         milk: 0, agit: 0, shake: 0, msg: '', msgLife: 0, flow: 0, jet: 0, combo: 0,
-        kick: 0, kickT: 0, nextKick: 2, kickHit: false, squeezed: false, floats: [],
+        kick: 0, kickT: 0, nextKick: 2, kickHit: false, squeezed: false, floats: [], tutorial: 0,
         zone: { type: 'click', center: 0.7, end: 0.7, stage: 0, prev: 0, next: { type: 'click', center: 0.3, end: 0.3 }, half: 0.1, duration: 1.2, left: 1.2, held: 0, first: 'click', second: 'click' },
         pos: 0, press: 0, vel: 0,
     }
@@ -259,6 +261,31 @@ function updateZone(S: State, wasSqueezed: boolean, ev: GameEvent[], dt: number)
 
 const addFloat = (S: State, text: string, good: boolean) => S.floats.push({ text, good, life: 0.9 })
 
+/**
+ * The tutorial (Émilien, 2026-12-15): before the first game, each variant comes once, in this
+ * order, with no time limit, no hoof and no life to lose. A failed try shakes and comes back.
+ */
+export const TUTORIAL: { name: string; spec: ZoneSpec }[] = [
+    { name: 'Click', spec: { type: 'click', center: 0.5, end: 0.5, first: 'click' } },
+    { name: 'Hold', spec: { type: 'click', center: 0.45, end: 0.45, first: 'hold' } },
+    { name: 'Slide', spec: { type: 'slide', center: 0.25, end: 0.7, first: 'click' } },
+    { name: 'Hold, then slide', spec: { type: 'slide', center: 0.25, end: 0.7, first: 'hold' } },
+    { name: 'Click, slide, hold', spec: { type: 'double', center: 0.25, end: 0.7, first: 'click', second: 'hold' } },
+    { name: 'Hold, slide, hold', spec: { type: 'double', center: 0.25, end: 0.7, first: 'hold', second: 'hold' } },
+]
+
+export function startTutorial(S: State) {
+    Object.assign(S, { phase: 'tutorial', tutorial: 0, milk: 0, combo: 0, agit: 0, jet: 0, kick: 0, level: 0, elapsed: 0, score: 0, lives: CFG.endless.lives })
+    S.floats.length = 0
+    tutorialZone(S)
+}
+
+function tutorialZone(S: State) {
+    S.zone.prev = 0
+    Object.assign(S.zone, plainPoints, TUTORIAL[S.tutorial].spec)
+    setZone(S, 0)
+}
+
 /** A new endless game: full lives, level 0, no milk. */
 export function resetGame(S: State, rng: Rng = Math.random): GameEvent[] {
     const ev: GameEvent[] = []
@@ -319,6 +346,20 @@ export function update(S: State, c: Controls, dt: number, rng: Rng = Math.random
 
     if (S.phase === 'intro') {
         if (S.t > CFG.endless.introTime) { S.phase = 'play'; S.t = 0 }
+    } else if (S.phase === 'tutorial') {
+        // No timer, hoof or life here: only the gesture counts, as many tries as needed.
+        const result = updateZone(S, wasSqueezed, ev, dt)
+        if (result === 'failed') {
+            ev.push({ type: 'zoneDirty', lostCombo: false })
+            addFloat(S, 'TRY AGAIN', false)
+            tutorialZone(S)
+        } else if (result === 'done') {
+            ev.push({ type: 'zoneHit', perfect: false, combo: 0 })
+            addFloat(S, 'WELL DONE', true)
+            S.jet = M.jetTime
+            if (++S.tutorial >= TUTORIAL.length) ev.push({ type: 'tutorialDone' })
+            else tutorialZone(S)
+        }
     } else if (S.phase === 'play') {
         S.elapsed += dt
         const level = levelAt(S.elapsed)

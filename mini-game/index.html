@@ -11,6 +11,7 @@ canvas{display:block;width:100vw;height:100vh;cursor:ns-resize;user-select:none;
 .hud{position:fixed;pointer-events:none;font-weight:800}
 #stats{left:16px;top:24px;font-size:18px;line-height:26px}
 #lives{color:#ff5a4f;font-size:20px}
+#tutorial{left:50%;top:56px;transform:translateX(-50%);font-size:22px;font-weight:900;color:#2b2a33;text-shadow:0 0 4px #fffdf7,0 0 8px #fffdf7;white-space:nowrap}
 #paused{left:50%;top:18px;transform:translateX(-50%);font-size:20px;font-weight:900;letter-spacing:.08em;background:rgba(43,42,51,.75);color:#fffdf7;padding:6px 14px;border-radius:10px}
 #last{font-size:13px;font-weight:600;color:#6b6a73;line-height:18px;max-width:46vw}
 #agit{right:16px;top:20px;width:180px;text-align:center;font-size:12px;font-weight:700}
@@ -38,6 +39,7 @@ canvas{display:block;width:100vw;height:100vh;cursor:ns-resize;user-select:none;
 <div class="hud" id="stats"><div id="time"></div><div id="score"></div><div id="lives"></div><div id="combo"></div><div id="last"></div></div>
 <div class="hud" id="agit">NERVOUS COW<div id="agitBar"><div id="agitFill"></div></div></div>
 <div class="hud" id="zoneLabel" hidden></div>
+<div class="hud" id="tutorial" hidden></div>
 <div class="hud" id="paused" hidden>PAUSE · P to resume</div>
 <div class="hud" id="floats"></div>
 <div class="hud" id="msg"></div>

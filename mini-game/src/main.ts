@@ -4,7 +4,7 @@ import { GameLog, type GameRecord } from './gameLog'
 import { CFG } from './config'
 import { Hud } from './hud'
 import { Input } from './input'
-import { bucketFill, createState, resetGame, update, type GameEvent } from './logic'
+import { bucketFill, createState, resetGame, startTutorial, update, type GameEvent } from './logic'
 import Scene from './scene'
 
 const canvas = document.getElementById('c') as HTMLCanvasElement
@@ -96,6 +96,21 @@ addEventListener('keydown', (e) => {
     if (e.key.toLowerCase() === 'p' && !(e.target instanceof HTMLInputElement)) setPaused(!pause.on)
 })
 
+// Tutorial (Émilien, 2026-12-15): each move once before the first game in this browser; T replays it.
+const TUTORIAL_SEEN = 'mini-game-tutorial-seen'
+const tutorialOptions = {
+    firstLaunch: localStorage.getItem('mini-game-tutorial-off') !== '1',
+    replay: () => startTutorial(S),
+    skip: () => { if (S.phase === 'tutorial') { localStorage.setItem(TUTORIAL_SEEN, '1'); newGame() } },
+}
+const tut = gui.addFolder('tutorial').close()
+tut.add(tutorialOptions, 'firstLaunch').name('on first launch').onChange((v: boolean) => localStorage.setItem('mini-game-tutorial-off', v ? '0' : '1'))
+tut.add(tutorialOptions, 'replay').name('replay (T)')
+tut.add(tutorialOptions, 'skip').name('skip')
+addEventListener('keydown', (e) => {
+    if (e.key.toLowerCase() === 't' && !(e.target instanceof HTMLInputElement)) startTutorial(S)
+})
+
 let last = performance.now()
 function frame(now: number) {
     const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000))
@@ -107,9 +122,16 @@ function frame(now: number) {
         requestAnimationFrame(frame)
         return
     }
+    const tutorial = S.phase === 'tutorial'
     const events: GameEvent[] = update(S, input.sample(), dt)
     for (const e of events) audio.play(e)
-    log.record(S, events)
+    if (tutorial) {
+        // The tutorial is never logged; once every move is done, the first game starts.
+        if (events.some((e) => e.type === 'tutorialDone')) {
+            localStorage.setItem(TUTORIAL_SEEN, '1')
+            newGame()
+        }
+    } else log.record(S, events)
     if (events.some((e) => e.type === 'lose')) {
         // A game with no zone done was nobody playing (it restarts on its own): not logged.
         const game = log.finish(S)
@@ -126,6 +148,7 @@ if (import.meta.env.DEV) Object.assign(window, { __mg: { scene, S } })
 
 void scene.init().then(() => {
     scene.addGui(gui)
-    newGame()
+    if (tutorialOptions.firstLaunch && !localStorage.getItem(TUTORIAL_SEEN)) startTutorial(S)
+    else newGame()
     requestAnimationFrame(frame)
 })

@@ -60,7 +60,7 @@ export class Bot {
 
     /** The controller values for the next update. */
     controls(S: State, dt: number): Controls {
-        if (S.phase !== 'play' && S.phase !== 'intro') return { pos: 0, press: 0, serial: false }
+        if (S.phase !== 'play' && S.phase !== 'intro' && S.phase !== 'tutorial') return { pos: 0, press: 0, serial: false }
         const k = this.skill, Z = S.zone
         const key = `${this.zoneId}:${Z.stage}`
         if (key !== this.aimKey) {

@@ -475,7 +475,7 @@ export default class Scene {
     }
 
     private updateZone(S: State) {
-        const Z = S.zone, show = S.phase === 'play' || S.phase === 'intro'
+        const Z = S.zone, show = S.phase === 'play' || S.phase === 'intro' || S.phase === 'tutorial'
         if (!show) { this.icons.hide(); return }
         const frac = S.phase === 'play' ? Math.max(0, Z.left / Z.duration) : 1
         const at = this.onTeat(Z.center), radius = this.iconRadius(Z.center, Z.half)

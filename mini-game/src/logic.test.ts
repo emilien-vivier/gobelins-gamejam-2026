@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { createState, holdChance, levelAt, pickCenter, pickZone, resetGame, update, comboMultiplier, type State } from './logic'
+import { createState, holdChance, levelAt, pickCenter, pickZone, resetGame, startTutorial, TUTORIAL, update, comboMultiplier, type State } from './logic'
+import { Bot, SKILLS, seeded } from './sim/bot'
 
 const DT = 1 / 60
 
@@ -353,5 +354,42 @@ describe('hold points', () => {
             seen.add(`${z.type} ${z.first}${z.type === 'double' ? '-' + z.second : ''}`)
         }
         expect([...seen].sort()).toEqual(['click click', 'click hold', 'double click-hold', 'double hold-hold', 'slide click', 'slide hold'])
+    })
+})
+
+describe('tutorial', () => {
+    it('shows the six moves in order, without time limit or lives', () => {
+        const S = createState()
+        startTutorial(S)
+        expect(S.phase).toBe('tutorial')
+        expect(TUTORIAL.map((t) => t.name)).toEqual(['Click', 'Hold', 'Slide', 'Hold, then slide', 'Click, slide, hold', 'Hold, slide, hold'])
+        expect(run(S, 600, 0.5, 0)).toEqual([]) // 10 s waiting: no miss
+        expect(S.lives).toBe(3)
+        expect(run(S, 1, 0.5, 1)).toEqual(['zoneHit'])
+        expect(S.tutorial).toBe(1)
+    })
+    it('a failed move comes back, at no cost', () => {
+        const S = createState()
+        startTutorial(S)
+        S.tutorial = 2 // the slide
+        Object.assign(S.zone, TUTORIAL[2].spec)
+        S.pos = 0.25
+        run(S, 5, 0.25, 0)
+        run(S, 5, 0.25, 1)
+        expect(run(S, 5, 0.4, 0)).toEqual(['zoneDirty']) // let go on the way
+        expect([S.tutorial, S.zone.stage, S.lives]).toEqual([2, 0, 3])
+    })
+    it('an expert bot gets through it, then it says so once', () => {
+        const S = createState(), bot = new Bot(SKILLS.expert, seeded(5))
+        startTutorial(S)
+        bot.events([{ type: 'start' }])
+        const seen: string[] = []
+        for (let i = 0; i < 60 * 30 && !seen.includes('tutorialDone'); i++) {
+            const ev = update(S, bot.controls(S, DT), DT, () => 0.5)
+            bot.events(ev)
+            seen.push(...ev.map((e) => e.type))
+        }
+        expect(seen.filter((e) => e === 'zoneHit')).toHaveLength(6)
+        expect(seen.filter((e) => e === 'tutorialDone')).toHaveLength(1)
     })
 })
