@@ -272,14 +272,14 @@ describe('hold points', () => {
         run(S, 60, 0.7, 1)
         expect(run(S, 20, 0.7, 0)).toEqual(['zoneHit'])
     })
-    it('a double click then hold: the second point needs a new press, held', () => {
+    it('a double click then hold is a slide that ends in a hold: no new press', () => {
         const S = playing()
         Object.assign(S.zone, { type: 'double', first: 'click', second: 'hold', center: 0.3, end: 0.7 })
         S.pos = 0.3
         expect(run(S, 10, 0.3, 1)).toEqual(['zoneStep'])
-        expect(run(S, 60, 0.7, 1)).toEqual([]) // still pressed from the first point
-        run(S, 20, 0.7, 0)
-        expect(run(S, 48, 0.7, 1)).toEqual(['zoneHit'])
+        expect(run(S, 20, 0.7, 1)).toEqual([]) // slid down, still pressed: the hold has started
+        expect(S.zone.held).toBeGreaterThan(0)
+        expect(run(S, 40, 0.7, 1)).toEqual(['zoneHit'])
     })
     it('a double never links two holds', () => {
         let seed = 7

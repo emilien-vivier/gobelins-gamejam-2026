@@ -11,7 +11,11 @@ export function zoneLabel(S: State): [string, string] {
     if (Z.type === 'slide' && Z.stage === 1) {
         return Math.abs(S.pos - Z.end) < Z.half * CFG.zoneTypes.slideEndTolerance ? ['LET GO', release] : ['↓ SLIDE, STAY PRESSED', press]
     }
-    if (pointKind(Z) === 'hold') return Z.held > 0 ? ['STAY PRESSED', press] : [(Z.type === 'double' ? `${Z.stage + 1}/2 ` : '') + '● PRESS AND HOLD', press]
+    if (pointKind(Z) === 'hold') {
+        if (Z.held > 0) return ['STAY PRESSED', press]
+        if (Z.type === 'double' && Z.stage === 1) return ['↓ SLIDE, THEN HOLD', press]
+        return [(Z.type === 'double' ? `${Z.stage + 1}/2 ` : '') + '● PRESS AND HOLD', press]
+    }
     // Still pressed from before: it has to be a new press, inside the zone.
     if (S.squeezed) return ['LET GO', release]
     return [(Z.type === 'double' ? `${Z.stage + 1}/2 ` : '') + '● PRESS', press]

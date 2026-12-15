@@ -61,7 +61,7 @@ Four kinds (Émilien's sketch, 2026-12-14); rules in `src/logic.ts`, values in t
 | Hold point | Press inside it, then stay pressed there for 0.6 s (`holdPointTime`); it drains back when let go | a rounded hexagon, filling from below as you hold |
 | Between rounds | Stay pressed for 1.2 s to go from a won round to the next one; no time limit | a rounded hexagon, its dot growing as you hold |
 
-Variants (Émilien, 2026-12-15): each point is a click or a hold, so the zones are click, hold, slide click, slide hold, double click-click, double click-hold and double hold-click (never two holds). A point is a hold with odds `holdPointChance` (0.3), and each hold point adds `holdPointTime` to the zone's time. All seven, plus the hold between rounds, are in the storybook (keys 1 to 8).
+Variants (Émilien, 2026-12-15): each point is a click or a hold. In a double click-hold there is no second press: you slide down from the first point, still pressed, and hold at the second. The zones are click, hold, slide click, slide hold, double click-click, double click-hold and double hold-click (never two holds). A point is a hold with odds `holdPointChance` (0.3), and each hold point adds `holdPointTime` to the zone's time. All seven, plus the hold between rounds, are in the storybook (keys 1 to 8).
 
 Click, slide and double are drawn at random by weight (2, 1, 1); a weight of 0 removes a kind, handy to test one. No hoof is announced during a slide, and letting go for a hoof restarts the slide instead of failing it. After a lost round, the ring goes back up and released, as before.
 

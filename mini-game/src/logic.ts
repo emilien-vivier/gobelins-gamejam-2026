@@ -15,7 +15,8 @@ export type ZoneType = 'click' | 'slide' | 'double'
 
 /**
  * What one point of a zone asks (Émilien's variants, 2026-12-15). click: a new press inside it.
- * hold: a new press inside it, then stay pressed there for CFG.zoneTypes.holdPointTime.
+ * hold: a new press inside it, then stay pressed there for CFG.zoneTypes.holdPointTime. A double's
+ * second hold is reached by sliding down from the first point, still pressed, without a new press.
  * A zone of type click is one point; a slide starts from one; a double links two (not two holds).
  */
 export type PointKind = 'click' | 'hold'
@@ -213,7 +214,9 @@ function updateZone(S: State, wasSqueezed: boolean, ev: GameEvent[], dt: number)
         if (kind === 'click') reached = pressedIn && S.kick !== 2 && (Z.type !== 'slide' || S.kick === 0)
         else {
             // A hold starts with a new press inside, then counts while pressed there; it drains when let go.
-            if (S.squeezed && inside && S.kick !== 2 && (Z.held > 0 || pressedIn)) Z.held += dt
+            // The hold at the end of a double is reached by sliding, still pressed (Émilien): no new press.
+            const slidIn = Z.type === 'double' && Z.stage === 1
+            if (S.squeezed && inside && S.kick !== 2 && (Z.held > 0 || pressedIn || slidIn)) Z.held += dt
             else Z.held = Math.max(0, Z.held - dt * T.holdPointDrain)
             reached = Z.held >= T.holdPointTime
         }

@@ -21,7 +21,7 @@ const stories = {
     'slide-click': { name: 'Slide click', type: 'slide', how: 'Press in the top zone, stay pressed going down, let go at the end of the tail.' },
     'slide-hold': { name: 'Slide hold', type: 'slide', first: 'hold', how: 'Press and hold in the top zone until it is full, then stay pressed going down and let go at the end of the tail.' },
     'double-click-click': { name: 'Double click, click', type: 'double', how: 'Press in the top zone, let go, then press in the bottom one.' },
-    'double-click-hold': { name: 'Double click, hold', type: 'double', second: 'hold', how: 'Press in the top zone, let go, then press and hold in the bottom one until it is full.' },
+    'double-click-hold': { name: 'Double click, hold', type: 'double', second: 'hold', how: 'Press in the top zone, stay pressed going down, then hold in the bottom one until it is full.' },
     'double-hold-click': { name: 'Double hold, click', type: 'double', first: 'hold', how: 'Press and hold in the top zone until it is full, let go, then press in the bottom one.' },
     'round-hold': { name: 'Between rounds', how: 'The hold between two rounds: press in the zone and stay pressed until it is full.' },
 } satisfies Record<string, StoryDef>
