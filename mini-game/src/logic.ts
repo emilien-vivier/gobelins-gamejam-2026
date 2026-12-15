@@ -276,15 +276,19 @@ export function resetGame(S: State, rng: Rng = Math.random): GameEvent[] {
     return ev
 }
 
-/** Advances the game by `dt` seconds and returns what happened (for sound and effects). */
-export function update(S: State, c: Controls, dt: number, rng: Rng = Math.random): GameEvent[] {
+/**
+ * Advances the game by `dt` seconds and returns what happened (for sound and effects).
+ * `inputDt` (real time, defaults to `dt`) drives the hand's smoothing, so a slow motion that slows
+ * the rules (`dt`) leaves the hand as quick as ever.
+ */
+export function update(S: State, c: Controls, dt: number, rng: Rng = Math.random, inputDt = dt): GameEvent[] {
     const ev: GameEvent[] = []
     const I = CFG.input, M = CFG.milk, A = CFG.agitation, Z = CFG.zone, K = CFG.kick
     const prev = S.pos
-    S.pos += (c.pos - S.pos) * Math.min(1, dt * I.posRate)
+    S.pos += (c.pos - S.pos) * Math.min(1, inputDt * I.posRate)
     const rate = c.serial ? I.pressRateSerial : c.press > 0 ? I.pressRateDown : I.pressRateUp
-    S.press += (c.press - S.press) * Math.min(1, dt * rate)
-    S.vel += ((S.pos - prev) / dt - S.vel) * Math.min(1, dt * I.velRate)
+    S.press += (c.press - S.press) * Math.min(1, inputDt * rate)
+    S.vel += ((S.pos - prev) / inputDt - S.vel) * Math.min(1, inputDt * I.velRate)
     const q = S.press, vs = S.vel
     const wasSqueezed = S.squeezed
     // Pressed or not follows the controller itself, not the smoothed pressure: the smoothing made a

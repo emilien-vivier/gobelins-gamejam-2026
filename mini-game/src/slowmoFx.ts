@@ -11,8 +11,8 @@ const CORNER = Math.SQRT1_2
 
 /**
  * Slow motion that reads as "heightened senses", not "everything is slow" (prototype, storybook only):
- * - layers at different speeds: the world (milk, cow) very slow, the udder a bit, the hand and the
- *   game rules at full speed (the rules can be slowed too, to make slow motion a reward);
+ * - layers at different speeds: the world (milk, cow) and the zone timers very slow (Émilien: slow
+ *   motion is a reward, more time to reach a zone), the udder a bit, the hand at full speed;
  * - a fast ease in with a zoom and a field-of-view punch, a hold, a slow ease out;
  * - focus: the teat stays sharp and coloured, the rest blurs (depth of field), loses its colour and
  *   darkens at the edges (vignette centred on the teat);
@@ -27,7 +27,7 @@ export default class SlowMo {
     toggle = false
     /** Slow down on every validated zone, as a reward. */
     onValidate = false
-    speeds = { world: 0.25, udder: 0.7, rules: 1 }
+    speeds = { world: 0.25, udder: 0.7, rules: 0.25 }
     zoom = { on: true, degrees: 6, punch: 1.2 }
     focus = { dof: true, bokeh: 2.5, focalLength: 0.35, desaturate: true, desaturation: 0.75, darken: 0.15 }
     vignette = { on: true, amount: 0.55, softness: 0.75, onTeat: true }
@@ -154,7 +154,7 @@ export default class SlowMo {
         const sp = f.addFolder('speeds (1 = normal)')
         sp.add(this.speeds, 'world', 0.02, 1, 0.01).name('world: milk, cow')
         sp.add(this.speeds, 'udder', 0.02, 1, 0.01).name('udder bounce')
-        sp.add(this.speeds, 'rules', 0.1, 1, 0.01).name('game rules (and hand smoothing)')
+        sp.add(this.speeds, 'rules', 0.1, 1, 0.01).name('zone timers (and holds)')
         const z = f.addFolder('zoom')
         z.add(this.zoom, 'on')
         z.add(this.zoom, 'degrees', 0, 20, 0.1).name('field of view -°')

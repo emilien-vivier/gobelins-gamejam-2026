@@ -326,3 +326,19 @@ describe('hold points', () => {
         expect([...seen].sort()).toEqual(['click click', 'click hold', 'double click-click', 'double click-hold', 'double hold-click', 'double hold-hold', 'slide click', 'slide hold'])
     })
 })
+
+describe('slow motion', () => {
+    it('slows the zone timer but not the hand', () => {
+        const S = playing()
+        S.zone.center = 2 // out of the way
+        S.pos = 0
+        // 10 real frames at a quarter of the speed: the zone loses 10 * DT / 4, the hand moves as at full speed
+        for (let i = 0; i < 10; i++) update(S, { pos: 1, press: 0, serial: false }, DT / 4, Math.random, DT)
+        expect(S.zone.left).toBeCloseTo(5 - 10 * DT / 4, 6)
+        const full = playing()
+        full.zone.center = 2
+        full.pos = 0
+        for (let i = 0; i < 10; i++) update(full, { pos: 1, press: 0, serial: false }, DT)
+        expect(S.pos).toBeCloseTo(full.pos, 6)
+    })
+})
