@@ -90,6 +90,13 @@ export default class Scene {
     punchAmount = 3 // field-of-view kick (degrees) on hits: snappy feedback
     kick = { rise: 0.55, hit: -0.9, axis: 0 } // rear-left leg of the cow, bone rotation (rad)
     houseAt = { x: -9, z: -16 }
+    // Slow motion (set each frame by the storybook's SlowMo; neutral in the game). Speeds: 1 = normal.
+    // The world is the cow, the milk jet and its drops; the udder its bounce springs.
+    speeds = { world: 1, udder: 1 }
+    slowFov = 0 // degrees taken off the field of view: the slow-motion zoom
+    dropStreak = 0 // milk drops stretch along their speed by this much: motion blur on the milk only
+    /** Draws the frame instead of the post preset when it returns true (the slow-motion effects). */
+    renderHook?: () => boolean
     fenceAt = { x: 0, z: -3.5, count: 5, spacing: 2.4 }
 
     private cowGltf!: GLTF
@@ -339,7 +346,7 @@ export default class Scene {
             this.camera.position.set(c.x, c.y, c.z)
             this.camera.lookAt(c.lookX, c.lookY, c.lookZ)
         }
-        this.camera.fov = (this.studioBackground ? s.fov : c.fov) - this.punchAmount * this.punch + (innerWidth / innerHeight < 1.1 ? 12 : 0)
+        this.camera.fov = (this.studioBackground ? s.fov : c.fov) - this.punchAmount * this.punch - this.slowFov + (innerWidth / innerHeight < 1.1 ? 12 : 0)
         this.camera.updateProjectionMatrix()
         this.camera.updateMatrixWorld()
         if (shake > 0) {
@@ -369,7 +376,17 @@ export default class Scene {
         return { x: p.x - this.iconAt.radius, y: p.y }
     }
 
-    update(S: State, dt: number, events: GameEvent[]) {
+    /** World position the slow motion keeps sharp: the milked teat where the hand holds it. */
+    focusPoint() { return this.toWorld(0, this.ringY, 0) }
+    /** The same point on screen (px). */
+    focusScreen() { return this.toScreen(this.focusPoint()) }
+
+    /** Kicks the field-of-view punch (0 to about 2), as a hit does. */
+    kickPunch(amount: number) { this.punch = Math.max(this.punch, amount) }
+
+    update(S: State, realDt: number, events: GameEvent[]) {
+        // Real time drives the camera; the world and the udder run at their slow-motion speeds.
+        const dt = realDt * this.speeds.world, udderDt = realDt * this.speeds.udder
         for (const e of events) {
             if (e.type === 'zoneMiss' || e.type === 'zoneDirty') this.icons.fail()
             if (e.type === 'zoneHit') { this.udder.kick(e.perfect ? this.udder.perfectKick : this.udder.hitKick); this.punch = Math.max(this.punch, e.perfect ? 0.8 : 0.5) }
@@ -378,7 +395,7 @@ export default class Scene {
             else if (e.type === 'holdDone') this.punch = 1
             else if (e.type === 'win') this.punch = 1
         }
-        this.punch = Math.max(0, this.punch - dt * 5)
+        this.punch = Math.max(0, this.punch - realDt * 5)
         this.setCamera(S.shake)
 
         // cow: idle clip, then the kick on top of it
@@ -393,7 +410,7 @@ export default class Scene {
         this.cow.position.x = this.cowPos.x + (S.agit > 0.6 ? Math.sin(performance.now() / 35) * 0.02 * (S.agit - 0.6) : 0)
 
         // udder jelly; the teat top follows the udder's bottom
-        this.udder.update(dt, S.flow)
+        this.udder.update(udderDt, S.flow)
         this.udderPivot.scale.set(this.udder.scaleXZ, this.udder.scaleY, this.udder.scaleXZ)
         this.udderPivot.rotation.z = this.udder.tilt
         const tipY = this.ringBottom - 0.06
@@ -433,7 +450,7 @@ export default class Scene {
         const surface = this.bucketShown ? groundRig + b.bottom + fill * (b.top - b.bottom) : groundRig - 2
         this.updateStream(S, dt, surface)
 
-        this.post.render()
+        if (!this.renderHook?.()) this.post.render()
     }
 
     /** Radius of the milked teat where the hand is, before the squeeze, in the rig. */
@@ -526,6 +543,10 @@ export default class Scene {
             d.vy -= 8 * dt
             d.mesh.position.x += d.vx * dt
             d.mesh.position.y += d.vy * dt
+            // Stretched along its speed (the sphere's y axis turned onto it): a streak instead of a dot.
+            const speed = Math.hypot(d.vx, d.vy)
+            d.mesh.scale.set(1, 1 + this.dropStreak * speed, 1)
+            d.mesh.rotation.z = Math.atan2(-d.vx, d.vy)
             if (d.mesh.position.y < surface) { d.live = false; d.mesh.visible = false }
         }
     }
