@@ -131,16 +131,16 @@ const plainPoints = { first: 'click', second: 'click' } as const
 /**
  * The kind of the point to reach now, or undefined during a run down that ends by letting go.
  * Linked zones are all slides (Émilien, 2026-12-15): from the first point you stay pressed down to
- * the second. A slide and a double click-click end by letting go there (a slide with a wider end);
- * a double click-hold ends by holding there.
+ * the second. A slide ends by letting go at its tip; a double ending on a click ends with a new click
+ * there (let go inside it, press again); a double ending on a hold ends by holding there.
  */
 export function pointKind(Z: Zone): PointKind | undefined {
     if (Z.stage === 0) return Z.first ?? 'click'
-    return Z.type === 'double' && Z.second === 'hold' ? 'hold' : undefined
+    return Z.type === 'double' ? Z.second ?? 'click' : undefined
 }
 
-/** Half height of the area where a run down may end by letting go. */
-export const endHalf = (Z: Zone) => Z.half * (Z.type === 'slide' ? CFG.zoneTypes.slideEndTolerance : 1)
+/** Half height of the area where a slide ends by letting go. */
+export const endHalf = (Z: Zone) => Z.half * CFG.zoneTypes.slideEndTolerance
 
 /** Kinds of a zone's points, each a hold with odds `holdPointChance`. */
 function pickPoints(type: ZoneType, rng: Rng): { first: PointKind; second: PointKind } {
@@ -217,18 +217,20 @@ function updateZone(S: State, wasSqueezed: boolean, ev: GameEvent[], dt: number)
     const kind = pointKind(Z)
     if (kind) {
         let reached: boolean
+        const slidIn = Z.stage === 1
+        // No letting go on the way down; a hold at the end is not let go before it is full either.
+        // A click at the end is a new click (Émilien): let go inside it, then press again.
+        if (slidIn && !S.squeezed && (kind === 'hold' || !inside)) {
+            if (S.kick === 0) return 'failed'
+            Z.stage = 0 // let go for a hoof: start again
+            Z.held = 0
+            return null
+        }
         // No run down starts while a hoof is coming.
         if (kind === 'click') reached = pressedIn && S.kick !== 2 && (Z.type === 'click' || S.kick === 0)
         else {
             // A hold starts with a new press inside, then counts while pressed there; it drains when let go.
             // The hold at the end of a run down is reached still pressed: no new press.
-            const slidIn = Z.stage === 1
-            if (slidIn && !S.squeezed) {
-                if (S.kick === 0) return 'failed' // no letting go between the two points, nor before the hold is full
-                Z.stage = 0 // let go for a hoof: start again
-                Z.held = 0
-                return null
-            }
             if (S.squeezed && inside && S.kick !== 2 && (Z.held > 0 || pressedIn || slidIn)) Z.held += dt
             else Z.held = Math.max(0, Z.held - dt * T.holdPointDrain)
             reached = Z.held >= T.holdPointTime

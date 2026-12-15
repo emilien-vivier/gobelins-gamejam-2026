@@ -10,6 +10,9 @@ export function zoneLabel(S: State): [string, string] {
     if (S.phase === 'hold') return [`● HOLD FOR ROUND ${S.level + 2}`, press]
     const kind = pointKind(Z)
     if (!kind) return Math.abs(S.pos - Z.end) < endHalf(Z) ? ['LET GO', release] : ['↓ SLIDE, STAY PRESSED', press]
+    if (kind === 'click' && Z.stage === 1 && S.squeezed) {
+        return Math.abs(S.pos - Z.end) < Z.half ? ['LET GO, CLICK AGAIN', release] : ['↓ SLIDE, STAY PRESSED', press]
+    }
     if (kind === 'hold') {
         if (Z.held > 0) return ['STAY PRESSED', press]
         if (Z.stage === 1) return ['↓ SLIDE, THEN HOLD', press]

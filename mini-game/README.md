@@ -59,13 +59,13 @@ Four kinds (Émilien's sketch, 2026-12-14); rules in `src/logic.ts`, values in t
 | Hold | Press inside it, then stay pressed there for 0.6 s (`holdPointTime`) | a rounded hexagon |
 | Slide click | Press at the top point, stay pressed going down, let go at the end of the tail | a disc with a tail |
 | Slide hold | Hold the top point until done, stay pressed going down, let go at the end of the tail | a hexagon with a tail |
-| Double click-click | Press at the top point, stay pressed going down, let go in the bottom point | two discs joined by a neck |
+| Double click-click | Press at the top point, stay pressed going down, then click again in the bottom point (let go inside it, press again) | two discs joined by a neck |
 | Double click-hold | Press at the top point, stay pressed going down, hold the bottom point until done | a disc joined to a small hexagon |
-| Double hold-click | Hold the top point until done, stay pressed going down, let go in the bottom point | a hexagon joined to a small disc |
+| Double hold-click | Hold the top point until done, stay pressed going down, then click again in the bottom point (let go inside it, press again) | a hexagon joined to a small disc |
 | Hold to hold | Hold the top point until done, stay pressed going down, hold the bottom point until done | two hexagons joined by a neck |
 | Between rounds | Stay pressed for 1.2 s to go from a won round to the next one; no time limit | a rounded hexagon, like a hold |
 
-Variants (Émilien, 2026-12-15): each point is a click or a hold (`holdPointChance`, 0.3, per point). A linked zone is played in one press: letting go between the two points, or before a hold is done, fails it (except for a hoof, which restarts it). Once a hold point is pressed, the zone's timer stops and only the hold counts. The storybook has all eight on keys 1 to 8. The hold between rounds looks and plays like a hold, without a time limit (its own values: "gameplay · hold").
+Variants (Émilien, 2026-12-15): each point is a click or a hold (`holdPointChance`, 0.3, per point). A linked zone is played without letting go between its two points: letting go on the way, or before a hold is done, fails it (except for a hoof, which restarts it). Once a hold point is pressed, the zone's timer stops and only the hold counts. The storybook has all eight on keys 1 to 8. The hold between rounds looks and plays like a hold, without a time limit (its own values: "gameplay · hold").
 
 Click, slide and double are drawn at random by weight (2, 1, 1); a weight of 0 removes a kind, handy to test one. No hoof is announced during a slide, and letting go for a hoof restarts the slide instead of failing it. After a lost round, the ring goes back up and released, as before.
 

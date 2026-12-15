@@ -127,12 +127,13 @@ describe('double zone', () => {
         S.pos = 0.2
         return S
     }
-    it('is a slide: press at the first point, stay pressed down, let go in the second', () => {
+    it('press at the first point, stay pressed down, click again in the second', () => {
         const S = double()
         expect(run(S, 10, 0.2, 1)).toEqual(['zoneStep'])
         expect(S.combo).toBe(0)
         expect(run(S, 15, 0.6, 1)).toEqual([]) // still pressed: not done yet
-        expect(run(S, 10, 0.6, 0)).toEqual(['zoneHit'])
+        expect(run(S, 10, 0.6, 0)).toEqual([]) // letting go inside it is allowed, but not enough
+        expect(run(S, 10, 0.6, 1)).toEqual(['zoneHit'])
         expect(S.combo).toBe(1)
     })
     it('fails when let go on the way down', () => {
