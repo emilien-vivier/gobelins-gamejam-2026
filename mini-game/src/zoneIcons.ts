@@ -138,6 +138,7 @@ export default class ZoneIcons {
     fillOpacity = 0.8 // a first point already done
     dotOpacity = 0.8
     nextOpacity = 1 // the whole next zone
+    showNext = false // Émilien: one indicator only, so the next zone is not previewed
     ringWidth = 2 // px
     ringWidthInside = 4 // px, when the hand is in the part to reach
     size = 1 // ring radius, times the height of the zone that counts
@@ -195,7 +196,7 @@ export default class ZoneIcons {
                 break
             }
         }
-        if (!next) return this.next.hide()
+        if (!next || !this.showNext) return this.next.hide()
         const n = next.radius / RING
         const nextStyle: IconStyle = { body: this.bodyOpacity * this.nextOpacity, fill: 0, dot: this.dotOpacity * this.nextOpacity, ring: this.ringWidth, ringOpacity: this.nextOpacity }
         this.next.draw(next.at, n, 0, nextStyle, this.nextColor, disc(), disc(0, RING), '', [], { x: 0, y: 0, r: 100 }, 0)
@@ -203,11 +204,15 @@ export default class ZoneIcons {
 
     addGui(parent: GUI) {
         const f = parent.addFolder('zone icons')
-        f.addColor(this, 'color').name('zone colour')
+        // The two variants of the colour sheet: pick one, the zone colour follows.
+        const variants = { 'A (#ffb2c2)': '#ffb2c2', 'B (#ffccdd)': '#ffccdd' }
+        const colour = f.addColor(this, 'color').name('zone colour')
+        f.add(this, 'color', variants).name('variant').onChange(() => colour.updateDisplay())
         f.addColor(this, 'nextColor').name('next zone colour')
         f.add(this, 'bodyOpacity', 0, 1, 0.01).name('body opacity')
         f.add(this, 'fillOpacity', 0, 1, 0.01).name('done point opacity')
         f.add(this, 'dotOpacity', 0, 1, 0.01).name('dot opacity')
+        f.add(this, 'showNext').name('show the next zone')
         f.add(this, 'nextOpacity', 0, 1, 0.01).name('next zone opacity')
         f.add(this, 'ringWidth', 0.5, 8, 0.1).name('ring width (px)')
         f.add(this, 'ringWidthInside', 0.5, 10, 0.1).name('ring width, hand in (px)')
