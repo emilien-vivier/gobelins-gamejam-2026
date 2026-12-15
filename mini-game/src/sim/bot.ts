@@ -13,6 +13,8 @@ export interface Skill {
     slip: number // odds of letting go too early during a slide (per linked zone)
     kickReaction: number // seconds to let go after the hoof warning
     clickTime: number // seconds a click stays pressed
+    kickMiss?: number // odds of not reacting to a hoof at all (stays pressed, gets hit)
+    endHoldSlip?: number // odds of letting go on arriving at a hold at the end of a slide (thinks it is done)
 }
 
 export const SKILLS: Record<string, Skill> = {
@@ -35,8 +37,11 @@ export class Bot {
     private clickLeft = 0 // seconds the current click stays pressed
     private stuck = 0 // seconds at the aim with nothing happening
     private slipAt = -1 // the slide position where it will let go by mistake (-1: it won't)
-    private kickWait = -1
+    private kickWait = 0
+    private kickSeen = false
     private zoneId = 0
+    private ignoreKick = false // this hoof goes unnoticed
+    private endSlip = false // will let go on arriving at the end hold
 
     private skill: Skill
     private rng: Rng
@@ -66,6 +71,7 @@ export class Bot {
             this.stuck = 0
             // A new zone: let go of the last one (a zone needs a new press inside it).
             if (Z.stage === 0) { this.press = 0; this.clickLeft = 0 }
+            if (Z.stage === 1) this.endSlip = pointKind(Z) === 'hold' && this.rng() < (k.endHoldSlip ?? 0)
             if (Z.stage === 0) this.slipAt = Z.type !== 'click' && this.rng() < k.slip ? Z.center + (Z.end - Z.center) * this.rng() : -1
         }
 
@@ -74,13 +80,17 @@ export class Bot {
         if (this.wait <= 0) this.pos += Math.max(-step, Math.min(step, this.aim - this.pos))
 
         // The hoof: let go after its reaction time and stay released until it is gone, still moving.
-        if (S.kick !== 0) {
-            if (this.kickWait < 0) this.kickWait = k.kickReaction
+        if (S.kick !== 0 && !this.kickSeen) {
+            this.kickSeen = true
+            this.ignoreKick = this.rng() < (k.kickMiss ?? 0)
+            this.kickWait = k.kickReaction
+        }
+        if (S.kick !== 0 && !this.ignoreKick) {
             this.kickWait -= dt
             if (this.kickWait <= 0) { this.press = 0; this.clickLeft = 0 }
             return this.out()
         }
-        this.kickWait = -1
+        if (S.kick === 0) this.kickSeen = false
         if (this.wait > 0) return this.out()
         // Arrived once the game's own (smoothed) hand is there too, as a player sees it on screen.
         const arrived = Math.abs(this.pos - this.aim) < 1e-3 && Math.abs(S.pos - this.aim) < 0.01
@@ -90,6 +100,7 @@ export class Bot {
             // Sliding down, still pressed; maybe a slip on the way.
             if (this.slipAt >= 0 && this.pos >= this.slipAt) { this.press = 0; this.slipAt = -1; return this.out() }
             if (!kind) { if (arrived) this.press = 0 } // the tail's end: let go
+            else if (arrived && this.endSlip) this.press = 0 // thinks the zone is done on arrival
             else { this.press = 1; this.correct(Z, arrived, dt) } // a hold at the end: stay pressed until it is done
             return this.out()
         }

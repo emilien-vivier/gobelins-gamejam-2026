@@ -1,0 +1,21 @@
+{
+  "emilien": {
+    "name": "emilien",
+    "reaction": 0.487,
+    "speed": 4.61,
+    "aimNoise": 0.25,
+    "slip": 0.357,
+    "endHoldSlip": 0.222,
+    "kickMiss": 0.957,
+    "kickReaction": 0.25,
+    "clickTime": 0.1,
+    "_from": {
+      "games": 10,
+      "zones": 88,
+      "reachPoints": 31,
+      "slides": 14,
+      "doubles": 12,
+      "kicks": 23
+    }
+  }
+}

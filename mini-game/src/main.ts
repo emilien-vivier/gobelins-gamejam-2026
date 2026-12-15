@@ -80,7 +80,9 @@ function frame(now: number) {
     for (const e of events) audio.play(e)
     log.record(S, events)
     if (events.some((e) => e.type === 'lose')) {
-        saveGame(log.finish(S))
+        // A game with no zone done was nobody playing (it restarts on its own): not logged.
+        const game = log.finish(S)
+        if (game.zones.some((z) => z.result === 'hit')) saveGame(game)
         newGame() // the last life is gone: log the game, start again straight away
     }
     audio.stream(S.flow > CFG.milk.flowVisible, bucketFill(S.milk))

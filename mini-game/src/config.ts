@@ -88,6 +88,7 @@ export const CFG = {
         milkKept: 0.75,
         agitAdd: 0.3,
         agitCap: 0.9,
+        pauseZoneTimer: 0, // 1: the zone's timer stops while a hoof is announced or landing (a rule to try, off = as before)
     },
 }
 

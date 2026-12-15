@@ -1,8 +1,8 @@
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { CFG } from '../config'
 import { GameLog } from '../gameLog'
 import { createState, resetGame, update } from '../logic'
-import { Bot, SKILLS, seeded } from './bot'
+import { Bot, SKILLS, seeded, type Skill } from './bot'
 
 // Plays endless games with the bots, without rendering, and writes their logs (rule T2).
 // Run from the repo root: `pnpm sim:mini-game -- --games 30 --skills novice,average,expert`
@@ -28,6 +28,9 @@ for (const pair of (args.get('set') ?? '').split(',').filter(Boolean)) {
     if (!g || !(key in g)) { console.error(`unknown setting ${path}`); process.exit(1) }
     g[key] = Number(value)
 }
+
+// Skill profiles from a file (tests/mini-game/calibrate.py writes profiles.json), added to the built-in ones.
+if (args.get('profiles')) Object.assign(SKILLS, JSON.parse(readFileSync(args.get('profiles') as string, 'utf8')) as Record<string, Skill>)
 
 const DT = 1 / 60
 const lines: string[] = []

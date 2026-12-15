@@ -12,9 +12,21 @@ pnpm sim:mini-game -- --games 50 --skills average   # bot games only
 
 Python 3.9+, standard library only.
 
+## Bots that play like a real player, and the tuning loop
+
+```bash
+python3 tests/mini-game/calibrate.py --name emilien      # from logs/player-*.jsonl -> profiles.json
+pnpm analyze:mini-game --sim --skills emilien,novice,average   # compare the bots with the real games
+python3 tests/mini-game/tune.py                          # search values for the survival targets
+python3 tests/mini-game/tune.py --target novice=45,average=120 --hoof both --out tuning.md
+```
+
+- `calibrate.py` estimates a player's profile from their logs (games with no zone done are left out): reaction time and hand speed (a line through time to reach a click point against distance), aim error (clicks missed without a hoof), slips during a slide, letting go on arriving at an end hold, and how often a hoof is ignored. It writes `profiles.json`, which the bot simulation reads. With few games the numbers are rough: replay the calibration as logs accumulate.
+- `tune.py` is the "simulate, measure, adjust" loop: one setting at a time (zone time, its decrease per level, level length, hoof frequency, linked zone mix, hold odds) it plays bot games, measures the median survival per profile and the level 1 success rate, and keeps the values closest to the targets (default novice 45 s, average 2 min, Claude's guess; level 1 success 80% for the calibrated profile). It also tries `kick.pauseZoneTimer` (the zone's timer stopping during a hoof, off in the game). It never edits `config.ts`: it prints a before/after table.
+
 ## Where the logs come from
 
-- **Player games:** in dev (`pnpm start:mini-game`), every finished game is appended to `logs/player-YYYY-MM-DD.jsonl` by the dev server. A production build keeps the last 50 games in the browser; the debug GUI folder "game logs" downloads them as a `.jsonl` to drop in `logs/`.
+- **Player games:** in dev (`pnpm start:mini-game`), every finished game is appended to `logs/player-YYYY-MM-DD.jsonl` by the dev server. Games where no zone was done (nobody playing, since the game restarts on its own) are not saved. A production build keeps the last 50 games in the browser; the debug GUI folder "game logs" downloads them as a `.jsonl` to drop in `logs/`.
 - **Bot games:** `mini-game/src/sim/run.ts` plays games without rendering, through the same controls as a player, and writes `logs/bots.jsonl` (replaced on each run). The bots (`mini-game/src/sim/bot.ts`) have three skill profiles (novice, average, expert: reaction time, hand speed, aim error, slips); these profiles are guesses, to tune against real games.
 
 The end screen and the browser console say where each game's log went. `logs/` is not committed (it is in `.gitignore`, so some editors grey it out or hide it). One game per line: its tuning values, survival time, level, score, every zone (variant, level, distance, time limit, time taken, result, lives after, whether a hoof came during it) and every hoof (`mini-game/src/gameLog.ts`).

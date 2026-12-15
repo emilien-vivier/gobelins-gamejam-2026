@@ -235,17 +235,26 @@ def main() -> None:
     ap.add_argument("--set", default="", help="tuning values for the bots, e.g. zone.durBase=0.9,endless.levelTime=20")
     ap.add_argument("--target", type=float, default=120, help="median survival aimed for, in seconds (default 120, a guess)")
     ap.add_argument("--out", help="also write the report to this file")
+    ap.add_argument("--keep-idle", action="store_true", help="keep player games where no zone was done")
+    ap.add_argument("--profiles", help="extra bot profiles for --sim (default: tests/mini-game/profiles.json)")
     a = ap.parse_args()
 
     if a.sim:
         cmd = ["pnpm", "--silent", "sim:mini-game", "--", "--games", str(a.games), "--skills", a.skills]
         if a.set:
             cmd += ["--set", a.set]
+        prof = a.profiles or os.path.join(HERE, "profiles.json")
+        if os.path.exists(prof):
+            cmd += ["--profiles", os.path.abspath(prof)]
         subprocess.run(cmd, cwd=REPO, check=True)
     paths = a.logs or sorted(glob.glob(os.path.join(LOGS, "*.jsonl")))
     if not paths:
         sys.exit("No logs: play a game in dev (pnpm start:mini-game) or add --sim.")
     games = load(paths)
+    idle = [g for g in games if g.get("source") == "player" and not any(z["result"] == "hit" for z in g["zones"])]
+    if idle and not a.keep_idle:
+        print(f"Left out {len(idle)} player games with no zone done (nobody playing; --keep-idle keeps them).\n")
+        games = [g for g in games if g not in idle]
     if not games:
         sys.exit("The logs are empty.")
     text = report(games, a.target)

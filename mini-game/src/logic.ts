@@ -342,7 +342,8 @@ export function update(S: State, c: Controls, dt: number, rng: Rng = Math.random
 
         // The time limit is only to reach the first point (Émilien): it stops once a hold point is pressed
         // (only the hold counts) and once the first point is done (the slide goes at the player's pace).
-        if (Zo.held === 0 && Zo.stage === 0) Zo.left -= dt
+        // `kick.pauseZoneTimer` (off by default) also stops it during a hoof, a rule under test.
+        if (Zo.held === 0 && Zo.stage === 0 && !(CFG.kick.pauseZoneTimer && S.kick !== 0)) Zo.left -= dt
         const result = updateZone(S, wasSqueezed, ev, dt)
         if (result === 'failed') {
             ev.push({ type: 'zoneDirty', lostCombo: S.combo > 0 })
