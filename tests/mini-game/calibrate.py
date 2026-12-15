@@ -3,10 +3,10 @@
 
 Reads player logs and estimates, from what the logs record:
 - reaction (s) and hand speed (teat lengths/s): a straight line through the time taken to reach a
-  click first point against the distance to it (zones without a hoof; the first zone is left out);
-- aim error: from the share of click zones missed without a hoof;
+  click first point against the distance to it (the first zone is left out);
+- aim error: from the share of click zones missed;
 - slip: letting go too early during a slide; endHoldSlip: letting go on arriving at a hold at the end;
-- kickMiss: share of hoofs the player did not let go for.
+Logs from before 2026-12-15 had hoofs (since removed): the zones a hoof disturbed are left out.
 Writes them to tests/mini-game/profiles.json (merged with what is there), which the bot simulation
 reads (`--profiles`). Games with no zone done (nobody playing) are left out.
 
@@ -35,9 +35,9 @@ CLICK_TIME = 0.1  # seconds a bot's click stays pressed
 def fit(games: list[dict]) -> dict | None:
     zs = [z for g in games for z in g["zones"]]
     pts = [(z["distance"], z["took"]) for z in zs
-           if z["type"] == "click" and z["first"] == "click" and z["result"] == "hit" and not z["hoof"] and z["t"] > 0]
+           if z["type"] == "click" and z["first"] == "click" and z["result"] == "hit" and not z.get("hoof") and z["t"] > 0]
     pts += [(z["distance"], z["firstAt"]) for z in zs
-            if z["type"] != "click" and z["first"] == "click" and z["firstAt"] is not None and not z["hoof"]]
+            if z["type"] != "click" and z["first"] == "click" and z["firstAt"] is not None and not z.get("hoof")]
     if len(pts) < 5:
         return None  # too few zones to say anything
     xs, ys = [p[0] for p in pts], [p[1] for p in pts]
@@ -49,7 +49,7 @@ def fit(games: list[dict]) -> dict | None:
     reaction = max(0.1, intercept - 0.03)
     speed = min(6.0, 1 / slope) if slope > 0.05 else 6.0
 
-    clicks = [z for z in zs if z["type"] == "click" and z["first"] == "click" and not z["hoof"]]
+    clicks = [z for z in zs if z["type"] == "click" and z["first"] == "click" and not z.get("hoof")]
     click_miss = 1 - sum(z["result"] == "hit" for z in clicks) / len(clicks) if clicks else 0.1
     # A wider aim error makes the hand land outside the zone and correct itself, which costs time.
     aim = round(min(1.0, 0.25 + 1.5 * click_miss), 2)
@@ -61,12 +61,10 @@ def fit(games: list[dict]) -> dict | None:
     # A double fails on the way (slip) or on arriving at its end hold: 1 - (1 - slip)(1 - endHoldSlip).
     end_slip = max(0.0, 1 - (1 - double_fail) / (1 - slip)) if slip < 1 else 0.0
 
-    kicks = [k for g in games for k in g["kicks"]]
-    kick_miss = sum(k["hit"] for k in kicks) / len(kicks) if kicks else 0.0
     return {
         "reaction": round(reaction, 3), "speed": round(speed, 2), "aimNoise": aim, "slip": round(slip, 3),
-        "endHoldSlip": round(end_slip, 3), "kickMiss": round(kick_miss, 3), "kickReaction": 0.25, "clickTime": CLICK_TIME,
-        "_from": {"games": len(games), "zones": len(zs), "reachPoints": len(pts), "slides": len(slides), "doubles": len(doubles), "kicks": len(kicks)},
+        "endHoldSlip": round(end_slip, 3), "clickTime": CLICK_TIME,
+        "_from": {"games": len(games), "zones": len(zs), "reachPoints": len(pts), "slides": len(slides), "doubles": len(doubles)},
     }
 
 

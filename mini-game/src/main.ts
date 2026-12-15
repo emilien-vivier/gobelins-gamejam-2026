@@ -82,7 +82,7 @@ logs.add({ clear: () => localStorage.removeItem(STORE) }, 'clear').name('Clear k
 addEventListener('resize', () => scene.resize())
 
 // Dev pause (Émilien, 2026-12-15): P or the debug panel freezes the whole game where it is (rules,
-// timers, hoofs, udder springs, animations); the controller does nothing meanwhile. The frame is
+// timers, udder springs, animations); the controller does nothing meanwhile. The frame is
 // still drawn, unchanged, so the debug panel's changes show.
 const pause = { on: false }
 const pausedTag = document.getElementById('paused') as HTMLElement

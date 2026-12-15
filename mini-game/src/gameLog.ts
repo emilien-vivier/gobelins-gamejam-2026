@@ -5,7 +5,7 @@ import type { GameEvent, PointKind, State, ZoneType } from './logic'
 // Pure: fed the state and the events after each update, no DOM. The game page and the bot
 // simulation (sim/run.ts) write the same format, one game per JSON line.
 
-export const LOG_VERSION = 1
+export const LOG_VERSION = 2 // 2: no hoof any more (no `hoof` per zone, no `kicks`)
 
 export type ZoneResult = 'hit' | 'miss' | 'fail' // miss: its time ran out; fail: let go too early
 
@@ -23,10 +23,7 @@ export interface ZoneEntry {
     perfect: boolean
     livesAfter: number
     comboBefore: number
-    hoof: boolean // a hoof was announced or landed while this zone was up (its timer kept running)
 }
-
-export interface KickEntry { t: number; level: number; hit: boolean }
 
 export interface GameRecord {
     version: number
@@ -40,18 +37,15 @@ export interface GameRecord {
     score: number
     milk: number
     zones: ZoneEntry[]
-    kicks: KickEntry[]
     config: typeof CFG // the tuning values at the end of the game
     configChanged?: boolean // the values changed during the game (debug panel): not comparable
 }
 
-interface Open { entry: Omit<ZoneEntry, 'took' | 'result' | 'perfect' | 'livesAfter' | 'comboBefore' | 'hoof'>; start: number; combo: number; hoof: boolean }
+interface Open { entry: Omit<ZoneEntry, 'took' | 'result' | 'perfect' | 'livesAfter' | 'comboBefore'>; start: number; combo: number }
 
 export class GameLog {
     private zones: ZoneEntry[] = []
-    private kicks: KickEntry[] = []
     private open: Open | null = null
-    private kickOpen: KickEntry | null = null
     private source: GameRecord['source']
     private bot?: string
     private seed?: number
@@ -70,22 +64,12 @@ export class GameLog {
             if (e.type === 'start') {
                 this.zones = []
                 this.configAtStart = JSON.stringify(CFG)
-                this.kicks = []
-                this.kickOpen = null
                 this.openZone(S)
             } else if (e.type === 'zoneStep' && this.open && this.open.entry.firstAt === null) {
                 this.open.entry.firstAt = S.elapsed - this.open.start
             } else if (e.type === 'zoneHit' || e.type === 'zoneMiss' || e.type === 'zoneDirty') {
                 this.closeZone(S, e.type === 'zoneHit' ? 'hit' : e.type === 'zoneMiss' ? 'miss' : 'fail', e.type === 'zoneHit' && e.perfect)
                 this.openZone(S) // the rules already moved on to the next zone
-            } else if (e.type === 'kickWarn') {
-                if (this.open) this.open.hoof = true
-            } else if (e.type === 'kickLand') {
-                if (this.open) this.open.hoof = true
-                this.kickOpen = { t: S.elapsed, level: S.level, hit: false }
-                this.kicks.push(this.kickOpen)
-            } else if (e.type === 'kickHit' && this.kickOpen) {
-                this.kickOpen.hit = true
             }
         }
     }
@@ -96,7 +80,7 @@ export class GameLog {
             version: LOG_VERSION, source: this.source, bot: this.bot, player: this.player, date: new Date().toISOString(), seed: this.seed,
             configChanged: JSON.stringify(CFG) !== this.configAtStart,
             survived: round(S.elapsed), level: S.level, score: S.score, milk: round(S.milk),
-            zones: this.zones, kicks: this.kicks, config: structuredClone(CFG),
+            zones: this.zones, config: structuredClone(CFG),
         }
     }
 
@@ -105,7 +89,6 @@ export class GameLog {
         this.open = {
             start: S.elapsed,
             combo: S.combo,
-            hoof: S.kick !== 0,
             entry: {
                 t: round(S.elapsed), level: S.level, type: Z.type, first: Z.first ?? 'click', second: Z.second ?? 'click',
                 distance: round(Math.abs(Z.center - Z.prev)), limit: round(Z.duration), firstAt: null,
@@ -117,7 +100,7 @@ export class GameLog {
         const o = this.open
         if (!o) return
         const firstAt = o.entry.firstAt === null ? null : round(o.entry.firstAt)
-        this.zones.push({ ...o.entry, firstAt, took: round(S.elapsed - o.start), result, perfect, livesAfter: S.lives, comboBefore: o.combo, hoof: o.hoof })
+        this.zones.push({ ...o.entry, firstAt, took: round(S.elapsed - o.start), result, perfect, livesAfter: S.lives, comboBefore: o.combo })
         this.open = null
     }
 }

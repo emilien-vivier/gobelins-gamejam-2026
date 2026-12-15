@@ -34,7 +34,7 @@ from datetime import datetime
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 LOGS = os.path.join(HERE, "logs")
-REQUIRED = ("source", "date", "survived", "level", "score", "zones", "kicks", "config")
+REQUIRED = ("source", "date", "survived", "level", "score", "zones", "config")
 ZONE_KEYS = ("t", "level", "type", "first", "second", "distance", "limit", "firstAt", "took", "result")
 SESSION_GAP = 120  # seconds between two games that start a new session
 IDLE_RUN = 3  # idle games in a row that end a session

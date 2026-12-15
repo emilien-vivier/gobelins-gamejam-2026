@@ -1,6 +1,6 @@
 # Mini-game balance runs (rule T2)
 
-`analyze.py` reads the logs of endless mini-game games and prints a balance report: survival time and level reached, why lives were lost (too slow, during a hoof, let go too early), success per zone variant and per level, the time used to reach a zone against its limit, and tuning suggestions (heuristics to check in a game).
+`analyze.py` reads the logs of endless mini-game games and prints a balance report: survival time and level reached, why lives were lost (too slow, let go too early), success per zone variant and per level, the time used to reach a zone against its limit, and tuning suggestions (heuristics to check in a game).
 
 ```bash
 pnpm analyze:mini-game                 # every log in tests/mini-game/logs/
@@ -19,11 +19,11 @@ python3 tests/mini-game/calibrate.py                     # one profile per playe
 python3 tests/mini-game/calibrate.py --name emilien --who "session A"   # one named profile
 pnpm analyze:mini-game --sim --skills emilien,novice,average   # compare the bots with the real games
 python3 tests/mini-game/tune.py                          # search values for the survival targets
-python3 tests/mini-game/tune.py --target novice=45,average=120 --hoof both --out tuning.md
+python3 tests/mini-game/tune.py --target novice=45,average=120 --out tuning.md
 ```
 
-- `calibrate.py` estimates each player's profile from their logs (games with no zone done are left out): reaction time and hand speed (a line through time to reach a click point against distance), aim error (clicks missed without a hoof), slips during a slide, letting go on arriving at an end hold, and how often a hoof is ignored. It writes `profiles.json`, which the bot simulation reads. With few games the numbers are rough: replay the calibration as logs accumulate.
-- `tune.py` is the "simulate, measure, adjust" loop: one setting at a time (zone time, its decrease per level, level length, hoof frequency, tier levels, variant weights and their growth) it plays bot games, measures the median survival per profile and the level 1 success rate, and keeps the values closest to the targets (default novice 45 s, average 2 min, Claude's guess; level 1 success 80% for the calibrated profile). It also tries `kick.pauseZoneTimer` (the zone's timer stopping during a hoof, on in the game since 2026-12-15) with `--hoof off|on|both`. It never edits `config.ts`: it prints a before/after table.
+- `calibrate.py` estimates each player's profile from their logs (games with no zone done are left out): reaction time and hand speed (a line through time to reach a click point against distance), aim error (clicks missed), slips during a slide, and letting go on arriving at an end hold (zones a hoof disturbed in logs from before 2026-12-15 are left out). It writes `profiles.json`, which the bot simulation reads. With few games the numbers are rough: replay the calibration as logs accumulate.
+- `tune.py` is the "simulate, measure, adjust" loop: one setting at a time (zone time, its decrease per level, level length, tier levels, variant weights and their growth) it plays bot games, measures the median survival per profile and the level 1 success rate, and keeps the values closest to the targets (default novice 45 s, average 2 min, Claude's guess; level 1 success 80% for the calibrated profile). It never edits `config.ts`: it prints a before/after table.
 
 ## Cleaning and players
 
@@ -34,4 +34,17 @@ Every script first cleans the logs (`sanitize.py`, also runs alone): it leaves o
 - **Player games:** in dev (`pnpm start:mini-game`), every finished game is appended to `logs/player-YYYY-MM-DD.jsonl` by the dev server. Games where no zone was done (nobody playing, since the game restarts on its own) are not saved. A production build keeps the last 50 games in the browser; the debug GUI folder "game logs" downloads them as a `.jsonl` to drop in `logs/`.
 - **Bot games:** `mini-game/src/sim/run.ts` plays games without rendering, through the same controls as a player, and writes `logs/bots.jsonl` (replaced on each run). The bots (`mini-game/src/sim/bot.ts`) have three skill profiles (novice, average, expert: reaction time, hand speed, aim error, slips); these profiles are guesses, to tune against real games.
 
-The end screen and the browser console say where each game's log went. `logs/` is not committed (it is in `.gitignore`, so some editors grey it out or hide it). One game per line: its tuning values, survival time, level, score, every zone (variant, level, distance, time limit, time taken, result, lives after, whether a hoof came during it) and every hoof (`mini-game/src/gameLog.ts`).
+The end screen and the browser console say where each game's log went. `logs/` is not committed (it is in `.gitignore`, so some editors grey it out or hide it). One game per line: its tuning values, survival time, level, score, every zone (variant, level, distance, time limit, time taken, result, lives after) (`mini-game/src/gameLog.ts`, log version 2; version 1 logs also recorded the hoofs, since removed).
+
+## A Python bot in the browser
+
+`play.py` plays the real game in a browser with the mouse, like a person with a chosen profile (novice, average, expert, or one from `profiles.json` such as `human`): reaction time, hand speed, aim error, slides let go too early, end holds let go on arrival. The game logs each game as usual (player `pybot-<profile>`, which the analysis treats as a bot), and the script prints a summary per game and overall. Needs Playwright for Python once: `pip install -r tests/mini-game/requirements.txt && playwright install chromium`.
+
+```sh
+python3 tests/mini-game/play.py                               # 3 games, "human" profile, visible browser
+python3 tests/mini-game/play.py --profile expert --games 1
+python3 tests/mini-game/play.py --headless --games 5 --video videos/   # no window, one .webm per run
+python3 tests/mini-game/play.py --fast 200 --profile human    # 200 games in seconds: the TypeScript bot, no browser
+```
+
+It starts the dev server if it is not running. The browser plays in real time; the bot follows the game's own clock, so a slow machine slows both. It skips the tutorial unless `--tutorial`.

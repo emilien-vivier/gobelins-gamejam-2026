@@ -7,7 +7,7 @@ import { createState, practiceZone, update, type GameEvent, type PointKind, type
 import Scene from './scene'
 
 // Storybook-like page: one target zone at a time, again and again, with the game's own rules,
-// scene and controller. No round timer, hoof or nervous cow. Dev only: not part of the build.
+// scene and controller. No round timer or nervous cow. Dev only: not part of the build.
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
 const percent = (x: number) => Math.round(x * 100) + '%'
@@ -181,11 +181,10 @@ function frame(now: number) {
         S.phase = 'idle' // the zone is away; the ring still follows the controller
         if (wait <= 0) restart()
     } else {
-        // Only the zone matters here: the round never ends (time or milk) and no hoof comes.
+        // Only the zone matters here: the round never ends (time or milk).
         // Nor does a missed try cost a life, or time survived raise the difficulty.
         S.lives = CFG.endless.lives
         S.elapsed = 0
-        S.nextKick = 999
         S.agit = 0
         if (S.phase === 'play' && !options.timeLimit) S.zone.left = S.zone.duration
         spent += dt

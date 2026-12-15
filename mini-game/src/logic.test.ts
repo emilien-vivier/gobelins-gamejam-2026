@@ -7,7 +7,6 @@ const DT = 1 / 60
 function playing(): State {
     const S = createState()
     S.phase = 'play'
-    S.nextKick = 999 // no hoof unless a test asks for it
     S.zone.center = 0.5
     S.zone.prev = 0
     S.zone.half = 0.1
@@ -107,16 +106,6 @@ describe('slide zone', () => {
         expect(run(S, 10, 0.2, 1)).toEqual([])
         expect(S.zone.stage).toBe(0)
     })
-    it('letting go for a hoof restarts the slide instead of failing it', () => {
-        const S = sliding()
-        run(S, 10, 0.2, 1)
-        S.kick = 1
-        S.kickT = 5
-        S.combo = 2
-        expect(run(S, 10, 0.4, 0)).toEqual([])
-        expect(S.zone.stage).toBe(0)
-        expect(S.combo).toBe(2)
-    })
 })
 
 describe('double zone', () => {
@@ -163,30 +152,6 @@ describe('double zone', () => {
         run(S, 20, 0.6, 1)
         run(S, 5, 0.6, 0)
         expect(run(S, 5, 0.6, 1)).toEqual(['zoneHit'])
-    })
-})
-
-describe('hoof', () => {
-    it('hurts when pressed as it lands', () => {
-        const S = playing()
-        S.kick = 2
-        S.kickT = 0.35
-        S.milk = 4
-        S.combo = 2
-        S.press = 1
-        const ev = update(S, { pos: 0, press: 1, serial: false }, DT)
-        expect(ev.some((e) => e.type === 'kickHit')).toBe(true)
-        expect(S.milk).toBeCloseTo(3, 5)
-        expect(S.combo).toBe(0)
-    })
-    it('does nothing when released', () => {
-        const S = playing()
-        S.kick = 2
-        S.kickT = 0.35
-        S.milk = 4
-        const ev = update(S, { pos: 0, press: 0, serial: false }, DT)
-        expect(ev.some((e) => e.type === 'kickHit')).toBe(false)
-        expect(S.milk).toBe(4)
     })
 })
 

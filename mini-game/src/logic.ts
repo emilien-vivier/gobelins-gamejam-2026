@@ -6,7 +6,6 @@ import { CFG } from './config'
 // Endless (Émilien, 2026-12-15): no rounds and no round timer, play as long as you can. A missed or
 // failed zone costs a life; the game is over when none is left.
 export type Phase = 'idle' | 'tutorial' | 'intro' | 'play' | 'over'
-export type KickPhase = 0 | 1 | 2 // 0 none, 1 warning, 2 the hoof lands
 
 /**
  * click: bring the ring in, then press. Pressing is only ever needed inside a zone. slide: press at `center`, stay pressed down to `end`, let go there.
@@ -30,9 +29,6 @@ export type GameEvent =
     | { type: 'zoneHit'; perfect: boolean; combo: number }
     | { type: 'zoneDirty'; lostCombo: boolean }
     | { type: 'zoneMiss'; lostCombo: boolean }
-    | { type: 'kickWarn' }
-    | { type: 'kickLand' }
-    | { type: 'kickHit' }
     | { type: 'tantrum' }
     | { type: 'lifeLost'; lives: number }
     | { type: 'lose' } // no life left: game over
@@ -79,10 +75,6 @@ export interface State {
     flow: number
     jet: number // seconds of milk jet left after a validated zone
     combo: number
-    kick: KickPhase
-    kickT: number
-    nextKick: number
-    kickHit: boolean
     squeezed: boolean // pressed or not, with a margin so a noisy sensor cannot flicker
     floats: Float[]
     zone: Zone
@@ -106,7 +98,7 @@ export function createState(): State {
     return {
         phase: 'idle', t: 0, level: 0, elapsed: 0, score: 0, best: 0, bestTime: 0, lives: CFG.endless.lives,
         milk: 0, agit: 0, shake: 0, msg: '', msgLife: 0, flow: 0, jet: 0, combo: 0,
-        kick: 0, kickT: 0, nextKick: 2, kickHit: false, squeezed: false, floats: [], tutorial: 0,
+        squeezed: false, floats: [], tutorial: 0,
         zone: { type: 'click', center: 0.7, end: 0.7, stage: 0, prev: 0, next: { type: 'click', center: 0.3, end: 0.3 }, half: 0.1, duration: 1.2, left: 1.2, held: 0, first: 'click', second: 'click' },
         pos: 0, press: 0, vel: 0,
     }
@@ -229,7 +221,7 @@ function advanceZone(S: State, rng: Rng) {
 
 /** One given zone on its own, with fresh milk, combo and timer: for the storybook page. */
 export function practiceZone(S: State, spec: ZoneSpec) {
-    Object.assign(S, { phase: 'play', milk: 0, combo: 0, agit: 0, jet: 0, kick: 0, level: 0 })
+    Object.assign(S, { phase: 'play', milk: 0, combo: 0, agit: 0, jet: 0, level: 0 })
     S.zone.prev = 0
     Object.assign(S.zone, plainPoints, spec)
     setZone(S, 0)
@@ -255,18 +247,12 @@ function updateZone(S: State, wasSqueezed: boolean, ev: GameEvent[], dt: number)
         const slidIn = Z.stage === 1
         // No letting go on the way down; a hold at the end is not let go before it is full either.
         // A click at the end is a new click (Émilien): let go inside it, then press again.
-        if (slidIn && !S.squeezed && (kind === 'hold' || !inside)) {
-            if (S.kick === 0) return 'failed'
-            Z.stage = 0 // let go for a hoof: start again
-            Z.held = 0
-            return null
-        }
-        // No run down starts while a hoof is coming.
-        if (kind === 'click') reached = pressedIn && S.kick !== 2 && (Z.type === 'click' || S.kick === 0)
+        if (slidIn && !S.squeezed && (kind === 'hold' || !inside)) return 'failed'
+        if (kind === 'click') reached = pressedIn
         else {
             // A hold starts with a new press inside, then counts while pressed there; it drains when let go.
             // The hold at the end of a run down is reached still pressed: no new press.
-            if (S.squeezed && inside && S.kick !== 2 && (Z.held > 0 || pressedIn || slidIn)) Z.held += dt
+            if (S.squeezed && inside && (Z.held > 0 || pressedIn || slidIn)) Z.held += dt
             else Z.held = Math.max(0, Z.held - dt * T.holdPointDrain)
             reached = Z.held >= T.holdPointTime
         }
@@ -277,16 +263,14 @@ function updateZone(S: State, wasSqueezed: boolean, ev: GameEvent[], dt: number)
     }
     if (S.squeezed) return null
     if (Math.abs(S.pos - Z.end) < endHalf(Z)) return 'done'
-    if (S.kick === 0) return 'failed'
-    Z.stage = 0 // let go for a hoof: not a mistake, start the slide again
-    return null
+    return 'failed'
 }
 
 const addFloat = (S: State, text: string, good: boolean) => S.floats.push({ text, good, life: 0.9 })
 
 /**
  * The tutorial (Émilien, 2026-12-15): before the first game, each variant comes once, in this
- * order, with no time limit, no hoof and no life to lose. A failed try shakes and comes back.
+ * order, with no time limit and no life to lose. A failed try shakes and comes back.
  */
 export const TUTORIAL: { name: string; spec: ZoneSpec }[] = [
     { name: 'Click', spec: { type: 'click', center: 0.5, end: 0.5, first: 'click' } },
@@ -298,7 +282,7 @@ export const TUTORIAL: { name: string; spec: ZoneSpec }[] = [
 ]
 
 export function startTutorial(S: State) {
-    Object.assign(S, { phase: 'tutorial', tutorial: 0, milk: 0, combo: 0, agit: 0, jet: 0, kick: 0, level: 0, elapsed: 0, score: 0, lives: CFG.endless.lives })
+    Object.assign(S, { phase: 'tutorial', tutorial: 0, milk: 0, combo: 0, agit: 0, jet: 0, level: 0, elapsed: 0, score: 0, lives: CFG.endless.lives })
     S.floats.length = 0
     tutorialZone(S)
 }
@@ -312,14 +296,12 @@ function tutorialZone(S: State) {
 /** A new endless game: full lives, level 0, no milk. */
 export function resetGame(S: State, rng: Rng = Math.random): GameEvent[] {
     const ev: GameEvent[] = []
-    const k = CFG.kick
     Object.assign(S, {
         level: 0, elapsed: 0, score: 0, lives: CFG.endless.lives, milk: 0, agit: 0, flow: 0, jet: 0,
-        phase: 'intro', t: 0, combo: 0, kick: 0, kickHit: false,
+        phase: 'intro', t: 0, combo: 0,
     })
     S.floats.length = 0
     initZones(S, rng)
-    S.nextKick = k.firstGapMin + k.firstGapExtra + rng() * k.gapRand
     ev.push({ type: 'start' })
     return ev
 }
@@ -342,14 +324,13 @@ function loseLife(S: State, ev: GameEvent[]) {
     S.bestTime = Math.max(S.bestTime, S.elapsed)
     S.phase = 'over'
     S.t = 0
-    S.kick = 0
     ev.push({ type: 'lose' })
 }
 
 /** Advances the game by `dt` seconds and returns what happened (for sound and effects). */
 export function update(S: State, c: Controls, dt: number, rng: Rng = Math.random): GameEvent[] {
     const ev: GameEvent[] = []
-    const I = CFG.input, M = CFG.milk, A = CFG.agitation, Z = CFG.zone, K = CFG.kick
+    const I = CFG.input, M = CFG.milk, A = CFG.agitation, Z = CFG.zone
     const prev = S.pos
     S.pos += (c.pos - S.pos) * Math.min(1, dt * I.posRate)
     const rate = c.serial ? I.pressRateSerial : c.press > 0 ? I.pressRateDown : I.pressRateUp
@@ -370,7 +351,7 @@ export function update(S: State, c: Controls, dt: number, rng: Rng = Math.random
     if (S.phase === 'intro') {
         if (S.t > CFG.endless.introTime) { S.phase = 'play'; S.t = 0 }
     } else if (S.phase === 'tutorial') {
-        // No timer, hoof or life here: only the gesture counts, as many tries as needed.
+        // No timer or life here: only the gesture counts, as many tries as needed.
         const result = updateZone(S, wasSqueezed, ev, dt)
         if (result === 'failed') {
             ev.push({ type: 'zoneDirty', lostCombo: false })
@@ -407,8 +388,7 @@ export function update(S: State, c: Controls, dt: number, rng: Rng = Math.random
 
         // The time limit is only to reach the first point (Émilien): it stops once a hold point is pressed
         // (only the hold counts) and once the first point is done (the slide goes at the player's pace).
-        // `kick.pauseZoneTimer` (off by default) also stops it during a hoof, a rule under test.
-        if (Zo.held === 0 && Zo.stage === 0 && !(CFG.kick.pauseZoneTimer && S.kick !== 0)) Zo.left -= dt
+        if (Zo.held === 0 && Zo.stage === 0) Zo.left -= dt
         const result = updateZone(S, wasSqueezed, ev, dt)
         if (result === 'failed') {
             ev.push({ type: 'zoneDirty', lostCombo: S.combo > 0 })
@@ -434,36 +414,6 @@ export function update(S: State, c: Controls, dt: number, rng: Rng = Math.random
             addFloat(S, 'MISSED', false)
             advanceZone(S, rng)
             loseLife(S, ev)
-        }
-
-        // Hoof kicks: announced, then you must be released when it lands.
-        S.nextKick -= dt
-        // No hoof while you must stay pressed.
-        if (S.phase === 'play' && S.kick === 0 && S.nextKick <= 0 && !(Zo.type !== 'click' && Zo.stage === 1) && Zo.held === 0) {
-            S.kick = 1; S.kickT = K.warnTime
-            ev.push({ type: 'kickWarn' })
-        } else if (S.kick === 1) {
-            S.kickT -= dt
-            if (S.kickT <= 0) {
-                S.kick = 2; S.kickT = K.hitTime
-                S.shake = Math.max(S.shake, 0.6)
-                ev.push({ type: 'kickLand' })
-            }
-        } else if (S.kick === 2) {
-            S.kickT -= dt
-            if (q > K.pressHit && !S.kickHit) {
-                S.kickHit = true
-                S.milk *= K.milkKept
-                S.agit = Math.min(K.agitCap, S.agit + K.agitAdd)
-                S.combo = 0
-                addFloat(S, 'OUCH!', false)
-                ev.push({ type: 'kickHit' })
-            }
-            if (S.kickT <= 0) {
-                S.kick = 0
-                S.kickHit = false
-                S.nextKick = Math.max(K.afterGapMin, (K.afterGapBase + rng() * K.afterGapRand) * (1 - K.gapLevelFactor * S.level))
-            }
         }
 
         if (S.agit >= A.tantrumAt) {

@@ -30,7 +30,7 @@ export class Hud {
     private el = {
         time: $('time'), score: $('score'), lives: $('lives'), combo: $('combo'),
         agit: $('agitFill'), last: $('last'), tutorial: $('tutorial'), label: $('zoneLabel'), floats: $('floats'),
-        warn: $('warn'), kick: $('kick'), msg: $('msg'),
+        msg: $('msg'),
     }
     /** One discrete line about the last game (score, time, where its log went), instead of an end screen. */
     lastGame = ''
@@ -62,10 +62,6 @@ export class Hud {
             .map((f) => `<div style="opacity:${Math.min(1, f.life * 2)};color:${f.good ? '#2b9a5b' : '#ff5a4f'};transform:translateY(${-(0.9 - f.life) * 60}px)">${f.text}</div>`)
             .join('')
         e.msg.textContent = S.msgLife > 0 && S.phase === 'play' ? S.msg : ''
-
-        // hoof
-        e.warn.hidden = !(S.phase === 'play' && S.kick === 1)
-        e.kick.hidden = !(S.phase === 'play' && S.kick === 2)
 
         e.last.textContent = this.lastGame
         // The tutorial's step, at the top: what this move is called, and how many are left.

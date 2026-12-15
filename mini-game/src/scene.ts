@@ -87,7 +87,6 @@ export default class Scene {
     cam = { x: -1.0, y: 1.3, z: 3.5, lookX: 0.1, lookY: 0.6, lookZ: 0, fov: 35 }
     shakeAmount = 0.035 // camera shake, metres per unit of game shake
     punchAmount = 3 // field-of-view kick (degrees) on hits: snappy feedback
-    kick = { rise: 0.55, hit: -0.9, axis: 0 } // rear-left leg of the cow, bone rotation (rad)
     houseAt = { x: -9, z: -16 }
     fenceAt = { x: 0, z: -3.5, count: 5, spacing: 2.4 }
 
@@ -96,7 +95,6 @@ export default class Scene {
     private scenery: THREE.Object3D[] = [] // hidden by the studio background
     private cowUdder: { mesh: THREE.Mesh; full: THREE.BufferAttribute; without: THREE.BufferAttribute }[] = []
     private cowMixer!: THREE.AnimationMixer
-    private legBone?: THREE.Object3D
     private rig = new THREE.Group()
     private udderPivot = new THREE.Group()
     private teatGroup = new THREE.Group()
@@ -125,7 +123,6 @@ export default class Scene {
     private q = new THREE.Quaternion()
     private ringY = 0
     private streamA = 0
-    private kickAnim = 0
     private punch = 0
     // geometry constants read from the loaded models
     private udderH = 0.45
@@ -182,7 +179,6 @@ export default class Scene {
         this.cow.traverse((o) => {
             if (o instanceof THREE.Mesh) { o.castShadow = true; o.receiveShadow = true }
             if (o instanceof THREE.Mesh) this.findCowUdder(o)
-            if (!this.legBone && /LegBack.?L/i.test(o.name)) this.legBone = o
         })
         if (lookNames.includes('CH_Cow_A')) new PlasticLook(structuredClone(lookFor('CH_Cow_A'))).apply(this.cow)
         this.cowMixer = new THREE.AnimationMixer(this.cow)
@@ -372,23 +368,15 @@ export default class Scene {
         for (const e of events) {
             if (e.type === 'zoneMiss' || e.type === 'zoneDirty') this.icons.fail()
             if (e.type === 'zoneHit') { this.udder.kick(e.perfect ? this.udder.perfectKick : this.udder.hitKick); this.punch = Math.max(this.punch, e.perfect ? 0.8 : 0.5) }
-            else if (e.type === 'kickLand') { this.udder.kick(this.udder.hitKick); this.punch = 1.2 }
-            else if (e.type === 'kickHit' || e.type === 'tantrum') { this.udder.kick(this.udder.hoofKick); this.punch = 1.6 }
+            else if (e.type === 'tantrum') { this.udder.kick(this.udder.tantrumKick); this.punch = 1.6 }
             else if (e.type === 'levelUp') this.punch = 1
             else if (e.type === 'lifeLost') this.punch = Math.max(this.punch, 1.2)
         }
         this.punch = Math.max(0, this.punch - dt * 5)
         this.setCamera(S.shake)
 
-        // cow: idle clip, then the kick on top of it
+        // cow: idle clip
         this.cowMixer.update(dt)
-        const target = S.kick === 1 ? 1 : S.kick === 2 ? -1 : 0
-        this.kickAnim += (target - this.kickAnim) * Math.min(1, dt * (S.kick === 2 ? 40 : 14))
-        if (this.legBone) {
-            const a = this.kickAnim >= 0 ? this.kickAnim * this.kick.rise : -this.kickAnim * this.kick.hit
-            const axis = ['x', 'y', 'z'][this.kick.axis] as 'x' | 'y' | 'z'
-            this.legBone.rotation[axis] += a
-        }
         this.cow.position.x = this.cowPos.x + (S.agit > 0.6 ? Math.sin(performance.now() / 35) * 0.02 * (S.agit - 0.6) : 0)
 
         // udder jelly; the teat top follows the udder's bottom
@@ -557,8 +545,6 @@ export default class Scene {
         c.add(this.cam, 'lookX', -2, 2, 0.01); c.add(this.cam, 'lookY', 0, 2, 0.01); c.add(this.cam, 'fov', 15, 70, 0.1)
         c.add(this, 'shakeAmount', 0, 0.15, 0.001)
         c.add(this, 'punchAmount', 0, 8, 0.1)
-        const k = parent.addFolder('cow kick (rear left leg)')
-        k.add(this.kick, 'rise', -1.5, 1.5, 0.01); k.add(this.kick, 'hit', -2, 2, 0.01); k.add(this.kick, 'axis', { x: 0, y: 1, z: 2 })
         const sc = parent.addFolder('scenery')
         sc.add(this.houseAt, 'x', -30, 30, 0.1).onChange((x: number) => this.pieces.find((p) => p.name === 'EN_House_A')?.object.position.setX(x))
         const u = parent.addFolder('udder bounce')
@@ -578,7 +564,7 @@ export default class Scene {
         u.add(this.riggedUdder, 'teatEven', 0, 1, 0.01).name('milked teat evenness')
         u.add(this.riggedUdder, 'ringScale', 0.5, 2, 0.01).name('ring size')
         u.add(this, 'hideCowUdder').name('hide cow udder (rigged)').onChange(() => this.layout())
-        const ranges = { stiffness: [20, 400], damping: [0.5, 30], squash: [0, 0.6], sway: [0, 0.4], hitKick: [0, 12], perfectKick: [0, 12], hoofKick: [0, 18], flowDrive: [0, 40], flowFreq: [5, 60] } as const
+        const ranges = { stiffness: [20, 400], damping: [0.5, 30], squash: [0, 0.6], sway: [0, 0.4], hitKick: [0, 12], perfectKick: [0, 12], tantrumKick: [0, 18], flowDrive: [0, 40], flowFreq: [5, 60] } as const
         for (const key of Object.keys(ranges) as (keyof typeof ranges)[]) u.add(this.udder, key, ranges[key][0], ranges[key][1], 0.01)
         this.lighting.addGui(parent)
         const looks = parent.addFolder('plastic looks').close()

@@ -3,8 +3,7 @@
 
 It opens the dev game (http://localhost:5177), reads where the zone is on each frame and moves
 the mouse and presses its button the way the chosen skill profile would: a reaction time before
-moving, a limited hand speed, an aim error, slides let go too early, hoofs not noticed, holds let
-go on arrival. The same profiles as the TypeScript bots (mini-game/src/sim/bot.ts: novice,
+moving, a limited hand speed, an aim error, slides let go too early, holds let go on arrival. The same profiles as the TypeScript bots (mini-game/src/sim/bot.ts: novice,
 average, expert) and the calibrated ones (profiles.json: human, emilien, session-a...).
 
 Each finished game is logged by the game itself, in the same format as a real game
@@ -79,9 +78,6 @@ class Player:
         self.click_left = 0.0
         self.stuck = 0.0
         self.slip_at = -1.0
-        self.kick_wait = 0.0
-        self.kick_seen = False
-        self.ignore_kick = False
         self.end_slip = False
 
     def set_aim(self, z: dict, noise: float) -> None:
@@ -99,7 +95,7 @@ class Player:
         self.stuck = 0
         self.set_aim(z, 0.4)
         # Nothing happens: let go, so the next press is a new one (a point only counts a new press,
-        # e.g. after staying pressed through a hoof). Not on the way down, where letting go fails.
+        # e.g. after arriving already pressed). Not on the way down, where letting go fails.
         if z["stage"] == 0:
             self.press, self.click_left = 0, 0
 
@@ -129,18 +125,6 @@ class Player:
         if self.wait <= 0:
             self.pos += max(-move, min(move, self.aim - self.pos))
 
-        # The hoof: let go after the reaction time, stay released while it lasts, keep moving.
-        if s["kick"] != 0 and not self.kick_seen:
-            self.kick_seen = True
-            self.ignore_kick = self.rng.random() < k.get("kickMiss", 0)
-            self.kick_wait = k["kickReaction"]
-        if s["kick"] != 0 and not self.ignore_kick:
-            self.kick_wait -= dt
-            if self.kick_wait <= 0:
-                self.press, self.click_left = 0, 0
-            return self.pos, self.press
-        if s["kick"] == 0:
-            self.kick_seen = False
         if self.wait > 0:
             return self.pos, self.press
 
@@ -192,10 +176,10 @@ def tier(level: int) -> str:
 
 
 def describe(g: dict) -> str:
-    lost = {"too slow": 0, "during a hoof": 0, "let go": 0}
+    lost = {"too slow": 0, "let go": 0}
     for z in g["zones"]:
         if z["result"] == "miss":
-            lost["during a hoof" if z.get("hoof") else "too slow"] += 1
+            lost["too slow"] += 1
         elif z["result"] == "fail":
             lost["let go"] += 1
     hits = sum(z["result"] == "hit" for z in g["zones"])
@@ -215,8 +199,7 @@ def summary(games: list[dict], name: str) -> None:
     for g in games:
         for z in g["zones"]:
             if z["result"] != "hit":
-                c = "missed during a hoof" if z["result"] == "miss" and z.get("hoof") else \
-                    "too slow" if z["result"] == "miss" else "let go too early"
+                c = "too slow" if z["result"] == "miss" else "let go too early"
                 lost[c] = lost.get(c, 0) + 1
     n = sum(lost.values()) or 1
     print("lives lost: " + ", ".join(f"{c} {100 * v // n}%" for c, v in sorted(lost.items(), key=lambda x: -x[1])))
@@ -245,7 +228,7 @@ def fast(a: argparse.Namespace) -> None:
 STATE_JS = """() => {
     const m = window.__mg; if (!m) return null
     const S = m.S, Z = S.zone, r = m.scene.tubeScreenRange()
-    return { phase: S.phase, kick: S.kick, pos: S.pos, lives: S.lives, level: S.level, elapsed: S.elapsed,
+    return { phase: S.phase, pos: S.pos, lives: S.lives, level: S.level, elapsed: S.elapsed,
         zone: { type: Z.type, center: Z.center, end: Z.end, stage: Z.stage, half: Z.half, held: Z.held,
                 left: Z.left, first: Z.first ?? null, second: Z.second ?? null },
         y0: r[0], y1: r[1], w: innerWidth }

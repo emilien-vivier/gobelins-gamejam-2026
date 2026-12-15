@@ -135,19 +135,12 @@ def report(games: list[dict], target: float, cleaning: str = "") -> str:
         for g in groups[k]:
             for z in g["zones"]:
                 if z["result"] == "miss":
-                    c["miss during a hoof" if z.get("hoof") else "miss (too slow)"] += 1
+                    c["miss (too slow)"] += 1
                 elif z["result"] == "fail":
                     c["fail (let go too early)"] += 1
         n = sum(c.values())
-        kicks = [kk for g in groups[k] for kk in g["kicks"]]
-        rows.append([k, n, pct(c["miss (too slow)"], n), pct(c["miss during a hoof"], n), pct(c["fail (let go too early)"], n),
-                     f"{sum(1 for kk in kicks if kk['hit'])}/{len(kicks)}"])
-    w(table(["group", "lives lost", "miss (too slow)", "miss during a hoof", "fail (let go)", "hoof hits (milk lost)"], rows))
-    paused = any((g.get("config") or {}).get("kick", {}).get("pauseZoneTimer") for g in games)
-    if paused:
-        w("\nA hoof does not cost a life itself; the zone's timer stops while it is announced (kick.pauseZoneTimer).\n")
-    else:
-        w("\nA hoof does not cost a life itself, but the zone's timer keeps running while you must stay released.\n")
+        rows.append([k, n, pct(c["miss (too slow)"], n), pct(c["fail (let go too early)"], n)])
+    w(table(["group", "lives lost", "miss (too slow)", "fail (let go)"], rows))
 
     # 3. Variants
     w("\n## Success per zone variant\n")
@@ -188,17 +181,10 @@ def report(games: list[dict], target: float, cleaning: str = "") -> str:
 
 def suggest(gs: list[dict], by_level: dict[int, list[dict]], target: float, ref: str) -> list[str]:
     cfg = gs[-1]["config"]
-    Z, T, E, K = cfg["zone"], cfg["zoneTypes"], cfg["endless"], cfg["kick"]
+    Z, T, E = cfg["zone"], cfg["zoneTypes"], cfg["endless"]
     tips = []
     zs = [z for g in gs for z in g["zones"]]
     lost = [z for z in zs if z["result"] != "hit"]
-
-    hoof = sum(1 for z in lost if z["result"] == "miss" and z.get("hoof"))
-    if lost and hoof / len(lost) > 0.35:
-        tips.append(f"{pct(hoof, len(lost))} of the lives lost are zones missed while a hoof was coming or landing: "
-                    f"the zone's timer runs during the {K['warnTime'] + K['hitTime']:.2f} s you must stay released. "
-                    "Pausing the zone timer during a hoof (a rule change, to decide) would remove most of them; "
-                    f"otherwise fewer hoofs: kick.gapBase {K['gapBase']} -> {K['gapBase'] * 1.5:.1f}, kick.gapLevelFactor {K['gapLevelFactor']} -> {K['gapLevelFactor'] / 2:.2f}.")
 
     med = statistics.median(g["survived"] for g in gs)
     if med < target * 0.7:

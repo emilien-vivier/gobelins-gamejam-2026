@@ -32,7 +32,6 @@ export const CFG = {
     agitation: {
         decay: 0.2,
         missAdd: 0.12,
-        kickAdd: 0.3,
         cap: 0.9,
         tantrumAt: 1,
         tantrumReset: 0.3,
@@ -84,23 +83,6 @@ export const CFG = {
         slideEndTolerance: 1.5, // the release area, times the half height of a zone
         holdPointTime: 0.6, // seconds to stay pressed in a hold point; the zone's timer stops meanwhile
         holdPointDrain: 1.5, // how fast a hold point's progress goes back down when let go or out
-    },
-    kick: {
-        gapBase: 2.7,
-        gapRand: 1.2,
-        gapLevelFactor: 0.04,
-        firstGapMin: 1.2,
-        firstGapExtra: 0.9,
-        afterGapMin: 1.0,
-        afterGapBase: 2.25,
-        afterGapRand: 1.5,
-        warnTime: 0.5,
-        hitTime: 0.35, // the hoof lands: be released
-        pressHit: 0.3,
-        milkKept: 0.75,
-        agitAdd: 0.3,
-        agitCap: 0.9,
-        pauseZoneTimer: 1, // the zone's timer stops while a hoof is announced or landing (Émilien, from tuning.md); 0 = it keeps running
     },
 }
 

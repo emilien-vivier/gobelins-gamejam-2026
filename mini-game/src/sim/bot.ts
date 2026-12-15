@@ -11,16 +11,14 @@ export interface Skill {
     speed: number // teat lengths per second the hand moves
     aimNoise: number // aim error, times the zone's half height (normal spread)
     slip: number // odds of letting go too early during a slide (per linked zone)
-    kickReaction: number // seconds to let go after the hoof warning
     clickTime: number // seconds a click stays pressed
-    kickMiss?: number // odds of not reacting to a hoof at all (stays pressed, gets hit)
     endHoldSlip?: number // odds of letting go on arriving at a hold at the end of a slide (thinks it is done)
 }
 
 export const SKILLS: Record<string, Skill> = {
-    novice: { name: 'novice', reaction: 0.45, speed: 1.1, aimNoise: 0.7, slip: 0.12, kickReaction: 0.4, clickTime: 0.12 },
-    average: { name: 'average', reaction: 0.32, speed: 1.6, aimNoise: 0.45, slip: 0.05, kickReaction: 0.28, clickTime: 0.1 },
-    expert: { name: 'expert', reaction: 0.22, speed: 2.4, aimNoise: 0.25, slip: 0.01, kickReaction: 0.18, clickTime: 0.08 },
+    novice: { name: 'novice', reaction: 0.45, speed: 1.1, aimNoise: 0.7, slip: 0.12, clickTime: 0.12 },
+    average: { name: 'average', reaction: 0.32, speed: 1.6, aimNoise: 0.45, slip: 0.05, clickTime: 0.1 },
+    expert: { name: 'expert', reaction: 0.22, speed: 2.4, aimNoise: 0.25, slip: 0.01, clickTime: 0.08 },
 }
 
 type Rng = () => number
@@ -37,10 +35,7 @@ export class Bot {
     private clickLeft = 0 // seconds the current click stays pressed
     private stuck = 0 // seconds at the aim with nothing happening
     private slipAt = -1 // the slide position where it will let go by mistake (-1: it won't)
-    private kickWait = 0
-    private kickSeen = false
     private zoneId = 0
-    private ignoreKick = false // this hoof goes unnoticed
     private endSlip = false // will let go on arriving at the end hold
 
     private skill: Skill
@@ -79,18 +74,6 @@ export class Bot {
         const step = k.speed * dt
         if (this.wait <= 0) this.pos += Math.max(-step, Math.min(step, this.aim - this.pos))
 
-        // The hoof: let go after its reaction time and stay released until it is gone, still moving.
-        if (S.kick !== 0 && !this.kickSeen) {
-            this.kickSeen = true
-            this.ignoreKick = this.rng() < (k.kickMiss ?? 0)
-            this.kickWait = k.kickReaction
-        }
-        if (S.kick !== 0 && !this.ignoreKick) {
-            this.kickWait -= dt
-            if (this.kickWait <= 0) { this.press = 0; this.clickLeft = 0 }
-            return this.out()
-        }
-        if (S.kick === 0) this.kickSeen = false
         if (this.wait > 0) return this.out()
         // Arrived once the game's own (smoothed) hand is there too, as a player sees it on screen.
         const arrived = Math.abs(this.pos - this.aim) < 1e-3 && Math.abs(S.pos - this.aim) < 0.01
@@ -140,7 +123,7 @@ export class Bot {
         this.stuck = 0
         this.setAim(Z, 0.4)
         // Nothing happens: let go, so the next press is a new one (a point only counts a new press,
-        // e.g. after staying pressed through a hoof). Not on the way down, where letting go fails.
+        // e.g. after arriving already pressed). Not on the way down, where letting go fails.
         if (Z.stage === 0) { this.press = 0; this.clickLeft = 0 }
     }
 

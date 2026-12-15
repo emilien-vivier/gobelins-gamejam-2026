@@ -8,7 +8,6 @@ It does not change config.ts: it prints a before/after table to copy from.
 
     python3 tests/mini-game/tune.py                       # targets: novice 45 s, average 120 s
     python3 tests/mini-game/tune.py --target novice=45,average=120,emilien=60 --games 30
-    python3 tests/mini-game/tune.py --hoof both           # compare with the hoof pausing the zone timer
 
 Profiles come from mini-game/src/sim/bot.ts and tests/mini-game/profiles.json (calibrate.py).
 """
@@ -33,7 +32,6 @@ SEARCH: dict[str, list] = {
     "zone.durBase": [0.7, 0.85, 1.0, 1.2],
     "zone.durPerLevel": [0.03, 0.02, 0.01],
     "endless.levelTime": [15, 20, 30],
-    "kick.gapBase,kick.afterGapBase": [(1.8, 1.5), (2.7, 2.25), (4.0, 3.3)],
     "tiers.mediumLevel,tiers.hardLevel,tiers.milkmaidLevel": [(2, 4, 6), (1, 3, 5), (3, 6, 9), (2, 5, 8)],
     "variants.slideClick,variants.hold": [(1.5, 1.5), (1, 1), (0.6, 0.6)],
     "variants.growPerLevel": [0.25, 0.15, 0.4],
@@ -74,7 +72,7 @@ def measure(games: list[dict]) -> dict[str, dict]:
         res[name] = {
             "median": statistics.median(g["survived"] for g in gs),
             "l1": sum(z["result"] == "hit" for z in l1) / len(l1) if l1 else 0,
-            "hoof": sum(1 for z in lost if z["result"] == "miss" and z.get("hoof")) / len(lost) if lost else 0,
+            "fail": sum(1 for z in lost if z["result"] == "fail") / len(lost) if lost else 0,
         }
     return res
 
@@ -113,7 +111,6 @@ def main() -> None:
     ap.add_argument("--wall", default="", help="profile whose level 1 success should reach 80%% (default: human if calibrated, else emilien, else novice)")
     ap.add_argument("--games", type=int, default=24, help="games per profile per trial (default 24)")
     ap.add_argument("--passes", type=int, default=2)
-    ap.add_argument("--hoof", choices=["off", "on", "both"], default="both", help="kick.pauseZoneTimer: as now (off), paused during a hoof (on), or both")
     ap.add_argument("--out", help="also write the table to this file")
     a = ap.parse_args()
 
@@ -132,30 +129,22 @@ def main() -> None:
         if current[key] not in SEARCH[key]:
             SEARCH[key] = [current[key]] + SEARCH[key]
     rows, lines = [], []
-    now_pause = int(cfg["kick"]["pauseZoneTimer"])
     before = measure(simulate(flat(current), profiles, a.games * 2, 1000))
-    rows.append(("now", current, now_pause, before))
-    for hoof in ([0, 1] if a.hoof == "both" else [int(a.hoof == "on")]):
-        print(f"searching, hoof pauses the timer: {'yes' if hoof else 'no'}", file=sys.stderr)
-        SEARCH["kick.pauseZoneTimer"] = [hoof]
-        base = {**current, "kick.pauseZoneTimer": hoof}
-        choice, after = search(base, targets, wall, profiles, a.games, a.passes)
-        del SEARCH["kick.pauseZoneTimer"]
-        rows.append((f"tuned, hoof {'pauses' if hoof else 'does not pause'} the timer", choice, hoof, after))
+    rows.append(("now", current, before))
+    print("searching...", file=sys.stderr)
+    choice, after = search(dict(current), targets, wall, profiles, a.games, a.passes)
+    rows.append(("tuned", choice, after))
 
     head = ["setting"] + [r[0] for r in rows]
     lines.append("| " + " | ".join(head) + " |")
     lines.append("|" + "---|" * len(head))
     for key in SEARCH:
-        if key == "kick.pauseZoneTimer":
-            continue
         lines.append(f"| `{key}` | " + " | ".join(str(r[1][key]) for r in rows) + " |")
-    lines.append("| `kick.pauseZoneTimer` | " + " | ".join(str(r[2]) for r in rows) + " |")
     for p in profiles:
         t = f" (target {clock(targets[p])})" if p in targets else ""
-        lines.append(f"| **{p}** median survival{t} | " + " | ".join(clock(r[3][p]["median"]) for r in rows) + " |")
-        lines.append(f"| {p}: level 1 success | " + " | ".join(f"{r[3][p]['l1']:.0%}" for r in rows) + " |")
-        lines.append(f"| {p}: lives lost during a hoof | " + " | ".join(f"{r[3][p]['hoof']:.0%}" for r in rows) + " |")
+        lines.append(f"| **{p}** median survival{t} | " + " | ".join(clock(r[2][p]["median"]) for r in rows) + " |")
+        lines.append(f"| {p}: level 1 success | " + " | ".join(f"{r[2][p]['l1']:.0%}" for r in rows) + " |")
+        lines.append(f"| {p}: lives lost letting go too early | " + " | ".join(f"{r[2][p]['fail']:.0%}" for r in rows) + " |")
     text = "\n".join(lines)
     print(text)
     if a.out:

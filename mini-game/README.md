@@ -14,17 +14,16 @@ pnpm --filter @gob/mini-game build
 - **Ring position** = mouse height (the screen height of the teat is mapped onto 0..1). **Pressure** = held click or Space.
 - A round target zone appears on the teat. Move the ring into it, then **press**, before it fills up. Pressing is only needed inside a zone, whatever the direction; arriving already pressed does not count. Each validated zone builds the combo (x0.25 per step, up to 6).
 - Milk comes from validated zones (and from going down during a slide). A missed zone loses the combo and makes the cow nervous.
-- A flashing "!" means a hoof is coming: be released when it lands, or lose 25% of the milk and the combo.
+- Only the udder is played: there are no hoofs (removed, Émilien, 2026-12-15).
 - **Endless** (Émilien, 2026-12-15): no rounds and no round timer, you milk as long as you can. A missed zone (its time ran out) or a failed one (let go on the way, or before a hold was full) costs one of three lives; at zero the game is logged and a new one starts at once. There is no title, intro or end screen (Émilien, 2026-12-15): the game starts when the page has loaded. Score = milk collected × 10. The HUD shows the time survived, the level, the score, the lives and the combo, and one small line about the last game (time, score, best, where its log went). Every overlay is text that lets clicks through, and presses are read on the whole window.
-- **Tutorial** (Émilien, 2026-12-15): before the first game in a browser, each of the six moves comes once, in order (click, hold, slide, hold then slide, click slide hold, hold slide hold), with its name at the top and the action word by the zone. No time limit, hoof or life: a failed try shakes, says "TRY AGAIN" and comes back; a done one says "WELL DONE" and the next comes. After the sixth, the first game starts. It is remembered in the browser; T replays it, and the debug folder "tutorial" turns it off on first launch, replays or skips it. It is never logged, and the bots never play it.
-- **Pause (dev):** P, or "pause (P)" in the debug panel, freezes the game where it is (rules, timers, hoofs, springs); the controller does nothing until it resumes, and the survival time does not run. The debug panel stays usable; a game whose values were changed meanwhile is left out of the analysis.
-- The difficulty goes up one level every 20 s survived (up to 20): less time to reach a zone (`zone.durPerLevel`), smaller zones, more frequent hoofs, and new kinds of zones by tier (Émilien's sheet, 2026-12-15). The tier name shows discreetly next to the clock:
+- **Tutorial** (Émilien, 2026-12-15): before the first game in a browser, each of the six moves comes once, in order (click, hold, slide, hold then slide, click slide hold, hold slide hold), with its name at the top and the action word by the zone. No time limit or life: a failed try shakes, says "TRY AGAIN" and comes back; a done one says "WELL DONE" and the next comes. After the sixth, the first game starts. It is remembered in the browser; T replays it, and the debug folder "tutorial" turns it off on first launch, replays or skips it. It is never logged, and the bots never play it.
+- **Pause (dev):** P, or "pause (P)" in the debug panel, freezes the game where it is (rules, timers, springs); the controller does nothing until it resumes, and the survival time does not run. The debug panel stays usable; a game whose values were changed meanwhile is left out of the analysis.
+- The difficulty goes up one level every 20 s survived (up to 20): less time to reach a zone (`zone.durPerLevel`), smaller zones, and new kinds of zones by tier (Émilien's sheet, 2026-12-15). The tier name shows discreetly next to the clock:
   - **EASY** (from the start): click, slide click, hold.
   - **MEDIUM** (level 2, 0:40): + slide hold.
   - **HARD** (level 4, 1:20): + double click-hold.
   - **MILKMAID** (level 6, 2:00): + hold to hold.
   Each variant has a base weight (`CFG.variants`: click 3, the others 1); once its tier is reached, a harder variant's weight grows 25% per level, up to 3 times. Tier levels in `CFG.tiers`, values in `CFG.endless` (GUI folders "gameplay · tiers", "gameplay · variants", "gameplay · endless").
-- While a hoof is announced the zone's timer stops (`kick.pauseZoneTimer`, 1), so letting go for it never costs the zone.
 - The bucket (hidden on the pink background) fills over 30 milk, then stays full; it is looks only.
 - The udder squashes and wobbles (damped springs) on every validated box, while milk flows, and when the cow is hurt. The player's hand follows the position and its fingers close when you squeeze.
 - A real controller connects through Web Serial (115200 baud, lines of numbers); the panel at the bottom left picks the channels and range. Same behaviour as the prototype.
@@ -35,7 +34,7 @@ Every finished game is logged (`src/gameLog.ts`): in dev to `tests/mini-game/log
 
 ## Art direction
 
-It draws like the game (`apps/game`): the plastic look and look files (`@gob/plastic`), the studio lighting of the tractor's look, the post preset (`@gob/post`, off by default as in the game), the WebGPU renderer, the real `CH_Cow_A` (idle clip, its rear left leg kicks), `PR_Fence_A` and `EN_House_A` behind, a 35 degree raised camera, the meadow green as ground. "Nervous": short transitions, fast input smoothing, camera shake and field-of-view punch on hits.
+It draws like the game (`apps/game`): the plastic look and look files (`@gob/plastic`), the studio lighting of the tractor's look, the post preset (`@gob/post`, off by default as in the game), the WebGPU renderer, the real `CH_Cow_A` (idle clip), `PR_Fence_A` and `EN_House_A` behind, a 35 degree raised camera, the meadow green as ground. "Nervous": short transitions, fast input smoothing, camera shake and field-of-view punch on hits.
 
 ## Code
 
@@ -43,7 +42,7 @@ It draws like the game (`apps/game`): the plastic look and look files (`@gob/pla
 - `src/logic.ts`: pure rules, no DOM or three.js; `src/logic.test.ts` covers them (Vitest).
 - `src/input.ts`: mouse, keyboard and Web Serial. `src/audio.ts`: synth sounds. `src/hud.ts`: DOM overlay.
 - `src/scene.ts`: loads the models, deforms the teat under the ring, moves the hand and the cow's leg, milk, jet and drops. `src/riggedHand.ts`: the player's arm. `src/udder.ts`: the bounce springs.
-- Debug GUI (rule C7): shown in dev, `#debug` in a build, `H` toggles; one folder per group of values (gameplay, scene, camera, cow kick, udder bounce, lights, plastic looks, post-processing).
+- Debug GUI (rule C7): shown in dev, `#debug` in a build, `H` toggles; one folder per group of values (gameplay, scene, camera, udder bounce, lights, plastic looks, post-processing).
 
 ## Udder models
 
@@ -61,7 +60,7 @@ The pink background's camera is close and wide like that file's, so the arm leav
 
 ## Zone storybook
 
-http://localhost:5177/storybook (`storybook.html`, `src/storybook.ts`) shows one zone kind at a time, again and again, with the game's own rules, scene and controller, but no hoof, nervous cow, lives or rising difficulty. Keys 1 to 6 pick the zone variant, R resets. It says why a try passed or failed, shows live position and pressure, and its sliders change that zone's values; "Copy changed values" lists them, ready to put in `src/config.ts` (nothing is saved). The zone's time limit is on, as in the game: the dot grows until the time runs out, then the try fails and the zone comes back. Untick "time limit" to take your time. Dev only: it is not in the build.
+http://localhost:5177/storybook (`storybook.html`, `src/storybook.ts`) shows one zone kind at a time, again and again, with the game's own rules, scene and controller, but no nervous cow, lives or rising difficulty. Keys 1 to 6 pick the zone variant, R resets. It says why a try passed or failed, shows live position and pressure, and its sliders change that zone's values; "Copy changed values" lists them, ready to put in `src/config.ts` (nothing is saved). The zone's time limit is on, as in the game: the dot grows until the time runs out, then the try fails and the zone comes back. Untick "time limit" to take your time. Dev only: it is not in the build.
 
 ## Target zones
 
@@ -76,9 +75,9 @@ Four kinds (Émilien's sketch, 2026-12-14); rules in `src/logic.ts`, values in t
 | Double click-hold | Press at the top point, stay pressed going down, hold the bottom point until done | a disc joined to a small hexagon |
 | Hold to hold | Hold the top point until done, stay pressed going down, hold the bottom point until done | two hexagons joined by a neck |
 
-Variants (Émilien, 2026-12-15): the six variants are drawn by tier and weight (see above); a double's second point is always a hold. A linked zone is played without letting go between its two points: letting go on the way, or before a hold is done, fails it (except for a hoof, which restarts it). The zone's time limit is only to reach its first point (`durBase` + `durPerDistance` × distance from where the hand was): once a hold point is pressed the timer stops and only the hold counts, and once the first point is done the rest of the gesture (slide, second point) has no time limit, you slide at your own pace (Émilien, 2026-12-15). Letting go before the second point still fails the zone. The dot on the second point stays small, since it no longer times anything. The doubles that end on a click (click-click and hold-click: slide, then click again in the bottom disc) were removed (Émilien, 2026-12-15): a double always ends on a hold. The storybook has the six variants on keys 1 to 6.
+Variants (Émilien, 2026-12-15): the six variants are drawn by tier and weight (see above); a double's second point is always a hold. A linked zone is played without letting go between its two points: letting go on the way, or before a hold is done, fails it. The zone's time limit is only to reach its first point (`durBase` + `durPerDistance` × distance from where the hand was): once a hold point is pressed the timer stops and only the hold counts, and once the first point is done the rest of the gesture (slide, second point) has no time limit, you slide at your own pace (Émilien, 2026-12-15). Letting go before the second point still fails the zone. The dot on the second point stays small, since it no longer times anything. The doubles that end on a click (click-click and hold-click: slide, then click again in the bottom disc) were removed (Émilien, 2026-12-15): a double always ends on a hold. The storybook has the six variants on keys 1 to 6.
 
-A weight of 0 in `CFG.variants` removes a variant, handy to test one. No hoof is announced during a slide, and letting go for a hoof restarts the slide instead of failing it.
+A weight of 0 in `CFG.variants` removes a variant, handy to test one.
 
 `src/zoneIcons.ts` draws each zone as a flat 2D icon (SVG over the canvas), from Émilien's icon sheet: pink `#FFB2C2` for the zone to do, lighter `#FFCCDD` for the next one, a see-through body (40%), a ring round it and a dot (80%) on the point to reach now. That dot (a hexagon for a hold) grows as its time runs out, until it fills its point (the time left to reach the first point); a hold's ring disappears evenly as it is held; a missed or failed zone shakes sideways as it fades out ("error shake" values in the GUI); a first point already done stays full; the ring gets thicker while the hand is in. Only the current zone shows ("show the next zone" brings the preview back). The ring's radius is the zone's height on screen, so it marks the limits that count. The rules still only use that height (`src/logic.ts`). Colours, opacities, ring widths and size are in "mini-game scene · zone icons".
 
