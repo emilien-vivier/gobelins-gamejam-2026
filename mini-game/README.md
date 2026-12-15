@@ -47,7 +47,7 @@ The pink background's camera is close and wide like that file's, so the arm leav
 
 ## Zone storybook
 
-http://localhost:5177/storybook (`storybook.html`, `src/storybook.ts`) shows one zone kind at a time, again and again, with the game's own rules, scene and controller, but no round timer, hoof or nervous cow. Keys 1 to 8 pick the zone variant, R resets. It says why a try passed or failed, shows live position and pressure, and its sliders change that zone's values; "Copy changed values" lists them, ready to put in `src/config.ts` (nothing is saved). The zone's time limit is on, as in the game: the dot grows until the time runs out, then the try fails and the zone comes back. Untick "time limit" to take your time. Dev only: it is not in the build.
+http://localhost:5177/storybook (`storybook.html`, `src/storybook.ts`) shows one zone kind at a time, again and again, with the game's own rules, scene and controller, but no round timer, hoof or nervous cow. Keys 1 to 9 pick the zone variant, R resets. It says why a try passed or failed, shows live position and pressure, and its sliders change that zone's values; "Copy changed values" lists them, ready to put in `src/config.ts` (nothing is saved). The zone's time limit is on, as in the game: the dot grows until the time runs out, then the try fails and the zone comes back. Untick "time limit" to take your time. Dev only: it is not in the build.
 
 ## Target zones
 
@@ -55,17 +55,21 @@ Four kinds (Émilien's sketch, 2026-12-14); rules in `src/logic.ts`, values in t
 
 | Zone | What to do | Looks like |
 |---|---|---|
-| Click | Bring the ring in, then press | a disc in a ring |
-| Slide | Press in the ring, stay pressed, let go at the end of the line. Letting go elsewhere loses the combo | a disc with a tail that tapers down to where to let go |
-| Double | Two linked click zones, top then bottom, one press in each; nothing is paid until both are validated | a big and a small disc joined by a neck |
-| Hold point | Press inside it, then stay pressed there for 0.6 s (`holdPointTime`); it drains back when let go | a rounded hexagon, filling from below as you hold |
-| Between rounds | Stay pressed for 1.2 s to go from a won round to the next one; no time limit | a rounded hexagon, its dot growing as you hold |
+| Click | Bring the hand in, then press | a disc in a ring |
+| Hold | Press inside it, then stay pressed there for 0.6 s (`holdPointTime`) | a rounded hexagon |
+| Slide click | Press at the top point, stay pressed going down, let go at the end of the tail | a disc with a tail |
+| Slide hold | Hold the top point until done, stay pressed going down, let go at the end of the tail | a hexagon with a tail |
+| Double click-click | Press at the top point, stay pressed going down, let go in the bottom point | two discs joined by a neck |
+| Double click-hold | Press at the top point, stay pressed going down, hold the bottom point until done | a disc joined to a small hexagon |
+| Double hold-click | Hold the top point until done, stay pressed going down, let go in the bottom point | a hexagon joined to a small disc |
+| Hold to hold | Hold the top point until done, stay pressed going down, hold the bottom point until done | two hexagons joined by a neck |
+| Between rounds | Stay pressed for 1.2 s to go from a won round to the next one; no time limit | a rounded hexagon |
 
-Variants (Émilien, 2026-12-15): each point is a click or a hold. In a double click-hold there is no second press: you slide down from the first point, still pressed, and hold at the second. The zones are click, hold, slide click, slide hold, double click-click, double click-hold and double hold-click (never two holds). A point is a hold with odds `holdPointChance` (0.3), and each hold point adds `holdPointTime` to the zone's time. All seven, plus the hold between rounds, are in the storybook (keys 1 to 8).
+Variants (Émilien, 2026-12-15): each point is a click or a hold (`holdPointChance`, 0.3, per point). A linked zone is played in one press: letting go between the two points, or before a hold is done, fails it (except for a hoof, which restarts it). Once a hold point is pressed, the zone's timer stops and only the hold counts. The storybook has all eight on keys 1 to 8, and the hold between rounds on 9.
 
 Click, slide and double are drawn at random by weight (2, 1, 1); a weight of 0 removes a kind, handy to test one. No hoof is announced during a slide, and letting go for a hoof restarts the slide instead of failing it. After a lost round, the ring goes back up and released, as before.
 
-`src/zoneIcons.ts` draws each zone as a flat 2D icon (SVG over the canvas), from Émilien's icon sheet: pink `#FFB2C2` for the zone to do, lighter `#FFCCDD` for the next one, a see-through body (40%), a ring round it and a dot (80%) on the point to reach now. That dot grows as its time runs out, until it fills its disc (the time left to reach the spot); a first point already done stays full; the ring gets thicker while the hand is in. Only the current zone shows ("show the next zone" brings the preview back). The ring's radius is the zone's height on screen, so it marks the limits that count. The rules still only use that height (`src/logic.ts`). Colours, opacities, ring widths and size are in "mini-game scene · zone icons".
+`src/zoneIcons.ts` draws each zone as a flat 2D icon (SVG over the canvas), from Émilien's icon sheet: pink `#FFB2C2` for the zone to do, lighter `#FFCCDD` for the next one, a see-through body (40%), a ring round it and a dot (80%) on the point to reach now. That dot (a hexagon for a hold) grows as its time runs out, until it fills its point (the time left to reach the spot); a hold's ring disappears as it is held; a first point already done stays full; the ring gets thicker while the hand is in. Only the current zone shows ("show the next zone" brings the preview back). The ring's radius is the zone's height on screen, so it marks the limits that count. The rules still only use that height (`src/logic.ts`). Colours, opacities, ring widths and size are in "mini-game scene · zone icons".
 
 ## Assets
 
