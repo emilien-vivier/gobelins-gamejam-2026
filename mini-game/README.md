@@ -49,6 +49,10 @@ The pink background's camera is close and wide like that file's, so the arm leav
 
 http://localhost:5177/storybook (`storybook.html`, `src/storybook.ts`) shows one zone kind at a time, again and again, with the game's own rules, scene and controller, but no round timer, hoof or nervous cow. Keys 1 to 8 pick the zone variant, R resets. It says why a try passed or failed, shows live position and pressure, and its sliders change that zone's values; "Copy changed values" lists them, ready to put in `src/config.ts` (nothing is saved). The zone's time limit is on, as in the game: the dot grows until the time runs out, then the try fails and the zone comes back. Untick "time limit" to take your time. Dev only: it is not in the build.
 
+## Slow motion (prototype, storybook only)
+
+Press **S** in the storybook (or "Slow down" in the GUI folder "slow-mo (S)") for a "heightened senses" slow motion. The world (milk jet and drops, cow) runs at 25%, the udder's bounce at 70%, the hand and the game rules at full speed ("game rules" can be lowered, which also slows the hand's smoothing, to make slow motion a reward). It eases in fast (0.15 s) with a field-of-view punch and a 6° zoom, holds 2 s, and eases out over 0.9 s; "stays until S again" makes it a toggle, "on every validated zone" triggers it as a reward. While slow, the frame goes through its own effects (`src/slowmoFx.ts`): depth of field focused on the teat where the hand holds it, the rest greyed and darkened by its distance from that depth, a vignette centred on the teat; the milk drops stretch along their speed (motion blur on the milk only). Sound: everything through a low-pass, blips lower, a heartbeat, a low drop on entry. Every value and switch is in the GUI; "Copy slow-mo values" copies them. The curve itself is pure logic in `src/slowmo.ts` (tested). Off, the scene draws exactly as before; the game page does not use it.
+
 ## Target zones
 
 Four kinds (Émilien's sketch, 2026-12-14); rules in `src/logic.ts`, values in the GUI folders "gameplay · zoneTypes" and "gameplay · hold":

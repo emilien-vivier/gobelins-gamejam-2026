@@ -5,6 +5,7 @@ import { zoneLabel } from './hud'
 import { Input } from './input'
 import { createState, practiceZone, update, type GameEvent, type PointKind, type ZoneType } from './logic'
 import Scene from './scene'
+import SlowMo from './slowmoFx'
 
 // Storybook-like page: one target zone at a time, again and again, with the game's own rules,
 // scene and controller. No round timer, hoof or nervous cow. Dev only: not part of the build.
@@ -44,6 +45,7 @@ let wait = 0 // seconds before the zone comes back after a result
 let spent = 0 // seconds since the zone appeared
 let tally = { ok: 0, failed: 0 }
 let gui: GUI | undefined
+let slowMo: SlowMo | undefined // prototype "heightened senses" slow motion, key S
 
 function verdict(text: string, detail = '', kind: 'good' | 'bad' | '' = '') {
     const el = $('verdict')
@@ -114,6 +116,18 @@ function buildGui() {
     press.add(T, 'pressOff', 0, 0.95, 0.01).name('counts as let go')
     gui.add(options, 'pause', 0, 3, 0.1).name('pause after a try (s)')
     gui.add({ copy: copyChanges }, 'copy').name('Copy changed values')
+    slowMo?.addGui(gui, copySlowMo)
+}
+
+async function copySlowMo() {
+    if (!slowMo) return
+    const text = slowMo.values()
+    try {
+        await navigator.clipboard.writeText(text)
+        verdict('Copied the slow-mo values')
+    } catch {
+        verdict('Could not copy', text)
+    }
 }
 
 /** The values that differ from config.ts, ready to paste in a message. */
@@ -180,6 +194,8 @@ let last = performance.now()
 function frame(now: number) {
     const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000))
     last = now
+    // Real time for the page; the game rules run at the slow motion's rules speed.
+    const rulesDt = slowMo ? slowMo.update(dt) : dt
     if (wait > 0) {
         wait -= dt
         S.phase = 'idle' // the zone is away; the ring still follows the controller
@@ -191,10 +207,11 @@ function frame(now: number) {
         S.nextKick = 999
         S.agit = 0
         if (S.phase === 'play' && !options.timeLimit) S.zone.left = S.zone.duration
-        spent += dt
+        spent += rulesDt
     }
     const before = S.squeezed, trying = wait <= 0
-    const events = update(S, input.sample(), dt)
+    const events = update(S, input.sample(), rulesDt)
+    if (slowMo?.onValidate && events.some((e) => e.type === 'zoneHit' || e.type === 'holdDone')) slowMo.start()
     if (trying) explain(events, S.squeezed, before)
     for (const e of events) if (e.type !== 'roundStart') audio.play(e)
     scene.update(S, dt, events)
@@ -213,13 +230,15 @@ $('reset').addEventListener('click', () => { select(story); $('reset').blur() })
 addEventListener('keydown', (e) => {
     if (e.target instanceof HTMLInputElement) return
     if (e.key.toLowerCase() === 'r') select(story)
+    else if (e.key.toLowerCase() === 's' && !e.repeat) slowMo?.press()
     else if (names[+e.key - 1]) select(names[+e.key - 1])
 })
 addEventListener('resize', () => scene.resize())
 
-if (import.meta.env.DEV) Object.assign(window, { __mg: { scene, S } })
+if (import.meta.env.DEV) Object.assign(window, { __mg: { scene, S, slowMo: () => slowMo } })
 
 void scene.init().then(() => {
+    slowMo = new SlowMo(scene, audio)
     const asked = location.hash.slice(1) as Story
     select(names.includes(asked) ? asked : 'click')
     requestAnimationFrame(frame)
