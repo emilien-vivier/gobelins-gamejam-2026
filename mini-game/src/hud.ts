@@ -1,5 +1,5 @@
 import { CFG } from './config'
-import { comboMultiplier, isNeutral, pointKind, type State } from './logic'
+import { comboMultiplier, endHalf, isNeutral, pointKind, type State } from './logic'
 import type Scene from './scene'
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
@@ -8,17 +8,16 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 export function zoneLabel(S: State): [string, string] {
     const press = '#b8860b', release = '#2b9a5b', Z = S.zone
     if (S.phase === 'hold') return [`● HOLD FOR ROUND ${S.level + 2}`, press]
-    if (Z.type === 'slide' && Z.stage === 1) {
-        return Math.abs(S.pos - Z.end) < Z.half * CFG.zoneTypes.slideEndTolerance ? ['LET GO', release] : ['↓ SLIDE, STAY PRESSED', press]
-    }
-    if (pointKind(Z) === 'hold') {
+    const kind = pointKind(Z)
+    if (!kind) return Math.abs(S.pos - Z.end) < endHalf(Z) ? ['LET GO', release] : ['↓ SLIDE, STAY PRESSED', press]
+    if (kind === 'hold') {
         if (Z.held > 0) return ['STAY PRESSED', press]
-        if (Z.type === 'double' && Z.stage === 1) return ['↓ SLIDE, THEN HOLD', press]
-        return [(Z.type === 'double' ? `${Z.stage + 1}/2 ` : '') + '● PRESS AND HOLD', press]
+        if (Z.stage === 1) return ['↓ SLIDE, THEN HOLD', press]
+        return ['● PRESS AND HOLD', press]
     }
     // Still pressed from before: it has to be a new press, inside the zone.
     if (S.squeezed) return ['LET GO', release]
-    return [(Z.type === 'double' ? `${Z.stage + 1}/2 ` : '') + '● PRESS', press]
+    return ['● PRESS', press]
 }
 
 // DOM overlay: bars, counters, floating messages and the title / result screens.

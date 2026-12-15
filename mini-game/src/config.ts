@@ -73,8 +73,8 @@ export const CFG = {
         pressOn: 0.55, // pressure that counts as pressing ...
         pressOff: 0.3, // ... and as letting go
         slideEndTolerance: 1.5, // the release area, times the half height of a zone
-        holdPointChance: 0.3, // odds that a point is a hold instead of a click (a double never has two)
-        holdPointTime: 0.6, // seconds to stay pressed in a hold point, added to the zone's time
+        holdPointChance: 0.3, // odds that a point is a hold instead of a click
+        holdPointTime: 0.6, // seconds to stay pressed in a hold point; the zone's timer stops meanwhile
         holdPointDrain: 1.5, // how fast a hold point's progress goes back down when let go or out
     },
     // Hold zone: stay pressed in it to go from a won round to the next difficulty.

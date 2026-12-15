@@ -16,6 +16,7 @@ const RING = 113.5 // ring radius, sheet units (main disc: 100)
 const DOT = 32 // centre dot radius (12 for a 37.4 disc in the colour sheet)
 const SMALL = 61 // second disc of a double
 const SMALL_RING = 74.5
+const SMALL_HEX = 0.732 // a hold as second point: hexagon scale (sheet "hold 2 hold")
 const JOIN = 82.521 // height where the tail or the neck leaves the main disc
 
 const disc = (cy = 0, r = 100) => `M${r} ${cy}A${r} ${r} 0 1 1 ${-r} ${cy}A${r} ${r} 0 1 1 ${r} ${cy}Z`
@@ -68,7 +69,7 @@ export interface ZoneView {
     fill: number // 0..1, share of the time used: the dot grows from its size to its disc's
     first?: PointShape // the point at `at` (default click)
     second?: PointShape // a double's point at `to` (default click)
-    held?: number // 0..1, progress of the hold point to reach now: fills it from below
+    held?: number // 0..1, progress of the hold point to reach now: its ring disappears
     inside: boolean // the hand is in the part to reach now
 }
 
@@ -91,7 +92,7 @@ class Icon {
     private rings: SVGGElement
     private ring: SVGPathElement
     private ring2: SVGPathElement
-    private dot: SVGCircleElement
+    private dot: SVGPathElement
 
     constructor(svg: SVGSVGElement, defs: SVGDefsElement) {
         this.g = el('g', {}, svg)
@@ -106,16 +107,22 @@ class Icon {
             this.clips.push({ path: el('path', {}, clip), rect: el('rect', { x: -200, width: 400 }, g) })
         }
         this.rings = el('g', { fill: 'none' }, this.g)
-        this.ring = el('path', { 'vector-effect': 'non-scaling-stroke' }, this.rings)
-        this.ring2 = el('path', { 'vector-effect': 'non-scaling-stroke' }, this.rings)
-        this.dot = el('circle', { r: DOT }, this.g)
+        // pathLength 1: a dash of length `left` shows that share of the ring.
+        this.ring = el('path', { 'vector-effect': 'non-scaling-stroke', pathLength: 1 }, this.rings)
+        this.ring2 = el('path', { 'vector-effect': 'non-scaling-stroke', pathLength: 1 }, this.rings)
+        this.dot = el('path', {}, this.g)
     }
 
     hide() { this.g.setAttribute('display', 'none') }
 
-    /** `parts`: the clip shape and the band [top, bottom] that fills, per part (at most two). `dot.r`: its disc's radius. */
+    /**
+     * `parts`: the clip shape and the band [top, bottom] that fills, per part (at most two).
+     * `dot`: the timer, a disc or a hexagon (hold) at height `y` that grows from the dot's size to `r`.
+     * `left`: share of each ring still drawn (a hold's ring disappears as it is held).
+     */
     draw(at: Point, scale: number, angle: number, style: IconStyle, color: string, shape: string, ring: string, ring2: string,
-        parts: { clip: string; top: number; bottom: number; fill: number }[], dot: Point & { r: number }, grow: number) {
+        parts: { clip: string; top: number; bottom: number; fill: number }[], dot: { y: number; r: number; hex: boolean }, grow: number,
+        left: [number, number] = [1, 1]) {
         this.g.removeAttribute('display')
         this.g.setAttribute('transform', `translate(${at.x} ${at.y}) rotate(${angle}) scale(${scale})`)
         this.body.setAttribute('opacity', String(style.body))
@@ -134,9 +141,11 @@ class Icon {
         this.rings.setAttribute('stroke-width', String(style.ring))
         this.ring.setAttribute('d', ring)
         this.ring2.setAttribute('d', ring2)
-        this.dot.setAttribute('cx', String(dot.x))
-        this.dot.setAttribute('cy', String(dot.y))
-        this.dot.setAttribute('r', String(DOT + (Math.max(DOT, dot.r) - DOT) * Math.max(0, Math.min(1, grow))))
+        const dash = (v: number) => (v >= 1 ? 'none' : `${Math.max(0, v)} 1`)
+        this.ring.setAttribute('stroke-dasharray', dash(left[0]))
+        this.ring2.setAttribute('stroke-dasharray', dash(left[1]))
+        const r = DOT + (Math.max(DOT, dot.r) - DOT) * Math.max(0, Math.min(1, grow))
+        this.dot.setAttribute('d', dot.hex ? moved(HEX, r / 100, dot.y) : disc(dot.y, r))
         this.dot.setAttribute('fill', color)
         this.dot.setAttribute('opacity', String(style.dot))
     }
@@ -149,7 +158,7 @@ export default class ZoneIcons {
     color = '#ffb2c2' // the zone to do now
     nextColor = '#ffccdd' // the zone after it
     bodyOpacity = 0.4
-    fillOpacity = 0.8 // a first point already done, and a hold point's progress
+    fillOpacity = 0.8 // a first point already done
     dotOpacity = 0.8
     nextOpacity = 1 // the whole next zone
     showNext = false // Émilien: one indicator only, so the next zone is not previewed
@@ -192,34 +201,35 @@ export default class ZoneIcons {
         const firstHold = zone.kind === 'hold' || zone.first === 'hold', secondHold = zone.second === 'hold'
         const big = firstHold ? HEX : disc(), bigRing = firstHold ? HEX_RING : disc(0, RING)
         const done = zone.stage === 1
-        const holding = (clip: string, top: number, bottom: number) => ({ clip, top, bottom, fill: zone.held ?? 0 })
-        const parts: { clip: string; top: number; bottom: number; fill: number }[] = []
-        if (done) parts.push({ clip: big, top: -100, bottom: 100, fill: 1 })
-        else if (firstHold) parts.push(holding(big, -100, 100))
+        // A hold's ring disappears as it is held; its timer is a hexagon growing inside it.
+        const held = 1 - (zone.held ?? 0)
+        const parts = done ? [{ clip: big, top: -100, bottom: 100, fill: 1 }] : []
+        const left: [number, number] = done ? [1, secondHold ? held : 1] : [firstHold ? held : 1, 1]
+        const dot = done ? { y: d, r: secondHold ? SMALL_HEX * 100 : SMALL, hex: secondHold } : { y: 0, r: 100, hex: firstHold }
         switch (zone.kind) {
             case 'click':
             case 'hold':
-                this.current.draw(zone.at, scale, 0, style, this.color, big, bigRing, '', parts, { x: 0, y: 0, r: 100 }, zone.fill)
+                this.current.draw(zone.at, scale, 0, style, this.color, big, bigRing, '', parts, { ...dot, y: 0 }, zone.fill, left)
                 break
             case 'slide': {
                 const shape = slidePath(d + this.tailOver) + (firstHold ? HEX : '')
-                this.current.draw(zone.at, scale, angle, style, this.color, shape, bigRing, '', parts, { x: 0, y: done ? d : 0, r: done ? SMALL : 100 }, zone.fill)
+                this.current.draw(zone.at, scale, angle, style, this.color, shape, bigRing, '', parts, { ...dot, hex: !done && firstHold }, zone.fill, left)
                 break
             }
             case 'double': {
                 d = Math.max(d, 150)
-                const k = SMALL / 100, small = secondHold ? moved(HEX, k, d) : disc(d, SMALL)
-                const smallRing = secondHold ? moved(HEX_RING, k, d) : disc(d, SMALL_RING)
-                if (done && secondHold) parts.push(holding(small, d - SMALL, d + SMALL))
+                dot.y = done ? d : 0
+                const small = secondHold ? moved(HEX, SMALL_HEX, d) : disc(d, SMALL)
+                const smallRing = secondHold ? moved(HEX_RING, SMALL_HEX, d) : disc(d, SMALL_RING)
                 const shape = doublePath(d) + small + (firstHold ? HEX : '')
-                this.current.draw(zone.at, scale, angle, style, this.color, shape, bigRing, smallRing, parts, { x: 0, y: done ? d : 0, r: done ? SMALL : 100 }, zone.fill)
+                this.current.draw(zone.at, scale, angle, style, this.color, shape, bigRing, smallRing, parts, dot, zone.fill, left)
                 break
             }
         }
         if (!next || !this.showNext) return this.next.hide()
         const n = next.radius / RING
         const nextStyle: IconStyle = { body: this.bodyOpacity * this.nextOpacity, fill: 0, dot: this.dotOpacity * this.nextOpacity, ring: this.ringWidth, ringOpacity: this.nextOpacity }
-        this.next.draw(next.at, n, 0, nextStyle, this.nextColor, disc(), disc(0, RING), '', [], { x: 0, y: 0, r: 100 }, 0)
+        this.next.draw(next.at, n, 0, nextStyle, this.nextColor, disc(), disc(0, RING), '', [], { y: 0, r: 100, hex: false }, 0)
     }
 
     addGui(parent: GUI) {
@@ -227,7 +237,7 @@ export default class ZoneIcons {
         f.addColor(this, 'color').name('zone colour')
         f.addColor(this, 'nextColor').name('next zone colour')
         f.add(this, 'bodyOpacity', 0, 1, 0.01).name('body opacity')
-        f.add(this, 'fillOpacity', 0, 1, 0.01).name('done / held opacity')
+        f.add(this, 'fillOpacity', 0, 1, 0.01).name('done point opacity')
         f.add(this, 'dotOpacity', 0, 1, 0.01).name('dot opacity')
         f.add(this, 'showNext').name('show the next zone')
         f.add(this, 'nextOpacity', 0, 1, 0.01).name('next zone opacity')

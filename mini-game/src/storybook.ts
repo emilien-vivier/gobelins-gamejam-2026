@@ -20,9 +20,10 @@ const stories = {
     hold: { name: 'Hold', type: 'click', first: 'hold', how: 'Press in the zone and stay pressed until it is full.' },
     'slide-click': { name: 'Slide click', type: 'slide', how: 'Press in the top zone, stay pressed going down, let go at the end of the tail.' },
     'slide-hold': { name: 'Slide hold', type: 'slide', first: 'hold', how: 'Press and hold in the top zone until it is full, then stay pressed going down and let go at the end of the tail.' },
-    'double-click-click': { name: 'Double click, click', type: 'double', how: 'Press in the top zone, let go, then press in the bottom one.' },
+    'double-click-click': { name: 'Double click, click', type: 'double', how: 'Press in the top zone, stay pressed going down, let go in the bottom one.' },
     'double-click-hold': { name: 'Double click, hold', type: 'double', second: 'hold', how: 'Press in the top zone, stay pressed going down, then hold in the bottom one until it is full.' },
-    'double-hold-click': { name: 'Double hold, click', type: 'double', first: 'hold', how: 'Press and hold in the top zone until it is full, let go, then press in the bottom one.' },
+    'double-hold-click': { name: 'Double hold, click', type: 'double', first: 'hold', how: 'Press and hold in the top zone until it is full, then stay pressed going down and let go in the bottom one.' },
+    'double-hold-hold': { name: 'Hold to hold', type: 'double', first: 'hold', second: 'hold', how: 'Press and hold in the top zone until it is full, stay pressed going down, then hold in the bottom one until it is full.' },
     'round-hold': { name: 'Between rounds', how: 'The hold between two rounds: press in the zone and stay pressed until it is full.' },
 } satisfies Record<string, StoryDef>
 type Story = keyof typeof stories
@@ -149,10 +150,12 @@ function explain(events: GameEvent[], pressedNow: boolean, pressedBefore: boolea
         if (e.type === 'zoneHit') verdict(e.perfect ? 'Validated: perfect' : 'Validated', `${took}, milk +${S.milk.toFixed(2)}`, 'good')
         else if (e.type === 'holdDone') verdict('Validated', `held for ${CFG.hold.time} s, done in ${took}`, 'good')
         else if (e.type === 'zoneDirty') {
-            const half = CFG.zone.halfBase * CFG.zoneTypes.slideEndTolerance, end = place.slide.end
-            verdict('Failed: let go in the wrong place', `at ${percent(S.pos)}, the zone is ${percent(end - half)} to ${percent(end + half)}`, 'bad')
+            const type = typeOf(story) === 'double' ? 'double' : 'slide', d = stories[story] as StoryDef
+            const half = CFG.zone.halfBase * (type === 'slide' ? CFG.zoneTypes.slideEndTolerance : 1), end = place[type].end
+            if (d.second === 'hold') verdict('Failed: let go before the hold was full', `at ${percent(S.pos)}, no letting go until the end`, 'bad')
+            else verdict('Failed: let go in the wrong place', `at ${percent(S.pos)}, the end is ${percent(end - half)} to ${percent(end + half)}`, 'bad')
         } else if (e.type === 'zoneMiss') verdict('Failed: too late', `the zone lasted ${took}`, 'bad')
-        else if (e.type === 'zoneStep') verdict(typeOf(story) === 'slide' ? 'Started: slide down' : 'First zone done')
+        else if (e.type === 'zoneStep') verdict('Started: slide down')
         else continue
         if (e.type !== 'zoneStep') wait = Math.max(0.001, options.pause)
         return

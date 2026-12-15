@@ -127,14 +127,18 @@ describe('double zone', () => {
         S.pos = 0.2
         return S
     }
-    it('pays only once both halves are validated', () => {
+    it('is a slide: press at the first point, stay pressed down, let go in the second', () => {
         const S = double()
         expect(run(S, 10, 0.2, 1)).toEqual(['zoneStep'])
         expect(S.combo).toBe(0)
-        expect(run(S, 15, 0.6, 1)).toEqual([]) // still the first press
-        run(S, 10, 0.6, 0)
-        expect(run(S, 10, 0.6, 1)).toEqual(['zoneHit'])
+        expect(run(S, 15, 0.6, 1)).toEqual([]) // still pressed: not done yet
+        expect(run(S, 10, 0.6, 0)).toEqual(['zoneHit'])
         expect(S.combo).toBe(1)
+    })
+    it('fails when let go on the way down', () => {
+        const S = double()
+        run(S, 10, 0.2, 1)
+        expect(run(S, 10, 0.35, 0)).toEqual(['zoneDirty'])
     })
     it('ignores the second half while the first is not done', () => {
         const S = double()
@@ -256,6 +260,13 @@ describe('hold points', () => {
         expect(S.zone.held).toBe(0)
         expect(run(S, 48, 0.5, 1)).toEqual(['zoneHit']) // about 0.6 s once the pressure counts
     })
+    it('stops the zone timer while held: only the hold counts', () => {
+        const S = playing()
+        S.zone.first = 'hold'
+        S.zone.left = 0.2
+        S.pos = 0.5
+        expect(run(S, 48, 0.5, 1)).toEqual(['zoneHit']) // 0.8 s, longer than the 0.2 s left
+    })
     it('does not start when you arrive already pressed', () => {
         const S = playing()
         S.zone.first = 'hold'
@@ -281,7 +292,22 @@ describe('hold points', () => {
         expect(S.zone.held).toBeGreaterThan(0)
         expect(run(S, 40, 0.7, 1)).toEqual(['zoneHit'])
     })
-    it('a double never links two holds', () => {
+    it('hold to hold: hold, slide down still pressed, hold again', () => {
+        const S = playing()
+        Object.assign(S.zone, { type: 'double', first: 'hold', second: 'hold', center: 0.3, end: 0.7 })
+        S.pos = 0.3
+        expect(run(S, 48, 0.3, 1)).toEqual(['zoneStep'])
+        expect(run(S, 70, 0.7, 1)).toEqual(['zoneHit'])
+    })
+    it('a double click then hold fails when let go before the hold is full', () => {
+        const S = playing()
+        Object.assign(S.zone, { type: 'double', first: 'click', second: 'hold', center: 0.3, end: 0.7 })
+        S.pos = 0.3
+        run(S, 10, 0.3, 1)
+        run(S, 20, 0.7, 1)
+        expect(run(S, 10, 0.7, 0)).toEqual(['zoneDirty'])
+    })
+    it('every variant comes up, hold to hold included', () => {
         let seed = 7
         const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
         const seen = new Set<string>()
@@ -289,7 +315,6 @@ describe('hold points', () => {
             const z = pickZone(0.5, rng)
             seen.add(`${z.type} ${z.first}${z.type === 'double' ? '-' + z.second : ''}`)
         }
-        expect(seen.has('double hold-hold')).toBe(false)
-        expect([...seen].sort()).toEqual(['click click', 'click hold', 'double click-click', 'double click-hold', 'double hold-click', 'slide click', 'slide hold'])
+        expect([...seen].sort()).toEqual(['click click', 'click hold', 'double click-click', 'double click-hold', 'double hold-click', 'double hold-hold', 'slide click', 'slide hold'])
     })
 })
