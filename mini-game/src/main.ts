@@ -20,18 +20,19 @@ const log = new GameLog('player')
 const LOG_ROUTE = '/__game-log' // keep in sync with ROUTE in ../vite/gameLogPlugin.mjs
 const STORE = 'mini-game-logs'
 function saveGame(game: GameRecord) {
+    hud.lastGame = `Last game: ${clock(game.survived)}, score ${game.score} · best ${S.best}`
     const kept = JSON.parse(localStorage.getItem(STORE) ?? '[]') as GameRecord[]
     localStorage.setItem(STORE, JSON.stringify([...kept, game].slice(-50)))
-    hud.logNote = 'Game log kept in the browser (debug panel, "game logs")'
     if (!import.meta.env.DEV) return
     // Says where the log went, on the end screen and in the console, so it can be found.
     void fetch(LOG_ROUTE, { method: 'POST', body: JSON.stringify(game) })
         .then((r) => r.json() as Promise<{ file?: string; error?: string }>)
         .then((r) => {
-            hud.logNote = r.file ? `Game log saved to ${r.file}` : `Game log not saved: ${r.error}`
-            console.info(`[mini-game] ${hud.logNote}`)
+            const note = r.file ? `log: ${r.file}` : `log not saved: ${r.error}`
+            hud.lastGame += ` · ${note}`
+            console.info(`[mini-game] ${note}`)
         })
-        .catch((err) => { hud.logNote = `Game log not saved: ${err}` })
+        .catch((err) => { hud.lastGame += ` · log not saved: ${err}` })
 }
 function downloadLogs() {
     const kept = JSON.parse(localStorage.getItem(STORE) ?? '[]') as GameRecord[]
@@ -42,12 +43,16 @@ function downloadLogs() {
 }
 
 const input = new Input(canvas, () => scene.tubeScreenRange(), () => {
-    audio.init()
-    if (S.phase !== 'idle' && S.phase !== 'over') return
+    audio.init() // the browser only allows sound after a press
+})
+
+/** A new game, at once: no title or end screen (Émilien, 2026-12-15). */
+function newGame() {
     const ev = resetGame(S)
     log.record(S, ev)
     for (const e of ev) audio.play(e)
-})
+}
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 
 // Debug panel (rule C7): dev, or `#debug` in a production build. `H` toggles it.
 const gui = new GUI({ title: 'mini-game debug' })
@@ -74,7 +79,10 @@ function frame(now: number) {
     const events: GameEvent[] = update(S, input.sample(), dt)
     for (const e of events) audio.play(e)
     log.record(S, events)
-    if (events.some((e) => e.type === 'lose')) saveGame(log.finish(S))
+    if (events.some((e) => e.type === 'lose')) {
+        saveGame(log.finish(S))
+        newGame() // the last life is gone: log the game, start again straight away
+    }
     audio.stream(S.flow > CFG.milk.flowVisible, bucketFill(S.milk))
     scene.update(S, dt, events)
     hud.update(S, scene)
@@ -85,5 +93,6 @@ if (import.meta.env.DEV) Object.assign(window, { __mg: { scene, S } })
 
 void scene.init().then(() => {
     scene.addGui(gui)
+    newGame()
     requestAnimationFrame(frame)
 })

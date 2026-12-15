@@ -24,15 +24,16 @@ export function zoneLabel(S: State): [string, string] {
     return ['● PRESS', press]
 }
 
-// DOM overlay: bars, counters, floating messages and the title / result screens.
+// DOM overlay: counters, the zone's label and floating messages. No title or end screen (Émilien,
+// 2026-12-15): a game starts at once and starts again when the last life is lost. Nothing here takes clicks.
 export class Hud {
     private el = {
         time: $('time'), score: $('score'), lives: $('lives'), combo: $('combo'),
-        agit: $('agitFill'), center: $('center'), label: $('zoneLabel'), floats: $('floats'),
+        agit: $('agitFill'), last: $('last'), label: $('zoneLabel'), floats: $('floats'),
         warn: $('warn'), kick: $('kick'), msg: $('msg'),
     }
-    private lastCenter = ''
-    logNote = '' // where the last game's log went, shown on the end screen
+    /** One discrete line about the last game (score, time, where its log went), instead of an end screen. */
+    lastGame = ''
 
     update(S: State, scene: Scene) {
         const e = this.el
@@ -65,28 +66,6 @@ export class Hud {
         e.warn.hidden = !(S.phase === 'play' && S.kick === 1)
         e.kick.hidden = !(S.phase === 'play' && S.kick === 2)
 
-        // centre screens
-        const html = this.screen(S)
-        if (html !== this.lastCenter) { e.center.innerHTML = html; this.lastCenter = html }
-        e.center.className = S.phase
-    }
-
-    private screen(S: State): string {
-        switch (S.phase) {
-            case 'idle':
-            case 'over':
-                return `<h1>${S.phase === 'idle' ? 'MILKING' : 'END OF MILKING'}</h1>` +
-                    (S.phase === 'over' ? `<p class="big">Score ${S.score} · ${clock(S.elapsed)} · best ${S.best} · longest ${clock(S.bestTime)}</p>` + (this.logNote ? `<p class="hint">${this.logNote}</p>` : '') : '') +
-                    `<p class="cta">Click to ${S.phase === 'idle' ? 'start' : 'play again'}</p>` +
-                    `<p class="hint">Mouse = controller: height = hand position, held click (or Space) = pressure</p>` +
-                    `<p class="hint">Milk as long as you can: a missed zone costs a heart, and it gets faster the longer you last.</p>` +
-                    `<p class="hint">Move the hand into the zone, then press, before the dot fills it. Never press outside a zone. A clean run builds a combo.</p>` +
-                    `<p class="hint">Zone with a tail: press on it, slide down, let go at the end. Two linked zones: press the first, slide down still pressed, then do the second. Hexagon: stay pressed until it is full.</p>` +
-                    `<p class="hint">When "!" flashes, a hoof is coming: be released when it lands.</p>`
-            case 'intro':
-                return `<h1 class="pop">MILK!</h1><p class="big">Press only inside the zones</p>`
-            default:
-                return ''
-        }
+        e.last.textContent = this.lastGame
     }
 }
