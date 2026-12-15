@@ -223,7 +223,7 @@ function frame(now: number) {
         spent += rulesDt
     }
     const before = S.squeezed, trying = wait <= 0
-    const events = update(S, input.sample(), rulesDt)
+    const events = update(S, input.sample(), rulesDt, Math.random, dt) // the hand keeps real time
     if (slowMo?.onValidate && events.some((e) => e.type === 'zoneHit' || e.type === 'holdDone')) slowMo.start()
     if (trying) explain(events, S.squeezed, before)
     for (const e of events) if (e.type !== 'roundStart') audio.play(e)
