@@ -146,12 +146,17 @@ export function holdChance(level: number) {
     return T.holdPointChance <= 0 ? 0 : Math.min(Math.max(T.holdPointChance, E.holdChanceMax), T.holdPointChance + E.holdChancePerLevel * level)
 }
 
-/** Kinds of a zone's points, each a hold with odds `holdChance(level)`. */
+/**
+ * Kinds of a zone's points, each a hold with odds `holdChance(level)`. A double always has a hold:
+ * double click-click was removed (Émilien, 2026-12-15), so a double drawn with two clicks is drawn again.
+ */
 function pickPoints(type: ZoneType, rng: Rng, level: number): { first: PointKind; second: PointKind } {
     const chance = holdChance(level)
-    const first: PointKind = chance > 0 && rng() < chance ? 'hold' : 'click'
-    const second: PointKind = type === 'double' && chance > 0 && rng() < chance ? 'hold' : 'click'
-    return { first, second }
+    for (;;) {
+        const first: PointKind = chance > 0 && rng() < chance ? 'hold' : 'click'
+        const second: PointKind = type === 'double' && chance > 0 && rng() < chance ? 'hold' : 'click'
+        if (type !== 'double' || first === 'hold' || second === 'hold') return { first, second }
+    }
 }
 
 /**
@@ -162,7 +167,8 @@ export function pickZone(from: number, rng: Rng, level = 0): ZoneSpec {
     const z = CFG.zone, T = CFG.zoneTypes, grow = 1 + CFG.endless.linkedWeightPerLevel * level
     const slideW = T.slideWeight * grow, doubleW = T.doubleWeight * grow
     let roll = rng() * (T.clickWeight + slideW + doubleW)
-    const type: ZoneType = (roll -= slideW) < 0 ? 'slide' : (roll -= doubleW) < 0 ? 'double' : 'click'
+    let type: ZoneType = (roll -= slideW) < 0 ? 'slide' : (roll -= doubleW) < 0 ? 'double' : 'click'
+    if (type === 'double' && holdChance(level) <= 0) type = 'slide' // every double has a hold: none without holds
     if (type !== 'click') {
         for (let i = 0; i < 40; i++) {
             const center = rnd(rng, z.centerMin, z.centerMax - T.linkMin)

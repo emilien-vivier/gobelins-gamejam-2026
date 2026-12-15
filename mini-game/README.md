@@ -49,7 +49,7 @@ The pink background's camera is close and wide like that file's, so the arm leav
 
 ## Zone storybook
 
-http://localhost:5177/storybook (`storybook.html`, `src/storybook.ts`) shows one zone kind at a time, again and again, with the game's own rules, scene and controller, but no hoof, nervous cow, lives or rising difficulty. Keys 1 to 8 pick the zone variant, R resets. It says why a try passed or failed, shows live position and pressure, and its sliders change that zone's values; "Copy changed values" lists them, ready to put in `src/config.ts` (nothing is saved). The zone's time limit is on, as in the game: the dot grows until the time runs out, then the try fails and the zone comes back. Untick "time limit" to take your time. Dev only: it is not in the build.
+http://localhost:5177/storybook (`storybook.html`, `src/storybook.ts`) shows one zone kind at a time, again and again, with the game's own rules, scene and controller, but no hoof, nervous cow, lives or rising difficulty. Keys 1 to 7 pick the zone variant, R resets. It says why a try passed or failed, shows live position and pressure, and its sliders change that zone's values; "Copy changed values" lists them, ready to put in `src/config.ts` (nothing is saved). The zone's time limit is on, as in the game: the dot grows until the time runs out, then the try fails and the zone comes back. Untick "time limit" to take your time. Dev only: it is not in the build.
 
 ## Target zones
 
@@ -61,12 +61,11 @@ Four kinds (Émilien's sketch, 2026-12-14); rules in `src/logic.ts`, values in t
 | Hold | Press inside it, then stay pressed there for 0.6 s (`holdPointTime`) | a rounded hexagon |
 | Slide click | Press at the top point, stay pressed going down, let go at the end of the tail | a disc with a tail |
 | Slide hold | Hold the top point until done, stay pressed going down, let go at the end of the tail | a hexagon with a tail |
-| Double click-click | Press at the top point, stay pressed going down, then click again in the bottom point (let go inside it, press again) | two discs joined by a neck |
 | Double click-hold | Press at the top point, stay pressed going down, hold the bottom point until done | a disc joined to a small hexagon |
 | Double hold-click | Hold the top point until done, stay pressed going down, then click again in the bottom point (let go inside it, press again) | a hexagon joined to a small disc |
 | Hold to hold | Hold the top point until done, stay pressed going down, hold the bottom point until done | two hexagons joined by a neck |
 
-Variants (Émilien, 2026-12-15): each point is a click or a hold (`holdPointChance`, 0.3, per point). A linked zone is played without letting go between its two points: letting go on the way, or before a hold is done, fails it (except for a hoof, which restarts it). The zone's time limit is only to reach its first point (`durBase` + `durPerDistance` × distance from where the hand was): once a hold point is pressed the timer stops and only the hold counts, and once the first point is done the rest of the gesture (slide, second point) has no time limit, you slide at your own pace (Émilien, 2026-12-15). Letting go before the second point still fails the zone. The dot on the second point stays small, since it no longer times anything. The storybook has all eight on keys 1 to 8.
+Variants (Émilien, 2026-12-15): each point is a click or a hold (`holdPointChance`, 0.3, per point). A linked zone is played without letting go between its two points: letting go on the way, or before a hold is done, fails it (except for a hoof, which restarts it). The zone's time limit is only to reach its first point (`durBase` + `durPerDistance` × distance from where the hand was): once a hold point is pressed the timer stops and only the hold counts, and once the first point is done the rest of the gesture (slide, second point) has no time limit, you slide at your own pace (Émilien, 2026-12-15). Letting go before the second point still fails the zone. The dot on the second point stays small, since it no longer times anything. Double click-click (press, slide, click again) was removed (Émilien, 2026-12-15): a double always has at least one hold. The storybook has the seven variants on keys 1 to 7.
 
 Click, slide and double are drawn at random by weight (2, 1, 1); a weight of 0 removes a kind, handy to test one. No hoof is announced during a slide, and letting go for a hoof restarts the slide instead of failing it.
 

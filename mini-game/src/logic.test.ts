@@ -344,7 +344,7 @@ describe('hold points', () => {
         run(S, 20, 0.7, 1)
         expect(run(S, 10, 0.7, 0)).toEqual(['zoneDirty', 'lifeLost'])
     })
-    it('every variant comes up, hold to hold included', () => {
+    it('every variant comes up, hold to hold included, but no double click-click', () => {
         let seed = 7
         const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
         const seen = new Set<string>()
@@ -352,6 +352,6 @@ describe('hold points', () => {
             const z = pickZone(0.5, rng)
             seen.add(`${z.type} ${z.first}${z.type === 'double' ? '-' + z.second : ''}`)
         }
-        expect([...seen].sort()).toEqual(['click click', 'click hold', 'double click-click', 'double click-hold', 'double hold-click', 'double hold-hold', 'slide click', 'slide hold'])
+        expect([...seen].sort()).toEqual(['click click', 'click hold', 'double click-hold', 'double hold-click', 'double hold-hold', 'slide click', 'slide hold'])
     })
 })

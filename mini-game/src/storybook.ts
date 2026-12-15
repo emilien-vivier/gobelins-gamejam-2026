@@ -20,7 +20,6 @@ const stories = {
     hold: { name: 'Hold', type: 'click', first: 'hold', how: 'Press in the zone and stay pressed until it is full.' },
     'slide-click': { name: 'Slide click', type: 'slide', how: 'Press in the top zone, stay pressed going down, let go at the end of the tail.' },
     'slide-hold': { name: 'Slide hold', type: 'slide', first: 'hold', how: 'Press and hold in the top zone until it is full, then stay pressed going down and let go at the end of the tail.' },
-    'double-click-click': { name: 'Double click, click', type: 'double', how: 'Press in the top zone, stay pressed going down, then click again in the bottom one (let go inside it, press again).' },
     'double-click-hold': { name: 'Double click, hold', type: 'double', second: 'hold', how: 'Press in the top zone, stay pressed going down, then hold in the bottom one until it is full.' },
     'double-hold-click': { name: 'Double hold, click', type: 'double', first: 'hold', how: 'Press and hold in the top zone until it is full, stay pressed going down, then click again in the bottom one (let go inside it, press again).' },
     'double-hold-hold': { name: 'Hold to hold', type: 'double', first: 'hold', second: 'hold', how: 'Press and hold in the top zone until it is full, stay pressed going down, then hold in the bottom one until it is full.' },
