@@ -287,7 +287,10 @@ export function update(S: State, c: Controls, dt: number, rng: Rng = Math.random
     S.vel += ((S.pos - prev) / dt - S.vel) * Math.min(1, dt * I.velRate)
     const q = S.press, vs = S.vel
     const wasSqueezed = S.squeezed
-    S.squeezed = q > (wasSqueezed ? CFG.zoneTypes.pressOff : CFG.zoneTypes.pressOn)
+    // Pressed or not follows the controller itself, not the smoothed pressure: the smoothing made a
+    // press count a few frames late, which delayed the start of a hold (Émilien). The two
+    // thresholds still keep a noisy sensor from flickering.
+    S.squeezed = c.press > (wasSqueezed ? CFG.zoneTypes.pressOff : CFG.zoneTypes.pressOn)
 
     S.t += dt
     S.shake = Math.max(0, S.shake - dt * 2.5)

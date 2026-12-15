@@ -267,6 +267,14 @@ describe('hold points', () => {
         S.pos = 0.5
         expect(run(S, 48, 0.5, 1)).toEqual(['zoneHit']) // 0.8 s, longer than the 0.2 s left
     })
+    it('starts on the very frame of the press: 0.6 s is 37 frames, not more', () => {
+        const S = playing()
+        S.zone.first = 'hold'
+        S.pos = 0.5
+        expect(run(S, 1, 0.5, 1)).toEqual([])
+        expect(S.zone.held).toBeCloseTo(1 / 60)
+        expect(run(S, 36, 0.5, 1)).toEqual(['zoneHit'])
+    })
     it('does not start when you arrive already pressed', () => {
         const S = playing()
         S.zone.first = 'hold'
