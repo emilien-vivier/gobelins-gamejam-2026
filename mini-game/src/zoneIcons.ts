@@ -82,6 +82,15 @@ function el<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, 
 
 let ids = 0
 
+const lengths = new Map<string, number>()
+/** Length of a ring path in sheet units, cached by its shape. */
+function ringLength(path: SVGPathElement) {
+    const d = path.getAttribute('d') ?? ''
+    let len = lengths.get(d)
+    if (len === undefined) { len = d ? path.getTotalLength() : 0; lengths.set(d, len) }
+    return len
+}
+
 /** One zone icon: body, the fills clipped to its parts, ring outlines and the centre dot. */
 class Icon {
     readonly g: SVGGElement
@@ -107,9 +116,8 @@ class Icon {
             this.clips.push({ path: el('path', {}, clip), rect: el('rect', { x: -200, width: 400 }, g) })
         }
         this.rings = el('g', { fill: 'none' }, this.g)
-        // pathLength 1: a dash of length `left` shows that share of the ring.
-        this.ring = el('path', { 'vector-effect': 'non-scaling-stroke', pathLength: 1 }, this.rings)
-        this.ring2 = el('path', { 'vector-effect': 'non-scaling-stroke', pathLength: 1 }, this.rings)
+        this.ring = el('path', { 'vector-effect': 'non-scaling-stroke' }, this.rings)
+        this.ring2 = el('path', { 'vector-effect': 'non-scaling-stroke' }, this.rings)
         this.dot = el('path', {}, this.g)
     }
 
@@ -141,9 +149,15 @@ class Icon {
         this.rings.setAttribute('stroke-width', String(style.ring))
         this.ring.setAttribute('d', ring)
         this.ring2.setAttribute('d', ring2)
-        const dash = (v: number) => (v >= 1 ? 'none' : `${Math.max(0, v)} 1`)
-        this.ring.setAttribute('stroke-dasharray', dash(left[0]))
-        this.ring2.setAttribute('stroke-dasharray', dash(left[1]))
+        // A non-scaling stroke is dashed in screen pixels, so the dash is the ring's length on screen
+        // times the share left. (pathLength mixed both units: the ring stayed whole until the very end.)
+        const dash = (path: SVGPathElement, v: number) => {
+            if (v >= 1) return path.setAttribute('stroke-dasharray', 'none')
+            const len = ringLength(path) * scale
+            path.setAttribute('stroke-dasharray', `${Math.max(0, v) * len} ${len}`)
+        }
+        dash(this.ring, left[0])
+        dash(this.ring2, left[1])
         const r = DOT + (Math.max(DOT, dot.r) - DOT) * Math.max(0, Math.min(1, grow))
         this.dot.setAttribute('d', dot.hex ? moved(HEX, r / 100, dot.y) : disc(dot.y, r))
         this.dot.setAttribute('fill', color)
@@ -166,10 +180,14 @@ export default class ZoneIcons {
     ringWidthInside = 4 // px, when the hand is in the part to reach
     size = 1 // ring radius, times the height of the zone that counts
     tailOver = 30 // sheet units: the slide's tip goes this far past the point to let go
+    shakeTime = 0.4 // s: a missed or failed zone shakes sideways while it fades out
+    shakeAmount = 10 // px, at the start
+    shakeSpeed = 9 // shakes per second
 
     private svg: SVGSVGElement
     private current: Icon
     private next: Icon
+    private ghost?: { g: SVGGElement; start: number } // the zone that was just missed, shaking out
 
     constructor(after: Element) {
         this.svg = el('svg', { 'aria-hidden': 'true' })
@@ -181,9 +199,28 @@ export default class ZoneIcons {
         this.hide()
     }
 
-    hide() { this.current.hide(); this.next.hide() }
+    hide() { this.current.hide(); this.next.hide(); this.shake() }
+
+    /** The zone on screen was missed or failed: a copy of it shakes and fades out instead of vanishing. */
+    fail() {
+        this.ghost?.g.remove()
+        if (this.current.g.getAttribute('display') === 'none') return (this.ghost = undefined)
+        const g = el('g', {}, this.svg)
+        g.append(this.current.g.cloneNode(true))
+        this.ghost = { g, start: performance.now() }
+    }
+
+    private shake() {
+        if (!this.ghost) return
+        const t = (performance.now() - this.ghost.start) / 1000 / this.shakeTime
+        if (t >= 1) { this.ghost.g.remove(); this.ghost = undefined; return }
+        const dx = this.shakeAmount * (1 - t) * Math.sin(t * this.shakeTime * this.shakeSpeed * 2 * Math.PI)
+        this.ghost.g.setAttribute('transform', `translate(${dx} 0)`)
+        this.ghost.g.setAttribute('opacity', String(1 - t * t))
+    }
 
     update(zone: ZoneView | null, next: { at: Point; radius: number } | null) {
+        this.shake()
         if (!zone) return this.hide()
         const scale = zone.radius / RING
         const style: IconStyle = {
@@ -245,6 +282,9 @@ export default class ZoneIcons {
         f.add(this, 'ringWidthInside', 0.5, 10, 0.1).name('ring width, hand in (px)')
         f.add(this, 'size', 0.3, 3, 0.01).name('size (x zone height)')
         f.add(this, 'tailOver', 0, 120, 1).name('slide tip past the end')
+        f.add(this, 'shakeTime', 0.05, 1.5, 0.01).name('error shake time (s)')
+        f.add(this, 'shakeAmount', 0, 40, 0.5).name('error shake (px)')
+        f.add(this, 'shakeSpeed', 1, 30, 0.5).name('error shakes per second')
         return f
     }
 }
