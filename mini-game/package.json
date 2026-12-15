@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "sim": "vite build --ssr src/sim/run.ts --outDir .sim --emptyOutDir --logLevel warn && node .sim/run.js"
   },
   "devDependencies": {
     "@types/three": "catalog:",

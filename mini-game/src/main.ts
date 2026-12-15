@@ -1,5 +1,6 @@
 import GUI from 'lil-gui'
 import { Audio } from './audio'
+import { GameLog, type GameRecord } from './gameLog'
 import { CFG } from './config'
 import { Hud } from './hud'
 import { Input } from './input'
@@ -11,10 +12,32 @@ const scene = new Scene(canvas)
 const audio = new Audio()
 const hud = new Hud()
 const S = createState()
+const log = new GameLog('player')
+
+// Every finished game is logged for the balance analysis (tests/mini-game/analyze.py, rule T2):
+// the dev server writes it to tests/mini-game/logs/; a build keeps the last ones in the browser
+// (GUI folder "game logs" downloads them).
+const LOG_ROUTE = '/__game-log' // keep in sync with ROUTE in ../vite/gameLogPlugin.mjs
+const STORE = 'mini-game-logs'
+function saveGame(game: GameRecord) {
+    const kept = JSON.parse(localStorage.getItem(STORE) ?? '[]') as GameRecord[]
+    localStorage.setItem(STORE, JSON.stringify([...kept, game].slice(-50)))
+    if (import.meta.env.DEV) void fetch(LOG_ROUTE, { method: 'POST', body: JSON.stringify(game) }).catch(() => {})
+}
+function downloadLogs() {
+    const kept = JSON.parse(localStorage.getItem(STORE) ?? '[]') as GameRecord[]
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(new Blob([kept.map((g) => JSON.stringify(g)).join('\n') + '\n'], { type: 'application/x-ndjson' }))
+    a.download = `player-${new Date().toISOString().slice(0, 10)}.jsonl`
+    a.click()
+}
 
 const input = new Input(canvas, () => scene.tubeScreenRange(), () => {
     audio.init()
-    if (S.phase === 'idle' || S.phase === 'over') for (const e of resetGame(S)) audio.play(e)
+    if (S.phase !== 'idle' && S.phase !== 'over') return
+    const ev = resetGame(S)
+    log.record(S, ev)
+    for (const e of ev) audio.play(e)
 })
 
 // Debug panel (rule C7): dev, or `#debug` in a production build. `H` toggles it.
@@ -29,6 +52,9 @@ function bind(folder: GUI, obj: Record<string, number>) {
 for (const [name, group] of Object.entries(CFG)) bind(gui.addFolder('gameplay · ' + name).close(), group as Record<string, number>)
 audio.streamVolume = 0.05
 gui.addFolder('audio').add(audio, 'streamVolume', 0, 0.2, 0.001)
+const logs = gui.addFolder('game logs').close()
+logs.add({ download: downloadLogs }, 'download').name('Download kept logs (.jsonl)')
+logs.add({ clear: () => localStorage.removeItem(STORE) }, 'clear').name('Clear kept logs')
 
 addEventListener('resize', () => scene.resize())
 
@@ -38,6 +64,8 @@ function frame(now: number) {
     last = now
     const events: GameEvent[] = update(S, input.sample(), dt)
     for (const e of events) audio.play(e)
+    log.record(S, events)
+    if (events.some((e) => e.type === 'lose')) saveGame(log.finish(S))
     audio.stream(S.flow > CFG.milk.flowVisible, bucketFill(S.milk))
     scene.update(S, dt, events)
     hud.update(S, scene)

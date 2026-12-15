@@ -21,6 +21,10 @@ pnpm --filter @gob/mini-game build
 - The udder squashes and wobbles (damped springs) on every validated box, while milk flows, and when the cow is hurt. The player's hand follows the position and its fingers close when you squeeze.
 - A real controller connects through Web Serial (115200 baud, lines of numbers); the panel at the bottom left picks the channels and range. Same behaviour as the prototype.
 
+## Game logs and balance
+
+Every finished game is logged (`src/gameLog.ts`): in dev to `tests/mini-game/logs/player-YYYY-MM-DD.jsonl`, in a build in the browser (GUI folder "game logs" downloads them). `pnpm analyze:mini-game` turns the logs into a balance report, and `--sim` first plays bot games at three skill levels (`src/sim/`): see [`tests/mini-game/README.md`](../tests/mini-game/README.md).
+
 ## Art direction
 
 It draws like the game (`apps/game`): the plastic look and look files (`@gob/plastic`), the studio lighting of the tractor's look, the post preset (`@gob/post`, off by default as in the game), the WebGPU renderer, the real `CH_Cow_A` (idle clip, its rear left leg kicks), `PR_Fence_A` and `EN_House_A` behind, a 35 degree raised camera, the meadow green as ground. "Nervous": short transitions, fast input smoothing, camera shake and field-of-view punch on hits.

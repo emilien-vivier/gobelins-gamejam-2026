@@ -12,6 +12,8 @@
     "build": "pnpm -r build",
     "build:game": "pnpm --filter @gob/game build",
     "preview:game": "pnpm --filter @gob/game preview",
-    "test": "pnpm -r test"
+    "test": "pnpm -r test",
+    "sim:mini-game": "pnpm --filter @gob/mini-game sim",
+    "analyze:mini-game": "python3 tests/mini-game/analyze.py"
   }
 }
