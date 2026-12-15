@@ -9,9 +9,16 @@ export type KickPhase = 0 | 1 | 2 // 0 none, 1 warning, 2 the hoof lands
 /**
  * click: bring the ring in, then press. Pressing is only ever needed inside a zone. slide: press at `center`, stay pressed down to `end`, let go there.
  * double: two click zones, `center` then `end`, that only pay once both are validated.
- * (The fourth kind, the hold zone, is the phase between two difficulties: see CFG.hold.)
+ * Each point is a click or a hold (PointKind). The hold phase between two difficulties is separate: see CFG.hold.
  */
 export type ZoneType = 'click' | 'slide' | 'double'
+
+/**
+ * What one point of a zone asks (Émilien's variants, 2026-12-15). click: a new press inside it.
+ * hold: a new press inside it, then stay pressed there for CFG.zoneTypes.holdPointTime.
+ * A zone of type click is one point; a slide starts from one; a double links two (not two holds).
+ */
+export type PointKind = 'click' | 'hold'
 
 export type GameEvent =
     | { type: 'roundStart' }
@@ -31,6 +38,8 @@ export interface ZoneSpec {
     type: ZoneType
     center: number
     end: number // second point of a slide or a double; same as `center` for a click
+    first?: PointKind // the point at `center` (default click)
+    second?: PointKind // a double's point at `end` (default click)
 }
 
 export interface Zone extends ZoneSpec {
@@ -40,6 +49,7 @@ export interface Zone extends ZoneSpec {
     half: number
     duration: number
     left: number
+    held: number // seconds pressed in the hold point to reach now
 }
 
 export interface Float {
@@ -96,7 +106,7 @@ export function createState(): State {
         milk: 0, target: CFG.round.targetBase, time: CFG.round.timeBase, timeLeft: CFG.round.timeBase,
         agit: 0, win: false, shake: 0, msg: '', msgLife: 0, flow: 0, jet: 0, combo: 0,
         kick: 0, kickT: 0, nextKick: 2, kickHit: false, holdTime: 0, squeezed: false, floats: [],
-        zone: { type: 'click', center: 0.7, end: 0.7, stage: 0, prev: 0, next: { type: 'click', center: 0.3, end: 0.3 }, half: 0.1, duration: 1.2, left: 1.2 },
+        zone: { type: 'click', center: 0.7, end: 0.7, stage: 0, prev: 0, next: { type: 'click', center: 0.3, end: 0.3 }, half: 0.1, duration: 1.2, left: 1.2, held: 0, first: 'click', second: 'click' },
         pos: 0, press: 0, vel: 0,
     }
 }
@@ -114,7 +124,22 @@ export function pickCenter(from: number, rng: Rng): number {
     return c
 }
 
-const click = (center: number): ZoneSpec => ({ type: 'click', center, end: center })
+const click = (center: number): ZoneSpec => ({ type: 'click', center, end: center, first: 'click', second: 'click' })
+const plainPoints = { first: 'click', second: 'click' } as const
+
+/** The kind of the point to reach now, or undefined during a slide's run down. */
+export function pointKind(Z: Zone): PointKind | undefined {
+    if (Z.stage === 0) return Z.first ?? 'click'
+    return Z.type === 'double' ? Z.second ?? 'click' : undefined
+}
+
+/** Kinds of a zone's points, by weight; a double never links two holds. */
+function pickPoints(type: ZoneType, rng: Rng): { first: PointKind; second: PointKind } {
+    const chance = CFG.zoneTypes.holdPointChance
+    const first: PointKind = chance > 0 && rng() < chance ? 'hold' : 'click'
+    const second: PointKind = type === 'double' && first === 'click' && chance > 0 && rng() < chance ? 'hold' : 'click'
+    return { first, second }
+}
 
 /** The zone after one that ends at `from`: its type by weight, then a place for it. Links go down the teat. */
 export function pickZone(from: number, rng: Rng): ZoneSpec {
@@ -125,10 +150,10 @@ export function pickZone(from: number, rng: Rng): ZoneSpec {
         for (let i = 0; i < 40; i++) {
             const center = rnd(rng, z.centerMin, z.centerMax - T.linkMin)
             if (Math.abs(center - from) < z.minGap) continue
-            return { type, center, end: rnd(rng, center + T.linkMin, Math.min(z.centerMax, center + T.linkMax)) }
+            return { type, center, end: rnd(rng, center + T.linkMin, Math.min(z.centerMax, center + T.linkMax)), ...pickPoints(type, rng) }
         }
     }
-    return click(pickCenter(from, rng))
+    return { ...click(pickCenter(from, rng)), ...pickPoints('click', rng) }
 }
 
 /** The height to reach now. */
@@ -139,7 +164,10 @@ function setZone(S: State, extra: number) {
     Z.half = Math.max(z.halfMin, z.halfBase - z.halfPerLevel * S.level)
     Z.duration = Math.max(z.durMin, z.durBase + z.durPerDistance * (Math.abs(Z.center - Z.prev) + Math.abs(Z.end - Z.center)) - z.durPerLevel * S.level) + extra
         + (Z.type === 'slide' ? T.slideExtraTime : Z.type === 'double' ? T.doubleExtraTime : 0)
+        // Time to stay pressed in each hold point comes on top of the time to reach it.
+        + T.holdPointTime * ((Z.first === 'hold' ? 1 : 0) + (Z.type === 'double' && Z.second === 'hold' ? 1 : 0))
     Z.stage = 0
+    Z.held = 0
     Z.left = Z.duration
 }
 
@@ -152,7 +180,7 @@ function initZones(S: State, rng: Rng) {
 
 function advanceZone(S: State, rng: Rng) {
     S.zone.prev = S.zone.type === 'click' ? S.zone.center : S.zone.end
-    Object.assign(S.zone, S.zone.next)
+    Object.assign(S.zone, plainPoints, S.zone.next)
     S.zone.next = pickZone(S.zone.type === 'click' ? S.zone.center : S.zone.end, rng)
     setZone(S, 0)
 }
@@ -161,7 +189,7 @@ function advanceZone(S: State, rng: Rng) {
 export function practiceZone(S: State, spec: ZoneSpec) {
     Object.assign(S, { phase: 'play', milk: 0, combo: 0, agit: 0, jet: 0, kick: 0, level: 0 })
     S.zone.prev = 0
-    Object.assign(S.zone, spec)
+    Object.assign(S.zone, plainPoints, spec)
     setZone(S, 0)
 }
 
@@ -169,22 +197,29 @@ export function practiceZone(S: State, spec: ZoneSpec) {
 function stepZone(S: State, ev: GameEvent[]) {
     S.zone.stage = 1
     S.zone.prev = S.zone.center
+    S.zone.held = 0
     ev.push({ type: 'zoneStep' })
 }
 
 /** Follows the pressure in the current zone. Returns the result, if any. */
-function updateZone(S: State, wasSqueezed: boolean, ev: GameEvent[]): 'done' | 'failed' | null {
+function updateZone(S: State, wasSqueezed: boolean, ev: GameEvent[], dt: number): 'done' | 'failed' | null {
     const Z = S.zone, T = CFG.zoneTypes
     // A real press inside the zone: arriving already pressed does not count.
-    const pressedIn = S.squeezed && !wasSqueezed && Math.abs(S.pos - zoneAim(Z)) < Z.half
-    if (Z.type !== 'slide') {
-        if (!pressedIn || S.kick === 2) return null
+    const inside = Math.abs(S.pos - zoneAim(Z)) < Z.half
+    const pressedIn = S.squeezed && !wasSqueezed && inside
+    const kind = pointKind(Z)
+    if (kind) {
+        let reached: boolean
+        if (kind === 'click') reached = pressedIn && S.kick !== 2 && (Z.type !== 'slide' || S.kick === 0)
+        else {
+            // A hold starts with a new press inside, then counts while pressed there; it drains when let go.
+            if (S.squeezed && inside && S.kick !== 2 && (Z.held > 0 || pressedIn)) Z.held += dt
+            else Z.held = Math.max(0, Z.held - dt * T.holdPointDrain)
+            reached = Z.held >= T.holdPointTime
+        }
+        if (!reached) return null
         if (Z.type === 'click' || Z.stage === 1) return 'done'
         stepZone(S, ev)
-        return null
-    }
-    if (Z.stage === 0) {
-        if (pressedIn && S.kick === 0) stepZone(S, ev)
         return null
     }
     if (S.squeezed) return null
@@ -261,7 +296,7 @@ export function update(S: State, c: Controls, dt: number, rng: Rng = Math.random
         S.agit = Math.max(0, S.agit - dt * A.decay)
 
         Zo.left -= dt
-        const result = updateZone(S, wasSqueezed, ev)
+        const result = updateZone(S, wasSqueezed, ev, dt)
         if (result === 'failed') {
             ev.push({ type: 'zoneDirty', lostCombo: S.combo > 0 })
             S.combo = 0
@@ -289,7 +324,7 @@ export function update(S: State, c: Controls, dt: number, rng: Rng = Math.random
         // Hoof kicks: announced, then you must be released when it lands.
         S.nextKick -= dt
         // No hoof while you must stay pressed.
-        if (S.kick === 0 && S.nextKick <= 0 && !(Zo.type === 'slide' && Zo.stage === 1)) {
+        if (S.kick === 0 && S.nextKick <= 0 && !(Zo.type === 'slide' && Zo.stage === 1) && Zo.held === 0) {
             S.kick = 1; S.kickT = K.warnTime
             ev.push({ type: 'kickWarn' })
         } else if (S.kick === 1) {

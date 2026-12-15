@@ -3,24 +3,32 @@ import { Audio } from './audio'
 import { CFG } from './config'
 import { zoneLabel } from './hud'
 import { Input } from './input'
-import { createState, practiceZone, update, type GameEvent, type ZoneType } from './logic'
+import { createState, practiceZone, update, type GameEvent, type PointKind, type ZoneType } from './logic'
 import Scene from './scene'
 
 // Storybook-like page: one target zone at a time, again and again, with the game's own rules,
 // scene and controller. No round timer, hoof or nervous cow. Dev only: not part of the build.
 
-type Story = ZoneType | 'hold'
-
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
 const percent = (x: number) => Math.round(x * 100) + '%'
 
-const stories: Record<Story, string> = {
-    click: 'Move the hand into the zone, then press.',
-    slide: 'Press in the top zone, stay pressed going down, let go in the small zone.',
-    double: 'Press in the top zone, let go, then press in the bottom one.',
-    hold: 'Press in the zone and stay pressed until it is full.',
-}
+// Émilien's variants (2026-12-15): each point is a click or a hold, alone, with a slide or in a double.
+// `round-hold` is the hold phase between two rounds.
+interface StoryDef { name: string; how: string; type?: ZoneType; first?: PointKind; second?: PointKind }
+const stories = {
+    click: { name: 'Click', type: 'click', how: 'Move the hand into the zone, then press.' },
+    hold: { name: 'Hold', type: 'click', first: 'hold', how: 'Press in the zone and stay pressed until it is full.' },
+    'slide-click': { name: 'Slide click', type: 'slide', how: 'Press in the top zone, stay pressed going down, let go at the end of the tail.' },
+    'slide-hold': { name: 'Slide hold', type: 'slide', first: 'hold', how: 'Press and hold in the top zone until it is full, then stay pressed going down and let go at the end of the tail.' },
+    'double-click-click': { name: 'Double click, click', type: 'double', how: 'Press in the top zone, let go, then press in the bottom one.' },
+    'double-click-hold': { name: 'Double click, hold', type: 'double', second: 'hold', how: 'Press in the top zone, let go, then press and hold in the bottom one until it is full.' },
+    'double-hold-click': { name: 'Double hold, click', type: 'double', first: 'hold', how: 'Press and hold in the top zone until it is full, let go, then press in the bottom one.' },
+    'round-hold': { name: 'Between rounds', how: 'The hold between two rounds: press in the zone and stay pressed until it is full.' },
+} satisfies Record<string, StoryDef>
+type Story = keyof typeof stories
 const names = Object.keys(stories) as Story[]
+/** The zone type of a story; undefined for the hold between rounds. */
+const typeOf = (s: Story): ZoneType | undefined => (stories[s] as StoryDef).type
 
 // Where the zones sit, 0 = top of the teat, 1 = tip.
 const place = { click: { center: 0.5, end: 0.5 }, slide: { center: 0.25, end: 0.7 }, double: { center: 0.25, end: 0.7 } }
@@ -59,8 +67,9 @@ function restart() {
     wait = 0
     spent = 0
     S.holdTime = 0
-    if (story === 'hold') S.phase = 'hold'
-    else practiceZone(S, { type: story, ...place[story], end: story === 'click' ? place.click.center : place[story].end })
+    const d = stories[story] as StoryDef, type = d.type
+    if (!type) S.phase = 'hold'
+    else practiceZone(S, { type, ...place[type], end: type === 'click' ? place.click.center : place[type].end, first: d.first ?? 'click', second: d.second ?? 'click' })
 }
 
 function select(next: Story) {
@@ -69,7 +78,7 @@ function select(next: Story) {
     $('log').replaceChildren()
     verdict('')
     for (const b of $('list').children) b.classList.toggle('on', (b as HTMLElement).dataset.story === next)
-    $('how').textContent = stories[next]
+    $('how').textContent = stories[next].how
     location.hash = next
     buildGui()
     restart()
@@ -77,32 +86,38 @@ function select(next: Story) {
 
 function buildGui() {
     gui?.destroy()
-    gui = new GUI({ title: `${story} settings` })
+    gui = new GUI({ title: `${stories[story].name} settings` })
+    const type = typeOf(story), d = stories[story] as StoryDef
+    const holds = d.first === 'hold' || d.second === 'hold'
     const T = CFG.zoneTypes, Z = CFG.zone, H = CFG.hold
     const changed = () => restart()
-    if (story === 'hold') {
+    if (!type) {
         gui.add(H, 'time', 0.1, 5, 0.05).name('time to hold (s)')
         gui.add(H, 'half', 0.03, 0.4, 0.005).name('tolerance (±)')
         gui.add(H, 'center', 0, 1, 0.01).name('position')
         gui.add(H, 'drain', 0, 5, 0.1).name('drain when let go')
     } else {
-        const p = place[story]
-        gui.add(p, 'center', 0, 1, 0.01).name(story === 'click' ? 'position' : 'top position').onChange(changed)
-        if (story !== 'click') gui.add(p, 'end', 0, 1, 0.01).name('bottom position').onChange(changed)
+        const p = place[type]
+        gui.add(p, 'center', 0, 1, 0.01).name(type === 'click' ? 'position' : 'top position').onChange(changed)
+        if (type !== 'click') gui.add(p, 'end', 0, 1, 0.01).name('bottom position').onChange(changed)
+        if (holds) {
+            gui.add(T, 'holdPointTime', 0.1, 3, 0.05).name('time to hold (s)').onChange(changed)
+            gui.add(T, 'holdPointDrain', 0, 5, 0.1).name('drain when let go')
+        }
         gui.add(Z, 'halfBase', 0.02, 0.3, 0.005).name('tolerance (±)').onChange(changed)
-        if (story === 'slide') gui.add(T, 'slideEndTolerance', 0.5, 4, 0.05).name('end tolerance (x)')
+        if (type === 'slide') gui.add(T, 'slideEndTolerance', 0.5, 4, 0.05).name('end tolerance (x)')
         const time = gui.addFolder('time')
         time.add(options, 'timeLimit').name('time limit').onChange(changed)
         time.add(Z, 'durBase', 0.1, 4, 0.05).name('base time (s)').onChange(changed)
         time.add(Z, 'durPerDistance', 0, 4, 0.05).name('per distance (s)').onChange(changed)
-        if (story === 'slide') time.add(T, 'slideExtraTime', 0, 4, 0.05).name('slide extra (s)').onChange(changed)
-        if (story === 'double') time.add(T, 'doubleExtraTime', 0, 4, 0.05).name('double extra (s)').onChange(changed)
+        if (type === 'slide') time.add(T, 'slideExtraTime', 0, 4, 0.05).name('slide extra (s)').onChange(changed)
+        if (type === 'double') time.add(T, 'doubleExtraTime', 0, 4, 0.05).name('double extra (s)').onChange(changed)
         const reward = gui.addFolder('milk')
         reward.add(Z, 'okMilk', 0, 3, 0.05).name('base')
         reward.add(Z, 'perfectBonus', 0, 3, 0.05).name('speed bonus (max)')
         reward.add(Z, 'perfectFrac', 0, 1, 0.01).name('perfect: time left')
-        if (story === 'slide') reward.add(T, 'slideReward', 0, 5, 0.1).name('slide (x)')
-        if (story === 'double') reward.add(T, 'doubleReward', 0, 5, 0.1).name('double (x)')
+        if (type === 'slide') reward.add(T, 'slideReward', 0, 5, 0.1).name('slide (x)')
+        if (type === 'double') reward.add(T, 'doubleReward', 0, 5, 0.1).name('double (x)')
     }
     const press = gui.addFolder('pressure (all zones)')
     press.add(T, 'pressOn', 0.05, 1, 0.01).name('counts as pressed')
@@ -137,13 +152,13 @@ function explain(events: GameEvent[], pressedNow: boolean, pressedBefore: boolea
             const half = CFG.zone.halfBase * CFG.zoneTypes.slideEndTolerance, end = place.slide.end
             verdict('Failed: let go in the wrong place', `at ${percent(S.pos)}, the zone is ${percent(end - half)} to ${percent(end + half)}`, 'bad')
         } else if (e.type === 'zoneMiss') verdict('Failed: too late', `the zone lasted ${took}`, 'bad')
-        else if (e.type === 'zoneStep') verdict(story === 'slide' ? 'Started: slide down' : 'First zone done')
+        else if (e.type === 'zoneStep') verdict(typeOf(story) === 'slide' ? 'Started: slide down' : 'First zone done')
         else continue
         if (e.type !== 'zoneStep') wait = Math.max(0.001, options.pause)
         return
     }
     if (pressedNow && !pressedBefore) {
-        const at = story === 'hold' ? CFG.hold : { center: Z.stage ? Z.end : Z.center, half: Z.half }
+        const at = !typeOf(story) ? CFG.hold : { center: Z.stage ? Z.end : Z.center, half: Z.half }
         if (Math.abs(S.pos - at.center) >= at.half) verdict('Pressed outside the zone', `at ${percent(S.pos)}, the zone is ${percent(at.center - at.half)} to ${percent(at.center + at.half)}`)
     }
 }
@@ -151,10 +166,11 @@ function explain(events: GameEvent[], pressedNow: boolean, pressedBefore: boolea
 function meters() {
     const Z = S.zone, T = CFG.zoneTypes
     const band = (id: string, center: number, half: number) => Object.assign($(id).style, { left: percent(center - half), width: percent(2 * half) })
-    if (story === 'hold') band('bandA', CFG.hold.center, CFG.hold.half)
-    else band('bandA', place[story].center, Z.half)
-    $('bandB').hidden = story === 'hold' || story === 'click'
-    if (story === 'slide' || story === 'double') band('bandB', place[story].end, Z.half * (story === 'slide' ? T.slideEndTolerance : 1))
+    const type = typeOf(story)
+    if (!type) band('bandA', CFG.hold.center, CFG.hold.half)
+    else band('bandA', place[type].center, Z.half)
+    $('bandB').hidden = !type || type === 'click'
+    if (type === 'slide' || type === 'double') band('bandB', place[type].end, Z.half * (type === 'slide' ? T.slideEndTolerance : 1))
     $('posDot').style.left = percent(S.pos)
     $('posText').textContent = percent(S.pos)
     $('pressFill').style.width = percent(S.press)
@@ -164,7 +180,7 @@ function meters() {
     $('tally').textContent = `${tally.ok} validated, ${tally.failed} failed`
     const label = $('zoneLabel')
     label.hidden = wait > 0
-    const [text, color] = story === 'hold' ? ['● STAY PRESSED', '#b8860b'] : zoneLabel(S), p = scene.zoneScreen(S)
+    const [text, color] = !type ? ['● STAY PRESSED', '#b8860b'] : zoneLabel(S), p = scene.zoneScreen(S)
     label.textContent = text
     label.style.color = color
     label.style.transform = `translate(${p.x - 14}px, ${p.y}px) translate(-100%, -50%)`
@@ -199,7 +215,7 @@ function frame(now: number) {
 for (const [i, name] of names.entries()) {
     const b = document.createElement('button')
     b.dataset.story = name
-    b.textContent = `${i + 1}  ${name[0].toUpperCase()}${name.slice(1)}`
+    b.textContent = `${i + 1}  ${stories[name].name}`
     b.addEventListener('click', () => { select(name); b.blur() }) // keep Space for pressing
     $('list').append(b)
 }

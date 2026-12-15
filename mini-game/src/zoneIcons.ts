@@ -44,7 +44,18 @@ const HEX_RING = 'M43.118 -112C56.663 -112 69.185 -104.79 75.984 -93.08L118.93 -
     + 'L75.984 93.07C69.185 104.79 56.663 112 43.118 112H-43.118C-56.663 112 -69.185 104.79 -75.984 93.07L-118.93 19.07'
     + 'C-125.775 7.27 -125.775 -7.28 -118.93 -19.08L-75.984 -93.08C-69.185 -104.79 -56.663 -112 -43.118 -112Z'
 
+/** Scales a path of absolute commands (M L C H Z) by `k` and moves it down by `dy`. */
+function moved(path: string, k: number, dy: number) {
+    let cmd = '', i = 0
+    return path.replace(/[A-Za-z]|-?\d*\.?\d+/g, (t) => {
+        if (/[A-Za-z]/.test(t)) { cmd = t; i = 0; return t }
+        const y = cmd !== 'H' && i++ % 2 === 1
+        return ' ' + (+t * k + (y ? dy : 0)).toFixed(3)
+    })
+}
+
 export type IconKind = 'click' | 'slide' | 'double' | 'hold'
+export type PointShape = 'click' | 'hold' // disc or rounded hexagon
 
 export interface Point { x: number; y: number }
 
@@ -55,6 +66,9 @@ export interface ZoneView {
     to?: Point // slide: where to let go; double: centre of the second disc (px)
     stage: 0 | 1 // 1: the first point is done, `to` is the one to reach
     fill: number // 0..1, share of the time used: the dot grows from its size to its disc's
+    first?: PointShape // the point at `at` (default click)
+    second?: PointShape // a double's point at `to` (default click)
+    held?: number // 0..1, progress of the hold point to reach now: fills it from below
     inside: boolean // the hand is in the part to reach now
 }
 
@@ -135,7 +149,7 @@ export default class ZoneIcons {
     color = '#ffb2c2' // the zone to do now
     nextColor = '#ffccdd' // the zone after it
     bodyOpacity = 0.4
-    fillOpacity = 0.8 // a first point already done
+    fillOpacity = 0.8 // a first point already done, and a hold point's progress
     dotOpacity = 0.8
     nextOpacity = 1 // the whole next zone
     showNext = false // Émilien: one indicator only, so the next zone is not previewed
@@ -174,25 +188,31 @@ export default class ZoneIcons {
             angle = -Math.atan2(dx, dy) * 180 / Math.PI
             d = Math.hypot(dx, dy) / scale
         }
-        const big = { clip: disc(), top: -100, bottom: 100 }
+        // A hexagon holds the disc of the same size, so a tail or a neck joins it the same way.
+        const firstHold = zone.kind === 'hold' || zone.first === 'hold', secondHold = zone.second === 'hold'
+        const big = firstHold ? HEX : disc(), bigRing = firstHold ? HEX_RING : disc(0, RING)
         const done = zone.stage === 1
+        const holding = (clip: string, top: number, bottom: number) => ({ clip, top, bottom, fill: zone.held ?? 0 })
+        const parts: { clip: string; top: number; bottom: number; fill: number }[] = []
+        if (done) parts.push({ clip: big, top: -100, bottom: 100, fill: 1 })
+        else if (firstHold) parts.push(holding(big, -100, 100))
         switch (zone.kind) {
             case 'click':
-                this.current.draw(zone.at, scale, 0, style, this.color, disc(), disc(0, RING), '', [], { x: 0, y: 0, r: 100 }, zone.fill)
-                break
             case 'hold':
-                this.current.draw(zone.at, scale, 0, style, this.color, HEX, HEX_RING, '', [], { x: 0, y: 0, r: 100 }, zone.fill)
+                this.current.draw(zone.at, scale, 0, style, this.color, big, bigRing, '', parts, { x: 0, y: 0, r: 100 }, zone.fill)
                 break
             case 'slide': {
-                const shape = slidePath(d + this.tailOver)
-                const parts = done ? [{ ...big, fill: 1 }] : []
-                this.current.draw(zone.at, scale, angle, style, this.color, shape, disc(0, RING), '', parts, { x: 0, y: done ? d : 0, r: done ? SMALL : 100 }, zone.fill)
+                const shape = slidePath(d + this.tailOver) + (firstHold ? HEX : '')
+                this.current.draw(zone.at, scale, angle, style, this.color, shape, bigRing, '', parts, { x: 0, y: done ? d : 0, r: done ? SMALL : 100 }, zone.fill)
                 break
             }
             case 'double': {
                 d = Math.max(d, 150)
-                const parts = done ? [{ ...big, fill: 1 }] : []
-                this.current.draw(zone.at, scale, angle, style, this.color, doublePath(d) + disc(d, SMALL), disc(0, RING), disc(d, SMALL_RING), parts, { x: 0, y: done ? d : 0, r: done ? SMALL : 100 }, zone.fill)
+                const k = SMALL / 100, small = secondHold ? moved(HEX, k, d) : disc(d, SMALL)
+                const smallRing = secondHold ? moved(HEX_RING, k, d) : disc(d, SMALL_RING)
+                if (done && secondHold) parts.push(holding(small, d - SMALL, d + SMALL))
+                const shape = doublePath(d) + small + (firstHold ? HEX : '')
+                this.current.draw(zone.at, scale, angle, style, this.color, shape, bigRing, smallRing, parts, { x: 0, y: done ? d : 0, r: done ? SMALL : 100 }, zone.fill)
                 break
             }
         }
@@ -204,13 +224,10 @@ export default class ZoneIcons {
 
     addGui(parent: GUI) {
         const f = parent.addFolder('zone icons')
-        // The two variants of the colour sheet: pick one, the zone colour follows.
-        const variants = { 'A (#ffb2c2)': '#ffb2c2', 'B (#ffccdd)': '#ffccdd' }
-        const colour = f.addColor(this, 'color').name('zone colour')
-        f.add(this, 'color', variants).name('variant').onChange(() => colour.updateDisplay())
+        f.addColor(this, 'color').name('zone colour')
         f.addColor(this, 'nextColor').name('next zone colour')
         f.add(this, 'bodyOpacity', 0, 1, 0.01).name('body opacity')
-        f.add(this, 'fillOpacity', 0, 1, 0.01).name('done point opacity')
+        f.add(this, 'fillOpacity', 0, 1, 0.01).name('done / held opacity')
         f.add(this, 'dotOpacity', 0, 1, 0.01).name('dot opacity')
         f.add(this, 'showNext').name('show the next zone')
         f.add(this, 'nextOpacity', 0, 1, 0.01).name('next zone opacity')

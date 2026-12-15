@@ -245,3 +245,51 @@ describe('helpers', () => {
         for (let i = 0; i < 200; i++) expect(Math.abs(pickCenter(0.5, rng) - 0.5)).toBeGreaterThanOrEqual(0.25)
     })
 })
+
+describe('hold points', () => {
+    it('a hold zone needs 0.6 s pressed inside, not a tap', () => {
+        const S = playing()
+        S.zone.first = 'hold'
+        S.pos = 0.5
+        expect(run(S, 6, 0.5, 1)).toEqual([]) // a tap is not enough
+        run(S, 60, 0.5, 0) // let go: the progress drains back to nothing
+        expect(S.zone.held).toBe(0)
+        expect(run(S, 48, 0.5, 1)).toEqual(['zoneHit']) // about 0.6 s once the pressure counts
+    })
+    it('does not start when you arrive already pressed', () => {
+        const S = playing()
+        S.zone.first = 'hold'
+        run(S, 10, 0, 1)
+        expect(run(S, 90, 0.5, 1)).toEqual([])
+        expect(S.zone.held).toBe(0)
+    })
+    it('a slide from a hold starts once the hold is done, then is let go at the end', () => {
+        const S = playing()
+        Object.assign(S.zone, { type: 'slide', first: 'hold', center: 0.3, end: 0.7 })
+        S.zone.next = { type: 'click', center: 0.1, end: 0.1 }
+        S.pos = 0.3
+        expect(run(S, 48, 0.3, 1)).toEqual(['zoneStep'])
+        run(S, 60, 0.7, 1)
+        expect(run(S, 20, 0.7, 0)).toEqual(['zoneHit'])
+    })
+    it('a double click then hold: the second point needs a new press, held', () => {
+        const S = playing()
+        Object.assign(S.zone, { type: 'double', first: 'click', second: 'hold', center: 0.3, end: 0.7 })
+        S.pos = 0.3
+        expect(run(S, 10, 0.3, 1)).toEqual(['zoneStep'])
+        expect(run(S, 60, 0.7, 1)).toEqual([]) // still pressed from the first point
+        run(S, 20, 0.7, 0)
+        expect(run(S, 48, 0.7, 1)).toEqual(['zoneHit'])
+    })
+    it('a double never links two holds', () => {
+        let seed = 7
+        const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
+        const seen = new Set<string>()
+        for (let i = 0; i < 400; i++) {
+            const z = pickZone(0.5, rng)
+            seen.add(`${z.type} ${z.first}${z.type === 'double' ? '-' + z.second : ''}`)
+        }
+        expect(seen.has('double hold-hold')).toBe(false)
+        expect([...seen].sort()).toEqual(['click click', 'click hold', 'double click-click', 'double click-hold', 'double hold-click', 'slide click', 'slide hold'])
+    })
+})

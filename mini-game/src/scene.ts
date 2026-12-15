@@ -491,6 +491,7 @@ export default class Scene {
             {
                 kind: Z.type, at, radius, to: linked ? this.onTeat(Z.end) : undefined, stage: Z.stage,
                 fill: 1 - frac, inside: Math.abs(S.pos - zoneAim(Z)) < Z.half,
+                first: Z.first, second: Z.second, held: Z.held / CFG.zoneTypes.holdPointTime,
             },
             // The next zone would read as a third point next to a slide or a double.
             linked ? null : { at: this.onTeat(Z.next.center), radius: this.iconRadius(Z.next.center, Z.half) },
