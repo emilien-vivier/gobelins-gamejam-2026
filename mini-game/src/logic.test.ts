@@ -146,13 +146,22 @@ describe('double zone', () => {
         S.pos = 0.6
         expect(run(S, 30, 0.6, 1)).toEqual([])
     })
-    it('is missed when time runs out after the first half', () => {
+    it('is missed when time runs out before the first point', () => {
         const S = double()
         S.combo = 1
-        run(S, 10, 0.2, 1)
         S.zone.left = 0.01
-        expect(run(S, 1, 0.2, 1)).toEqual(['zoneMiss', 'lifeLost'])
+        expect(run(S, 1, 0.5, 0)).toEqual(['zoneMiss', 'lifeLost'])
         expect(S.combo).toBe(0)
+    })
+    it('has no time limit once the first point is done: the slide goes at your pace', () => {
+        const S = double()
+        run(S, 10, 0.2, 1)
+        expect(S.zone.stage).toBe(1)
+        S.zone.left = 0.01
+        expect(run(S, 600, 0.4, 1)).toEqual([]) // 10 s pressed half way down: no miss
+        run(S, 20, 0.6, 1)
+        run(S, 5, 0.6, 0)
+        expect(run(S, 5, 0.6, 1)).toEqual(['zoneHit'])
     })
 })
 

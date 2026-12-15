@@ -177,10 +177,10 @@ export function pickZone(from: number, rng: Rng, level = 0): ZoneSpec {
 export const zoneAim = (Z: Zone) => (Z.stage === 1 ? Z.end : Z.center)
 
 function setZone(S: State, extra: number) {
-    const z = CFG.zone, Z = S.zone, T = CFG.zoneTypes
+    const z = CFG.zone, Z = S.zone
     Z.half = Math.max(z.halfMin, z.halfBase - z.halfPerLevel * S.level)
-    Z.duration = Math.max(z.durMin, z.durBase + z.durPerDistance * (Math.abs(Z.center - Z.prev) + Math.abs(Z.end - Z.center)) - z.durPerLevel * S.level) + extra
-        + (Z.type === 'slide' ? T.slideExtraTime : Z.type === 'double' ? T.doubleExtraTime : 0)
+    // The time limit is only to reach the first point: after it, the slide goes at the player's pace (Émilien).
+    Z.duration = Math.max(z.durMin, z.durBase + z.durPerDistance * Math.abs(Z.center - Z.prev) - z.durPerLevel * S.level) + extra
     Z.stage = 0
     Z.held = 0
     Z.left = Z.duration
@@ -338,8 +338,9 @@ export function update(S: State, c: Controls, dt: number, rng: Rng = Math.random
         }
         S.agit = Math.max(0, S.agit - dt * A.decay)
 
-        // Once a hold point is pressed, its time to reach it stops: only the hold counts (Émilien).
-        if (Zo.held === 0) Zo.left -= dt
+        // The time limit is only to reach the first point (Émilien): it stops once a hold point is pressed
+        // (only the hold counts) and once the first point is done (the slide goes at the player's pace).
+        if (Zo.held === 0 && Zo.stage === 0) Zo.left -= dt
         const result = updateZone(S, wasSqueezed, ev, dt)
         if (result === 'failed') {
             ev.push({ type: 'zoneDirty', lostCombo: S.combo > 0 })

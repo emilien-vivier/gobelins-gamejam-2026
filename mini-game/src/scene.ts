@@ -484,7 +484,8 @@ export default class Scene {
         this.icons.update(
             {
                 kind: Z.type, at, radius, to: linked ? this.onTeat(Z.end) : undefined, stage: Z.stage,
-                fill: 1 - frac, inside: Math.abs(S.pos - zoneAim(Z)) < Z.half,
+                // No time limit after the first point: the dot stops growing (Émilien).
+                fill: Z.stage === 1 ? 0 : 1 - frac, inside: Math.abs(S.pos - zoneAim(Z)) < Z.half,
                 first: Z.first, second: Z.second, held: Z.held / CFG.zoneTypes.holdPointTime,
             },
             // The next zone would read as a third point next to a slide or a double.

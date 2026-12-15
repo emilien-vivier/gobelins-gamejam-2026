@@ -101,8 +101,6 @@ function buildGui() {
     time.add(options, 'timeLimit').name('time limit').onChange(changed)
     time.add(Z, 'durBase', 0.1, 4, 0.05).name('base time (s)').onChange(changed)
     time.add(Z, 'durPerDistance', 0, 4, 0.05).name('per distance (s)').onChange(changed)
-    if (type === 'slide') time.add(T, 'slideExtraTime', 0, 4, 0.05).name('slide extra (s)').onChange(changed)
-    if (type === 'double') time.add(T, 'doubleExtraTime', 0, 4, 0.05).name('double extra (s)').onChange(changed)
     const reward = gui.addFolder('milk')
     reward.add(Z, 'okMilk', 0, 3, 0.05).name('base')
     reward.add(Z, 'perfectBonus', 0, 3, 0.05).name('speed bonus (max)')

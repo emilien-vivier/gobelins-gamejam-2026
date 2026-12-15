@@ -64,8 +64,6 @@ export const CFG = {
         doubleWeight: 1,
         linkMin: 0.3, // distance between the two ends of a slide or a double
         linkMax: 0.5,
-        slideExtraTime: 0.6, // added to the time of a click zone of the same distance
-        doubleExtraTime: 0.4,
         slideReward: 1.5, // milk, times the reward of a click zone
         doubleReward: 2,
         pressOn: 0.55, // pressure that counts as pressing ...
