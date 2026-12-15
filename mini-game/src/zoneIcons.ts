@@ -1,0 +1,218 @@
+import type GUI from 'lil-gui'
+
+/**
+ * The target zones as flat 2D icons over the canvas (Émilien's icon sheet, 2026-12-15): a ring
+ * round a disc for a click, a disc with a tapering tail for a slide, a big and a small disc joined
+ * by a neck for a double, a rounded hexagon for a hold. Pink, half see-through, with a dot on the
+ * point to reach now.
+ *
+ * Shapes are drawn in the sheet's own units: the main disc has radius 100 and its ring 113.5, so
+ * the scene only gives a centre, a ring radius in pixels and, for a slide or a double, where the
+ * second point is. The part to reach now fills up as its time runs out, like the old 3D zones.
+ */
+
+const SVG = 'http://www.w3.org/2000/svg'
+const RING = 113.5 // ring radius, sheet units (main disc: 100)
+const DOT = 32 // centre dot radius (12 for a 37.4 disc in the colour sheet)
+const SMALL = 61 // second disc of a double
+const SMALL_RING = 74.5
+const JOIN = 82.521 // height where the tail or the neck leaves the main disc
+
+const disc = (cy = 0, r = 100) => `M${r} ${cy}A${r} ${r} 0 1 1 ${-r} ${cy}A${r} ${r} 0 1 1 ${r} ${cy}Z`
+const ARC_RIGHT = 'M100 0C100 34.263 82.769 64.501 56.5 82.521'
+const ARC_BACK = 'C-82.769 64.501 -100 34.263 -100 0C-100 -55.228 -55.228 -100 0 -100C55.228 -100 100 -55.228 100 0Z'
+
+/** Disc with a tail whose tip is `tip` units below the centre (286.5 in the sheet). */
+function slidePath(tip: number) {
+    const k = (Math.max(tip, 120) - JOIN) / (286.5 - JOIN), y = (v: number) => JOIN + (v - JOIN) * k
+    return `${ARC_RIGHT}C25.359 ${y(100.5)} 20.966 ${y(286.5)} 0 ${y(286.5)}C-20.966 ${y(286.5)} -28.823 ${y(98.5)} -56.5 ${JOIN}${ARC_BACK}`
+}
+
+/** Big disc, neck and the bottom of the small disc whose centre is `d` units below (232 in the sheet). */
+function doublePath(d: number) {
+    d = Math.max(d, 150)
+    const k = (d - 40 - JOIN) / (192 - JOIN), n = (v: number) => JOIN + (v - JOIN) * k, s = (v: number) => v + d - 232
+    return `${ARC_RIGHT}C39.779 ${n(92.17)} 15 ${n(162.5)} 46 ${s(192)}`
+        + `C39.097 ${s(236.62)} 9.709 ${s(286.5)} 0 ${s(286.5)}C-9.659 ${s(286.5)} -38.686 ${s(236.6)} -46 ${s(192)}`
+        + `C-10 ${n(154)} -41.573 ${n(91.14)} -56.5 ${JOIN}${ARC_BACK}`
+}
+
+const HEX = 'M44.175 -100C52.733 -100 60.643 -95.45 64.936 -88.05L109.016 -12.05C113.335 -4.6 113.335 4.59 109.016 12.04'
+    + 'L64.936 88.04C60.643 95.44 52.733 100 44.175 100H-44.175C-52.733 100 -60.643 95.44 -64.936 88.04L-109.016 12.04'
+    + 'C-113.335 4.59 -113.335 -4.6 -109.016 -12.05L-64.936 -88.05C-60.643 -95.45 -52.733 -100 -44.175 -100Z'
+const HEX_RING = 'M43.118 -112C56.663 -112 69.185 -104.79 75.984 -93.08L118.93 -19.08C125.774 -7.28 125.774 7.27 118.93 19.07'
+    + 'L75.984 93.07C69.185 104.79 56.663 112 43.118 112H-43.118C-56.663 112 -69.185 104.79 -75.984 93.07L-118.93 19.07'
+    + 'C-125.775 7.27 -125.775 -7.28 -118.93 -19.08L-75.984 -93.08C-69.185 -104.79 -56.663 -112 -43.118 -112Z'
+
+export type IconKind = 'click' | 'slide' | 'double' | 'hold'
+
+export interface Point { x: number; y: number }
+
+export interface ZoneView {
+    kind: IconKind
+    at: Point // centre of the main disc, px
+    radius: number // ring radius, px
+    to?: Point // slide: where to let go; double: centre of the second disc (px)
+    stage: 0 | 1 // 1: the first point is done, `to` is the one to reach
+    fill: number // 0..1, the part to reach now fills up as its time runs out
+    inside: boolean // the hand is in the part to reach now
+}
+
+function el<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string | number> = {}, parent?: Element) {
+    const e = document.createElementNS(SVG, tag)
+    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v))
+    parent?.append(e)
+    return e
+}
+
+let ids = 0
+
+/** One zone icon: body, the fills clipped to its parts, ring outlines and the centre dot. */
+class Icon {
+    readonly g: SVGGElement
+    private body: SVGGElement
+    private bodyPath: SVGPathElement
+    private fills: SVGGElement
+    private clips: { path: SVGPathElement; rect: SVGRectElement }[] = []
+    private rings: SVGGElement
+    private ring: SVGPathElement
+    private ring2: SVGPathElement
+    private dot: SVGCircleElement
+
+    constructor(svg: SVGSVGElement, defs: SVGDefsElement) {
+        this.g = el('g', {}, svg)
+        this.body = el('g', {}, this.g)
+        this.bodyPath = el('path', {}, this.body)
+        // Opaque children in a see-through group: where two parts overlap, the colour does not add up.
+        this.fills = el('g', {}, this.g)
+        for (let i = 0; i < 2; i++) {
+            const id = `zoneIconClip${ids++}`
+            const clip = el('clipPath', { id, clipPathUnits: 'userSpaceOnUse' }, defs)
+            const g = el('g', { 'clip-path': `url(#${id})` }, this.fills)
+            this.clips.push({ path: el('path', {}, clip), rect: el('rect', { x: -200, width: 400 }, g) })
+        }
+        this.rings = el('g', { fill: 'none' }, this.g)
+        this.ring = el('path', { 'vector-effect': 'non-scaling-stroke' }, this.rings)
+        this.ring2 = el('path', { 'vector-effect': 'non-scaling-stroke' }, this.rings)
+        this.dot = el('circle', { r: DOT }, this.g)
+    }
+
+    hide() { this.g.setAttribute('display', 'none') }
+
+    /** `parts`: the clip shape and the band [top, bottom] that fills, per part (at most two). */
+    draw(at: Point, scale: number, angle: number, style: IconStyle, color: string, shape: string, ring: string, ring2: string,
+        parts: { clip: string; top: number; bottom: number; fill: number }[], dot: Point) {
+        this.g.removeAttribute('display')
+        this.g.setAttribute('transform', `translate(${at.x} ${at.y}) rotate(${angle}) scale(${scale})`)
+        this.body.setAttribute('opacity', String(style.body))
+        this.body.setAttribute('fill', color)
+        this.bodyPath.setAttribute('d', shape)
+        this.fills.setAttribute('opacity', String(style.fill))
+        this.fills.setAttribute('fill', color)
+        this.clips.forEach((c, i) => {
+            const p = parts[i], h = p ? (p.bottom - p.top) * Math.max(0, Math.min(1, p.fill)) : 0
+            c.path.setAttribute('d', p?.clip ?? '')
+            c.rect.setAttribute('y', String(p ? p.bottom - h : 0))
+            c.rect.setAttribute('height', String(h))
+        })
+        this.rings.setAttribute('stroke', color)
+        this.rings.setAttribute('stroke-opacity', String(style.ringOpacity))
+        this.rings.setAttribute('stroke-width', String(style.ring))
+        this.ring.setAttribute('d', ring)
+        this.ring2.setAttribute('d', ring2)
+        this.dot.setAttribute('cx', String(dot.x))
+        this.dot.setAttribute('cy', String(dot.y))
+        this.dot.setAttribute('fill', color)
+        this.dot.setAttribute('opacity', String(style.dot))
+    }
+}
+
+interface IconStyle { body: number; fill: number; dot: number; ring: number; ringOpacity: number }
+
+export default class ZoneIcons {
+    // Colours and opacities from the colour sheet; tweakable in the debug GUI (rule C7).
+    color = '#ffb2c2' // the zone to do now
+    nextColor = '#ffccdd' // the zone after it
+    bodyOpacity = 0.4
+    fillOpacity = 0.8 // the part that fills with time, and a part already done
+    dotOpacity = 0.8
+    nextOpacity = 1 // the whole next zone
+    ringWidth = 2 // px
+    ringWidthInside = 4 // px, when the hand is in the part to reach
+    size = 1 // ring radius, times the height of the zone that counts
+    tailOver = 30 // sheet units: the slide's tip goes this far past the point to let go
+
+    private svg: SVGSVGElement
+    private current: Icon
+    private next: Icon
+
+    constructor(after: Element) {
+        this.svg = el('svg', { 'aria-hidden': 'true' })
+        this.svg.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;overflow:visible'
+        const defs = el('defs', {}, this.svg)
+        this.next = new Icon(this.svg, defs)
+        this.current = new Icon(this.svg, defs)
+        after.after(this.svg)
+        this.hide()
+    }
+
+    hide() { this.current.hide(); this.next.hide() }
+
+    update(zone: ZoneView | null, next: { at: Point; radius: number } | null) {
+        if (!zone) return this.hide()
+        const scale = zone.radius / RING
+        const style: IconStyle = {
+            body: this.bodyOpacity, fill: this.fillOpacity, dot: this.dotOpacity,
+            ring: zone.inside ? this.ringWidthInside : this.ringWidth, ringOpacity: 1,
+        }
+        // The icon is turned so its second point lies on the line to `to` (straight down on screen if the teat is).
+        let angle = 0, d = 0
+        if (zone.to) {
+            const dx = zone.to.x - zone.at.x, dy = zone.to.y - zone.at.y
+            angle = -Math.atan2(dx, dy) * 180 / Math.PI
+            d = Math.hypot(dx, dy) / scale
+        }
+        const big = { clip: disc(), top: -100, bottom: 100 }
+        const done = zone.stage === 1
+        switch (zone.kind) {
+            case 'click':
+                this.current.draw(zone.at, scale, 0, style, this.color, disc(), disc(0, RING), '', [{ ...big, fill: zone.fill }], { x: 0, y: 0 })
+                break
+            case 'hold':
+                this.current.draw(zone.at, scale, 0, style, this.color, HEX, HEX_RING, '', [{ clip: HEX, top: -100, bottom: 100, fill: zone.fill }], { x: 0, y: 0 })
+                break
+            case 'slide': {
+                const shape = slidePath(d + this.tailOver), tip = Math.max(d + this.tailOver, 120)
+                const parts = done ? [{ ...big, fill: 1 }, { clip: shape, top: JOIN, bottom: tip, fill: zone.fill }] : [{ ...big, fill: zone.fill }]
+                this.current.draw(zone.at, scale, angle, style, this.color, shape, disc(0, RING), '', parts, { x: 0, y: done ? d : 0 })
+                break
+            }
+            case 'double': {
+                d = Math.max(d, 150)
+                const small = { clip: disc(d, SMALL), top: d - SMALL, bottom: d + SMALL }
+                const parts = done ? [{ ...big, fill: 1 }, { ...small, fill: zone.fill }] : [{ ...big, fill: zone.fill }]
+                this.current.draw(zone.at, scale, angle, style, this.color, doublePath(d) + disc(d, SMALL), disc(0, RING), disc(d, SMALL_RING), parts, { x: 0, y: done ? d : 0 })
+                break
+            }
+        }
+        if (!next) return this.next.hide()
+        const n = next.radius / RING
+        const nextStyle: IconStyle = { body: this.bodyOpacity * this.nextOpacity, fill: 0, dot: this.dotOpacity * this.nextOpacity, ring: this.ringWidth, ringOpacity: this.nextOpacity }
+        this.next.draw(next.at, n, 0, nextStyle, this.nextColor, disc(), disc(0, RING), '', [], { x: 0, y: 0 })
+    }
+
+    addGui(parent: GUI) {
+        const f = parent.addFolder('zone icons')
+        f.addColor(this, 'color').name('zone colour')
+        f.addColor(this, 'nextColor').name('next zone colour')
+        f.add(this, 'bodyOpacity', 0, 1, 0.01).name('body opacity')
+        f.add(this, 'fillOpacity', 0, 1, 0.01).name('time fill opacity')
+        f.add(this, 'dotOpacity', 0, 1, 0.01).name('dot opacity')
+        f.add(this, 'nextOpacity', 0, 1, 0.01).name('next zone opacity')
+        f.add(this, 'ringWidth', 0.5, 8, 0.1).name('ring width (px)')
+        f.add(this, 'ringWidthInside', 0.5, 10, 0.1).name('ring width, hand in (px)')
+        f.add(this, 'size', 0.3, 3, 0.01).name('size (x zone height)')
+        f.add(this, 'tailOver', 0, 120, 1).name('slide tip past the end')
+        return f
+    }
+}
