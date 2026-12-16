@@ -14,6 +14,7 @@ const audio = new Audio()
 const hud = new Hud()
 const S = createState()
 const log = new GameLog('player')
+let wasFlowing = false // milk coming out last frame, for the squirt
 let prevHeld = 0 // the hold point's progress last frame, for the hold sound
 // Who is playing, so each tester's games can be analysed apart: ?player=name in the URL, or the
 // debug panel's "game logs" folder; kept in the browser between games.
@@ -82,6 +83,9 @@ audioGui.add(audio.metal, 'set', { 'metal pipes': 'pipes', 'latex (test)': 'late
 audioGui.add(audio.metal, 'wavSlide', { 'his slide.wav': 'wav', 'metal pipes': 'pipes', latex: 'latex' }).name('his WAVs: slide sound').onChange(() => audio.setSet(audio.metal.set))
 audioGui.add(audio.metal, 'pressPitch', -12, 12, 0.1).name('press pitch (semitones)')
 audioGui.add(audio.metal, 'pressPitchRandom', 0, 6, 0.1).name('press pitch random ± (semitones)')
+audioGui.add(audio.squirtFx, 'volume', 0, 1, 0.01).name('squirt volume')
+audioGui.add(audio.squirtFx, 'mute').name('mute squirt')
+audioGui.add(audio.squirtFx, 'pitchRandom', 0, 6, 0.1).name('squirt pitch random ± (semitones)')
 audioGui.add(audio.metal, 'holdFade', 0, 0.5, 0.01).name('his WAVs: hold fade out (s)')
 audioGui.add(audio.metal, 'volume', 0, 1, 0.01).name('press & slide volume')
 audioGui.add(audio.metal, 'mute').name('mute press & slide')
@@ -158,6 +162,10 @@ function frame(now: number) {
     // The slide sound whenever the hand is pressed and moves, whatever the zone (Émilien, 2026-12-16):
     // its volume follows the hand's speed, so it fades out when the hand stops or lets go.
     audio.slide((S.phase === 'play' || S.phase === 'tutorial') && S.squeezed, S.vel)
+    // His squirt when milk starts coming out (the jet becomes visible).
+    const flowing = S.flow > CFG.milk.flowVisible
+    if (flowing && !wasFlowing) audio.squirt()
+    wasFlowing = flowing
     // His hold sound while a hold point fills (its progress went up this frame).
     audio.hold(S.zone.held > prevHeld)
     prevHeld = S.zone.held

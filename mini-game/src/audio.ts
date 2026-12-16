@@ -12,7 +12,7 @@ const savedSet = (): AudioSet => {
         return 'pipes'
     }
 }
-const WAV = { press: '/sounds/press.wav', hold: '/sounds/hold.wav', slide: '/sounds/slide.wav' }
+const WAV = { press: '/sounds/press.wav', hold: '/sounds/hold.wav', slide: '/sounds/slide.wav', squirt: '/sounds/squirt.wav' }
 // The part of his slide.wav that loops (s): after its swell, before it dies away; the end is
 // crossfaded into the start so the loop has no click.
 const SLIDE_LOOP = { start: 0.4, end: 5, crossfade: 0.3 }
@@ -29,6 +29,10 @@ export class Audio {
     private lastClick = -1
     private slides: Partial<Record<AudioSet, { src: AudioBufferSourceNode; gain: GainNode }>> = {}
     private holdBuf: AudioBuffer | null = null
+    /** Émilien's squirt.wav when milk comes out (every sound set). */
+    squirtFx = { volume: 0.8, mute: false, pitchRandom: 2 }
+    private squirtBuf: { buf: AudioBuffer; offset: number } | null = null
+    private squirtVoice: { src: AudioBufferSourceNode; gain: GainNode } | null = null
     private holdVoice: { src: AudioBufferSourceNode; gain: GainNode } | null = null
 
     /** Switches the sound set (pipes, latex or his WAVs) and remembers it in this browser. */
@@ -76,6 +80,7 @@ export class Audio {
         try {
             this.ac = new AudioContext()
             this.loadSet(this.metal.set)
+            void this.loadSquirt()
         } catch {
             this.ac = null
         }
@@ -162,6 +167,39 @@ export class Audio {
             src.stop(t + this.metal.holdFade)
             this.holdVoice = null
         }
+    }
+
+    private async loadSquirt() {
+        const ac = this.ac
+        if (!ac) return
+        try {
+            const buf = await ac.decodeAudioData(await (await fetch(WAV.squirt)).arrayBuffer())
+            this.squirtBuf = { buf, offset: soundStart(buf) }
+        } catch (e) {
+            console.warn('mini-game: could not load squirt.wav', e)
+        }
+    }
+
+    /**
+     * Milk starts coming out: his squirt, once per jet. A new jet cuts the previous squirt short
+     * (40 ms fade) instead of piling copies up; a random pitch keeps jets from sounding the same.
+     */
+    squirt() {
+        const ac = this.ac, s = this.squirtBuf
+        if (!ac || !s || this.squirtFx.mute) return
+        const t = ac.currentTime
+        if (this.squirtVoice) {
+            this.squirtVoice.gain.gain.setTargetAtTime(0, t, 0.013)
+            this.squirtVoice.src.stop(t + 0.04)
+        }
+        const src = ac.createBufferSource(), gain = ac.createGain()
+        src.buffer = s.buf
+        src.playbackRate.value = pressRate(0, this.squirtFx.pitchRandom, Math.random)
+        gain.gain.value = this.squirtFx.volume
+        src.connect(gain).connect(ac.destination)
+        src.start(0, s.offset)
+        src.onended = () => { if (this.squirtVoice?.src === src) this.squirtVoice = null }
+        this.squirtVoice = { src, gain }
     }
 
     private blip(f: number, d: number, type: OscillatorType = 'square', vol = 0.08) {
