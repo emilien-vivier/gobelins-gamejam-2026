@@ -1,6 +1,6 @@
 import { CFG } from './config'
 import { endHalf, pointKind, TUTORIAL, type GameEvent, type State } from './logic'
-import { JUICY, PointsFlyers, StressFrame } from './juicy'
+import { PointsFlyers, StressFrame } from './juicy'
 import type Scene from './scene'
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
@@ -23,7 +23,7 @@ export function zoneLabel(S: State): [string, string] {
     return ['● PRESS', press]
 }
 
-// DOM overlay: the score (top left), the juicy +N and combos, the stress frame, the zone's label and
+// DOM overlay: the score (top left), the juicy +N, the stress frame, the zone's label and
 // short messages. No title or end screen (Émilien, 2026-12-15), and none of the earlier counters
 // (time, lives, nervous cow bar, last game line: removed, Émilien 2026-12-16). Nothing here takes clicks.
 export class Hud {
@@ -44,7 +44,6 @@ export class Hud {
             if (ev.type === 'zoneHit' && ev.points > 0) {
                 const p = scene.pointScreen(ev.at)
                 this.flyers.add(ev.points, p.x, p.y)
-                if (ev.combo >= JUICY.comboFrom) this.flyers.combo(ev.combo, p.x, p.y)
             }
         }
         this.flyers.update(dt, S.score)
