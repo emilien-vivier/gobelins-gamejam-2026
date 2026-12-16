@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { float, mix, screenUV, texture, uniform, vec2 } from 'three/tsl'
+import { float, mix, screenUV, texture, uniform, vec2, vec3 } from 'three/tsl'
 import type { Node } from 'three/webgpu'
 import type GUI from 'lil-gui'
 
@@ -18,15 +18,38 @@ export const BACKDROPS = [
 ] as const
 const IMAGE_ASPECT = 1536 / 1064
 
+/**
+ * How the next background comes down, 0 -> 1 (where its bottom edge is). Claude's pick, to confirm:
+ * outBack, fast then a small overshoot past the bottom and back. Pure, for tests.
+ */
+export const EASINGS = {
+    outBack: (t: number) => 1 + 2.2 * (t - 1) ** 3 + 1.2 * (t - 1) ** 2,
+    outBounce: (t: number) => {
+        const n = 7.5625, d = 2.75
+        if (t < 1 / d) return n * t * t
+        if (t < 2 / d) return n * (t -= 1.5 / d) * t + 0.75
+        if (t < 2.5 / d) return n * (t -= 2.25 / d) * t + 0.9375
+        return n * (t -= 2.625 / d) * t + 0.984375
+    },
+    inOutCubic: (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2),
+    outExpo: (t: number) => (t >= 1 ? 1 : 1 - 2 ** (-10 * t)),
+}
+
 export class DifficultyBackdrops {
     on = true // off: the plain pink studio gradient
-    fade = 2.5 // seconds of crossfade from one background to the next
+    fade = 1.1 // seconds for the next background to come down
+    easing: keyof typeof EASINGS = 'outBack' // how it comes down (debug panel)
     force = 'auto' // or one of BACKDROPS' names, to look at one (debug)
 
     private textures: THREE.Texture[]
     // One fixed texture node per image and a weight each: swapping a texture node's texture at run
     // time did not reliably show the new one in the WebGPU renderer, so nothing is swapped.
-    private weights = BACKDROPS.map((_, i) => uniform(i === 0 ? 1 : 0))
+    private weights = BACKDROPS.map((_, i) => uniform(i === 0 ? 1 : 0)) // for the lights (moods.ts)
+    // The new background comes down from the top (Émilien, 2026-12-16): per image, whether it is the
+    // one coming in (1) or the one it covers (1 at `from`), and where the newcomer's bottom edge is.
+    private isTo = BACKDROPS.map((_, i) => uniform(i === 0 ? 1 : 0))
+    private isFrom = BACKDROPS.map(() => uniform(0))
+    private edge = uniform(1) // screen UV, from the top: the newcomer covers above it
     private u = { images: uniform(1), screenAspect: uniform(1), titleAlpha: uniform(0), titleRect: uniform(new THREE.Vector4(0, 0, 1, 1)) }
     /** The title card's back layer (Émilien's SVG drawn into a canvas): behind the udder, over the background. */
     readonly titleCanvas = Object.assign(document.createElement('canvas'), { width: 2048, height: 768 })
@@ -45,14 +68,20 @@ export class DifficultyBackdrops {
         })
     }
 
-    /** The background node: the images crossfading, or `fallback` (the studio gradient) when off. */
+    /** The background node: the images (the next one sliding down over the last), or `fallback` (the studio gradient) when off. */
     node(fallback: Node<'vec3'>) {
         // "cover": keep the image's proportions, crop what sticks out of the window.
         const r = this.u.screenAspect
         const scale = vec2(r.div(IMAGE_ASPECT).min(1), float(IMAGE_ASPECT).div(r).min(1))
         const uv = screenUV.sub(0.5).mul(scale).add(0.5)
-        let images = texture(this.textures[0]).sample(uv).rgb.mul(this.weights[0])
-        for (let i = 1; i < this.textures.length; i++) images = images.add(texture(this.textures[i]).sample(uv).rgb.mul(this.weights[i]))
+        // The newcomer slides down: it is drawn above `edge`, shifted so its bottom sits on the edge.
+        const covered = screenUV.y.lessThan(this.edge).select(float(1), float(0))
+        const slid = vec2(uv.x, uv.y.sub(this.edge).add(1))
+        let images: Node<'vec3'> = vec3(0)
+        for (let i = 0; i < this.textures.length; i++) {
+            const t = texture(this.textures[i])
+            images = images.add(t.sample(slid).rgb.mul(this.isTo[i]).mul(covered)).add(t.sample(uv).rgb.mul(this.isFrom[i]).mul(covered.oneMinus()))
+        }
         const back = mix(fallback, images, this.u.images)
         // The title's back layer, in its rectangle of the screen (x, y, width, height in screen UV).
         const rect = this.u.titleRect, tuv = screenUV.sub(rect.xy).div(rect.zw)
@@ -81,7 +110,11 @@ export class DifficultyBackdrops {
             this.progress = 0
         }
         this.progress = Math.min(1, this.progress + dt / Math.max(0.01, this.fade))
-        const p = this.progress * this.progress * (3 - 2 * this.progress) // smooth in and out
+        const e = EASINGS[this.easing](this.progress)
+        this.edge.value = e
+        this.isTo.forEach((u, i) => { u.value = i === this.to ? 1 : 0 })
+        this.isFrom.forEach((u, i) => { u.value = i === this.from && this.progress < 1 ? 1 : 0 })
+        const p = Math.max(0, Math.min(1, e)) // the lights follow how much of the screen the newcomer covers
         this.weights.forEach((w, i) => { w.value = (i === this.to ? p : 0) + (i === this.from ? 1 - p : 0) })
     }
 
@@ -94,6 +127,7 @@ export class DifficultyBackdrops {
         const f = parent.addFolder('difficulty backgrounds').close()
         f.add(this, 'on').name('backgrounds by difficulty')
         f.add(this, 'force', ['auto', ...BACKDROPS.map((b) => b.name)]).name('show')
-        f.add(this, 'fade', 0, 10, 0.1).name('crossfade (s)')
+        f.add(this, 'fade', 0, 10, 0.05).name('slide down (s)')
+        f.add(this, 'easing', Object.keys(EASINGS)).name('slide easing')
     }
 }
