@@ -12,7 +12,10 @@ const savedSet = (): AudioSet => {
         return 'pipes'
     }
 }
-const WAV = { press: '/sounds/press.wav', hold: '/sounds/hold.wav' }
+const WAV = { press: '/sounds/press.wav', hold: '/sounds/hold.wav', slide: '/sounds/slide.wav' }
+// The part of his slide.wav that loops (s): after its swell, before it dies away; the end is
+// crossfaded into the start so the loop has no click.
+const SLIDE_LOOP = { start: 0.4, end: 5, crossfade: 0.3 }
 
 // Small synth sounds, as in the 2D prototype. The audio context starts on the first click.
 export class Audio {
@@ -21,10 +24,10 @@ export class Audio {
      * Press and slide sounds (debug panel "audio"): a click on each press, the slide while sliding.
      * `set` switches live between Émilien's metal pipes and the latex test set; kept in this browser.
      */
-    metal = { set: savedSet(), volume: 0.8, mute: false, clickVariations: 6, slideSpeedFull: 1.5, wavSlide: 'latex' as SoundSet, holdFade: 0.08, pressPitch: 0, pressPitchRandom: 2 }
+    metal = { set: savedSet(), volume: 0.8, mute: false, clickVariations: 6, slideSpeedFull: 1.5, wavSlide: 'wav' as AudioSet, holdFade: 0.08, pressPitch: 0, pressPitchRandom: 2 }
     private clicks: Partial<Record<AudioSet, { buf: AudioBuffer; offset: number }[]>> = {}
     private lastClick = -1
-    private slides: Partial<Record<SoundSet, { src: AudioBufferSourceNode; gain: GainNode }>> = {}
+    private slides: Partial<Record<AudioSet, { src: AudioBufferSourceNode; gain: GainNode }>> = {}
     private holdBuf: AudioBuffer | null = null
     private holdVoice: { src: AudioBufferSourceNode; gain: GainNode } | null = null
 
@@ -32,13 +35,13 @@ export class Audio {
     setSet(set: AudioSet) {
         this.metal.set = set
         try { localStorage.setItem(SET_KEY, set) } catch { /* private mode: not remembered */ }
-        for (const k in this.slides) this.slides[k as SoundSet]!.gain.gain.value = 0
+        for (const k in this.slides) this.slides[k as AudioSet]!.gain.gain.value = 0
         this.hold(false)
         this.loadSet(set)
     }
 
-    /** Which synth slide plays: the set's own, or for his WAVs the one picked in the panel. */
-    private slideSet(): SoundSet {
+    /** Which slide plays: the set's own, or for his WAVs the one picked in the panel (his slide.wav by default). */
+    private slideSet(): AudioSet {
         return this.metal.set === 'wav' ? this.metal.wavSlide : this.metal.set
     }
 
@@ -49,9 +52,20 @@ export class Audio {
         this.clicks.wav = []
         const get = async (url: string) => ac.decodeAudioData(await (await fetch(url)).arrayBuffer())
         try {
-            const [press, hold] = await Promise.all([get(WAV.press), get(WAV.hold)])
+            const [press, hold, slide] = await Promise.all([get(WAV.press), get(WAV.hold), get(WAV.slide)])
             this.clicks.wav = [{ buf: press, offset: soundStart(press) }]
             this.holdBuf = hold
+            // His slide, looped seamlessly, silent until a slide is played (as the synth slides).
+            const channels = Array.from({ length: slide.numberOfChannels }, (_, c) => seamlessLoop(slide.getChannelData(c), slide.sampleRate, SLIDE_LOOP))
+            const looped = ac.createBuffer(slide.numberOfChannels, channels[0].length, slide.sampleRate)
+            channels.forEach((x, c) => looped.copyToChannel(x as Float32Array<ArrayBuffer>, c))
+            const src = ac.createBufferSource(), gain = ac.createGain()
+            src.buffer = looped
+            src.loop = true
+            gain.gain.value = 0
+            src.connect(gain).connect(ac.destination)
+            src.start()
+            this.slides.wav = { src, gain }
         } catch (e) {
             console.warn('mini-game: could not load the WAV sounds', e)
         }
@@ -71,6 +85,7 @@ export class Audio {
     private loadSet(set: AudioSet) {
         if (set === 'wav') {
             void this.loadWav()
+            if (this.metal.wavSlide === 'wav') return
             set = this.metal.wavSlide
         }
         const ac = this.ac
@@ -189,4 +204,19 @@ export function soundStart(b: { sampleRate: number; getChannelData(c: number): F
 /** A press's playback rate: `pitch` semitones, plus a random shift within ±`random` semitones. */
 export function pressRate(pitch: number, random: number, rng: () => number): number {
     return 2 ** ((pitch + (rng() * 2 - 1) * random) / 12)
+}
+
+/**
+ * A seamless loop from a recording: the part from `start` to `end` (s), its first `crossfade`
+ * seconds mixed (equal power) with what follows `end`, so the loop's end runs into its start
+ * with no click. Pure, for tests.
+ */
+export function seamlessLoop(x: Float32Array, rate: number, o: { start: number; end: number; crossfade: number }): Float32Array {
+    const a = Math.round(o.start * rate), b = Math.min(Math.round(o.end * rate), x.length - Math.round(o.crossfade * rate))
+    const xf = Math.round(o.crossfade * rate), y = x.slice(a, b)
+    for (let i = 0; i < xf; i++) {
+        const w = i / xf
+        y[i] = x[a + i] * Math.sqrt(w) + x[b + i] * Math.sqrt(1 - w)
+    }
+    return y
 }
