@@ -1,15 +1,18 @@
 import type { GameEvent } from './logic'
 import { nextVariation, renderSound, SOUND_SETS, SR, type SoundSet } from './metalSound'
 
+/** 'wav': Émilien's own recordings (public/sounds/) for the press and the hold, with a synth slide. */
+export type AudioSet = SoundSet | 'wav'
 const SET_KEY = 'mini-game.soundSet'
-const savedSet = (): SoundSet => {
+const savedSet = (): AudioSet => {
     try {
         const v = localStorage.getItem(SET_KEY)
-        return v && v in SOUND_SETS ? (v as SoundSet) : 'pipes'
+        return v && (v in SOUND_SETS || v === 'wav') ? (v as AudioSet) : 'pipes'
     } catch {
         return 'pipes'
     }
 }
+const WAV = { press: '/sounds/press.wav', hold: '/sounds/hold.wav' }
 
 // Small synth sounds, as in the 2D prototype. The audio context starts on the first click.
 export class Audio {
@@ -21,17 +24,40 @@ export class Audio {
      * Press and slide sounds (debug panel "audio"): a click on each press, the slide while sliding.
      * `set` switches live between Émilien's metal pipes and the latex test set; kept in this browser.
      */
-    metal = { set: savedSet(), volume: 0.8, mute: false, clickVariations: 6, slideSpeedFull: 1.5 }
-    private clicks: Partial<Record<SoundSet, AudioBuffer[]>> = {}
+    metal = { set: savedSet(), volume: 0.8, mute: false, clickVariations: 6, slideSpeedFull: 1.5, wavSlide: 'latex' as SoundSet, holdFade: 0.08 }
+    private clicks: Partial<Record<AudioSet, { buf: AudioBuffer; offset: number }[]>> = {}
     private lastClick = -1
     private slides: Partial<Record<SoundSet, { src: AudioBufferSourceNode; gain: GainNode }>> = {}
+    private holdBuf: AudioBuffer | null = null
+    private holdVoice: { src: AudioBufferSourceNode; gain: GainNode } | null = null
 
-    /** Switches the sound set (pipes or latex) and remembers it in this browser. */
-    setSet(set: SoundSet) {
+    /** Switches the sound set (pipes, latex or his WAVs) and remembers it in this browser. */
+    setSet(set: AudioSet) {
         this.metal.set = set
         try { localStorage.setItem(SET_KEY, set) } catch { /* private mode: not remembered */ }
         for (const k in this.slides) this.slides[k as SoundSet]!.gain.gain.value = 0
+        this.hold(false)
         this.loadSet(set)
+    }
+
+    /** Which synth slide plays: the set's own, or for his WAVs the one picked in the panel. */
+    private slideSet(): SoundSet {
+        return this.metal.set === 'wav' ? this.metal.wavSlide : this.metal.set
+    }
+
+    /** His recordings, decoded once. The press starts at its first sound (its leading silence is skipped). */
+    private async loadWav() {
+        const ac = this.ac
+        if (!ac || this.clicks.wav) return
+        this.clicks.wav = []
+        const get = async (url: string) => ac.decodeAudioData(await (await fetch(url)).arrayBuffer())
+        try {
+            const [press, hold] = await Promise.all([get(WAV.press), get(WAV.hold)])
+            this.clicks.wav = [{ buf: press, offset: soundStart(press) }]
+            this.holdBuf = hold
+        } catch (e) {
+            console.warn('mini-game: could not load the WAV sounds', e)
+        }
     }
 
     init() {
@@ -51,7 +77,11 @@ export class Audio {
     }
 
     /** Renders a set's sounds once, when first needed (first press, so the browser allows sound): click variations and the slide loop. */
-    private loadSet(set: SoundSet) {
+    private loadSet(set: AudioSet) {
+        if (set === 'wav') {
+            void this.loadWav()
+            set = this.metal.wavSlide
+        }
         const ac = this.ac
         if (!ac || this.clicks[set]) return
         const defs = SOUND_SETS[set]
@@ -60,7 +90,7 @@ export class Audio {
             b.copyToChannel(data as Float32Array<ArrayBuffer>, 0)
             return b
         }
-        this.clicks[set] = Array.from({ length: Math.max(1, Math.round(this.metal.clickVariations)) }, (_, i) => buffer(renderSound(defs.click, 7 + i)))
+        this.clicks[set] = Array.from({ length: Math.max(1, Math.round(this.metal.clickVariations)) }, (_, i) => ({ buf: buffer(renderSound(defs.click, 7 + i)), offset: 0 }))
         // The slide loop a moment later, so the first press is not held up by both renders.
         setTimeout(() => {
             const src = ac.createBufferSource(), gain = ac.createGain()
@@ -80,10 +110,11 @@ export class Audio {
         if (!ac || this.metal.mute || !clicks?.length) return
         this.lastClick = nextVariation(clicks.length, this.lastClick, Math.random)
         const src = ac.createBufferSource(), g = ac.createGain()
-        src.buffer = clicks[this.lastClick]
+        const c = clicks[this.lastClick]
+        src.buffer = c.buf
         g.gain.value = this.metal.volume
         src.connect(g).connect(ac.destination)
-        src.start()
+        src.start(0, c.offset)
     }
 
     /**
@@ -92,12 +123,36 @@ export class Audio {
      */
     slide(on: boolean, speed: number) {
         const ac = this.ac
-        const slide = this.slides[this.metal.set]
+        const slide = this.slides[this.slideSet()]
         if (!ac || !slide) return
         const m = on && !this.metal.mute ? Math.min(1, Math.abs(speed) / this.metal.slideSpeedFull) : 0
         const t = ac.currentTime, tc = 0.03 // the artifact's controller inertia (30 ms)
         slide.gain.gain.setTargetAtTime(m * this.metal.volume, t, tc)
         slide.src.playbackRate.setTargetAtTime(0.8 + 0.2 * m, t, tc)
+    }
+
+    /**
+     * His hold sound (WAV set only), while a hold point is being filled: it starts when the hold
+     * starts counting and fades out when it stops (let go, out of the point, or the point is full).
+     */
+    hold(on: boolean) {
+        const ac = this.ac
+        if (!ac) return
+        on = on && this.metal.set === 'wav' && !this.metal.mute && !!this.holdBuf
+        if (on && !this.holdVoice) {
+            const src = ac.createBufferSource(), gain = ac.createGain()
+            src.buffer = this.holdBuf
+            gain.gain.value = this.metal.volume
+            src.connect(gain).connect(ac.destination)
+            src.start()
+            src.onended = () => { if (this.holdVoice?.src === src) this.holdVoice = null }
+            this.holdVoice = { src, gain }
+        } else if (!on && this.holdVoice) {
+            const { src, gain } = this.holdVoice, t = ac.currentTime
+            gain.gain.setTargetAtTime(0, t, this.metal.holdFade / 3)
+            src.stop(t + this.metal.holdFade)
+            this.holdVoice = null
+        }
     }
 
     private blip(f: number, d: number, type: OscillatorType = 'square', vol = 0.08) {
@@ -131,4 +186,13 @@ export class Audio {
             case 'lose': this.blip(150, 0.4, 'sawtooth', 0.1); break
         }
     }
+}
+
+/** Where a recording's sound starts: the first sample above 1% of its peak (pure, for the leading silence). */
+export function soundStart(b: { sampleRate: number; getChannelData(c: number): Float32Array }): number {
+    const x = b.getChannelData(0)
+    let peak = 0
+    for (const v of x) peak = Math.max(peak, Math.abs(v))
+    const i = x.findIndex((v) => Math.abs(v) > peak * 0.01)
+    return Math.max(0, i) / b.sampleRate
 }

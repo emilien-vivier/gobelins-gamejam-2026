@@ -1,6 +1,5 @@
 import GUI from 'lil-gui'
-import { Audio } from './audio'
-import type { SoundSet } from './metalSound'
+import { Audio, type AudioSet } from './audio'
 import { GameLog, type GameRecord } from './gameLog'
 import { CFG } from './config'
 import { Hud } from './hud'
@@ -15,6 +14,7 @@ const audio = new Audio()
 const hud = new Hud()
 const S = createState()
 const log = new GameLog('player')
+let prevHeld = 0 // the hold point's progress last frame, for the hold sound
 // Who is playing, so each tester's games can be analysed apart: ?player=name in the URL, or the
 // debug panel's "game logs" folder; kept in the browser between games.
 const who = { name: new URLSearchParams(location.search).get('player') ?? localStorage.getItem('mini-game-player') ?? '' }
@@ -80,7 +80,9 @@ for (const [name, group] of Object.entries(CFG)) bind(gui.addFolder('gameplay ·
 audio.streamVolume = 0.05
 const audioGui = gui.addFolder('audio')
 audioGui.add(audio, 'streamVolume', 0, 0.2, 0.001)
-audioGui.add(audio.metal, 'set', { 'metal pipes': 'pipes', 'latex (test)': 'latex' }).name('press & slide sounds').onChange((v: SoundSet) => audio.setSet(v))
+audioGui.add(audio.metal, 'set', { 'metal pipes': 'pipes', 'latex (test)': 'latex', 'his WAVs (press, hold)': 'wav' }).name('press & slide sounds').onChange((v: AudioSet) => audio.setSet(v))
+audioGui.add(audio.metal, 'wavSlide', { 'metal pipes': 'pipes', latex: 'latex' }).name('his WAVs: slide sound').onChange(() => audio.setSet(audio.metal.set))
+audioGui.add(audio.metal, 'holdFade', 0, 0.5, 0.01).name('his WAVs: hold fade out (s)')
 audioGui.add(audio.metal, 'volume', 0, 1, 0.01).name('press & slide volume')
 audioGui.add(audio.metal, 'mute').name('mute press & slide')
 audioGui.add(audio.metal, 'slideSpeedFull', 0.2, 5, 0.05).name('slide: full sound at speed')
@@ -105,6 +107,7 @@ function setPaused(on: boolean) {
     pausedTag.hidden = !on
     audio.stream(false, 0)
     audio.slide(false, 0)
+    audio.hold(false)
 }
 gui.add(pause, 'on').name('pause (P)').listen().onChange((v: boolean) => setPaused(v))
 addEventListener('keydown', (e) => {
@@ -156,12 +159,15 @@ function frame(now: number) {
     audio.stream(S.flow > CFG.milk.flowVisible, bucketFill(S.milk))
     // The metal slide sound while a slide or a double's run down is played, pressed.
     audio.slide((S.phase === 'play' || S.phase === 'tutorial') && S.zone.type !== 'click' && S.zone.stage === 1 && S.squeezed, S.vel)
+    // His hold sound while a hold point fills (its progress went up this frame).
+    audio.hold(S.zone.held > prevHeld)
+    prevHeld = S.zone.held
     scene.update(S, dt, events)
     hud.update(S, scene, events, dt)
     requestAnimationFrame(frame)
 }
 
-if (import.meta.env.DEV) Object.assign(window, { __mg: { scene, S } })
+if (import.meta.env.DEV) Object.assign(window, { __mg: { scene, S, audio } })
 
 void scene.init().then(() => {
     scene.addGui(gui)

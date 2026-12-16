@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { soundStart } from './audio'
 import { nextVariation, renderMetal, renderSound, SOUND_SETS, SR } from './metalSound'
 
 describe('metal sounds', () => {
@@ -44,5 +45,14 @@ describe('latex sounds (test set)', () => {
     })
     it('the pipes set renders exactly the metal sounds', () => {
         expect(renderSound(SOUND_SETS.pipes.click, 7)).toEqual(renderMetal('click', 7))
+    })
+})
+
+describe('his WAV press', () => {
+    it('starts at its first sound, skipping the leading silence', () => {
+        const x = new Float32Array(1000)
+        x[300] = 0.5 // first sound at sample 300 ...
+        x[400] = -1 // ... peak later
+        expect(soundStart({ sampleRate: 1000, getChannelData: () => x })).toBe(0.3)
     })
 })
