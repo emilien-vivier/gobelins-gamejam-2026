@@ -57,6 +57,18 @@ export class Audio {
         try { localStorage.setItem(SQUIRT_KEY, kind) } catch { /* private mode: not remembered */ }
     }
     private squirtVoice: { src: AudioBufferSourceNode; gain: GainNode } | null = null
+    /**
+     * Hooks for the music (debug folder "music"): `when` gives the audio time the squirt and the moo
+     * start at (the next sixteenth when quantised), `pitch` maps a random pitch in semitones to one
+     * in key. Left null without music: the sounds play at once, at any pitch, as before.
+     */
+    sync: { when: (() => number) | null; pitch: ((semitones: number) => number) | null } = { when: null, pitch: null }
+    /** The audio context, once the first press allowed sound (the music plays on it too). */
+    get context(): AudioContext | null { return this.ac }
+    private rate(shift: number, random: number) {
+        const semi = shift + (Math.random() * 2 - 1) * random
+        return 2 ** ((this.sync.pitch ? this.sync.pitch(semi) : semi) / 12)
+    }
     private holdVoice: { src: AudioBufferSourceNode; gain: GainNode } | null = null
 
     /** Switches the sound set (pipes, latex or his WAVs) and remembers it in this browser. */
@@ -150,7 +162,7 @@ export class Audio {
         src.buffer = c.buf
         // Pitch (Émilien, 2026-12-16): a set shift plus a random one on each press, in semitones,
         // so the same press never sounds quite the same.
-        src.playbackRate.value = pressRate(this.metal.pressPitch, this.metal.pressPitchRandom, Math.random)
+        src.playbackRate.value = this.rate(this.metal.pressPitch, this.metal.pressPitchRandom)
         g.gain.value = this.metal.volume
         src.connect(g).connect(ac.destination)
         src.start(0, c.offset)
@@ -209,17 +221,17 @@ export class Audio {
     moo() {
         const ac = this.ac, m = this.mooBuf
         if (!ac || !m || this.mooFx.mute) return
-        const t = ac.currentTime
+        const t = this.sync.when?.() ?? ac.currentTime
         if (this.mooVoice) {
             this.mooVoice.gain.gain.setTargetAtTime(0, t, 0.013)
             this.mooVoice.src.stop(t + 0.04)
         }
         const src = ac.createBufferSource(), gain = ac.createGain()
         src.buffer = m.buf
-        src.playbackRate.value = pressRate(0, this.mooFx.pitchRandom, Math.random)
+        src.playbackRate.value = this.rate(0, this.mooFx.pitchRandom)
         gain.gain.value = this.mooFx.volume
         src.connect(gain).connect(ac.destination)
-        src.start(0, m.offset)
+        src.start(t, m.offset)
         src.onended = () => { if (this.mooVoice?.src === src) this.mooVoice = null }
         this.mooVoice = { src, gain }
     }
@@ -251,17 +263,17 @@ export class Audio {
         const synth = kind === 'wav' ? null : this.squirtSynth[kind]
         const s = synth ? { buf: synth[Math.floor(Math.random() * synth.length)], offset: 0 } : this.squirtBuf
         if (!ac || !s || this.squirtFx.mute) return
-        const t = ac.currentTime
+        const t = this.sync.when?.() ?? ac.currentTime
         if (this.squirtVoice) {
             this.squirtVoice.gain.gain.setTargetAtTime(0, t, 0.013)
             this.squirtVoice.src.stop(t + 0.04)
         }
         const src = ac.createBufferSource(), gain = ac.createGain()
         src.buffer = s.buf
-        src.playbackRate.value = pressRate(0, this.squirtFx.pitchRandom, Math.random)
+        src.playbackRate.value = this.rate(0, this.squirtFx.pitchRandom)
         gain.gain.value = this.squirtFx.volume
         src.connect(gain).connect(ac.destination)
-        src.start(0, s.offset)
+        src.start(t, s.offset)
         src.onended = () => { if (this.squirtVoice?.src === src) this.squirtVoice = null }
         this.squirtVoice = { src, gain }
     }

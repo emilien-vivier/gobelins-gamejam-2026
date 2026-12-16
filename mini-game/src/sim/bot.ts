@@ -57,6 +57,8 @@ export class Bot {
     controls(S: State, dt: number): Controls {
         if (S.phase !== 'play' && S.phase !== 'intro' && S.phase !== 'tutorial') return { pos: 0, press: 0, serial: false }
         const k = this.skill, Z = S.zone
+        // On the music beat a new zone is hidden until its grid line: nothing to react to yet.
+        if (Z.wait > 0) return { pos: this.pos, press: 0, serial: false }
         const key = `${this.zoneId}:${Z.stage}`
         if (key !== this.aimKey) {
             this.aimKey = key

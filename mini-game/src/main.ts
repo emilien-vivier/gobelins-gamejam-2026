@@ -6,7 +6,10 @@ import { Hud } from './hud'
 import { Input } from './input'
 import { JUICY } from './juicy'
 import { TITLE_LOOK, TitleCards } from './titles'
-import { createState, resetGame, startTutorial, update, type GameEvent } from './logic'
+import { createState, resetGame, startTutorial, update, type Beat, type GameEvent } from './logic'
+import { snapToScale } from './music/clock'
+import { Music, MUSIC } from './music/Music'
+import { PENTATONIC } from './music/song'
 import Scene from './scene'
 
 const canvas = document.getElementById('c') as HTMLCanvasElement
@@ -51,14 +54,36 @@ function downloadLogs() {
     a.click()
 }
 
+// The music (src/music/): an original synthwave loop, made on the audio context of the sounds, so
+// it starts with them on the first press. With "rhythm" on (debug folder "music"), the game follows
+// its beat: zones appear on the grid, their time runs out on it, title cards end on a downbeat
+// with a drop, squirt and moo land on the next sixteenth. Off, the game is exactly as before.
+let music: Music | null = null
+const musicOn = () => !!music && music.isPlaying
+function startMusic() {
+    const ac = audio.context
+    if (!ac || !MUSIC.on) return
+    music ??= new Music(ac)
+    music.start()
+}
+audio.sync.when = () => (musicOn() && MUSIC.quantize > 0 ? music!.quantizedTime(MUSIC.quantize) : audio.context!.currentTime)
+audio.sync.pitch = (semi) => (musicOn() && MUSIC.harmonize ? snapToScale(semi, PENTATONIC) : semi)
+/** The beat the game follows this frame, or none (music off, rhythm off, or no sound allowed yet). */
+const beat = (): Beat | undefined =>
+    MUSIC.rhythm && musicOn() ? { pos: music!.heardBeat(), bpm: MUSIC.bpm, grid: MUSIC.grid, snapTime: MUSIC.snapTime } : undefined
+
 const input = new Input(canvas, () => scene.tubeScreenRange(), () => {
     audio.init() // the browser only allows sound after a press
+    if (!music) startMusic()
     if (!pause.on) audio.click() // a metal click on each press (Émilien's sounds)
 })
 
 /** A new game, at once: no title or end screen (Émilien, 2026-12-15). */
 function newGame() {
-    const ev = resetGame(S)
+    const b = beat()
+    const ev = resetGame(S, Math.random, b)
+    log.rhythm = b && { bpm: b.bpm, grid: b.grid, snapTime: b.snapTime }
+    music?.reset(music.clockBeat()) // back to the first section on the next bar
     hud.reset()
     titles.reset()
     log.record(S, ev)
@@ -100,6 +125,20 @@ audioGui.add(audio.metal, 'mute').name('mute press & slide')
 audioGui.add(audio.metal, 'slideSpeedFull', 0.2, 5, 0.05).name('slide: full sound at speed')
 bind(gui.addFolder('juicy (looks)').close(), JUICY)
 bind(gui.addFolder('title cards (looks)').close(), TITLE_LOOK)
+// Music (Claude's values, to judge by ear): on/off and the rhythm switch, to compare with the game as before.
+const musicGui = gui.addFolder('music').close()
+musicGui.add(MUSIC, 'on').name('music on').onChange((v: boolean) => (v ? startMusic() : music?.stop()))
+musicGui.add(MUSIC, 'volume', 0, 1, 0.01).onChange((v: number) => music?.setVolume(v))
+musicGui.add(MUSIC, 'bpm', 80, 140, 1).name('BPM').onChange((v: number) => music?.setBpm(v))
+musicGui.add(MUSIC, 'rhythm').name('rhythm: game on the beat')
+musicGui.add(MUSIC, 'grid', { 'beat (quarter)': 1, 'eighth': 0.5, 'half bar': 2 }).name('zones appear on')
+musicGui.add(MUSIC, 'snapTime').name('zone time ends on the grid')
+musicGui.add(MUSIC, 'quantize', 0, 1, 0.05).name('squirt & moo quantise (0-1)')
+musicGui.add(MUSIC, 'harmonize').name('random pitches in key')
+musicGui.add(MUSIC, 'latencyMs', -200, 200, 1).name('latency offset (ms)')
+musicGui.add(MUSIC, 'stressFilter', 0, 1, 0.05).name('stress closes filter')
+musicGui.add(MUSIC, 'stressFilterMin', 150, 4000, 10).name('filter at full stress (Hz)')
+musicGui.add(MUSIC, 'stressDetune', 0, 60, 1).name('stress detune (cents)')
 const logs = gui.addFolder('game logs').close()
 logs.add(who, 'name').name('player (for the logs)').onFinishChange((v: string) => {
     localStorage.setItem('mini-game-player', v)
@@ -118,6 +157,9 @@ const pausedTag = document.getElementById('paused') as HTMLElement
 function setPaused(on: boolean) {
     pause.on = on
     pausedTag.hidden = !on
+    // The music stops with the game: suspending the audio clock keeps the beat where it was.
+    if (on) void audio.context?.suspend()
+    else void audio.context?.resume()
     audio.slide(false, 0)
     audio.hold(false)
 }
@@ -153,9 +195,22 @@ function frame(now: number) {
         return
     }
     const tutorial = S.phase === 'tutorial'
-    const events: GameEvent[] = update(S, input.sample(), dt)
+    const b = tutorial ? undefined : beat()
+    const events: GameEvent[] = update(S, input.sample(), dt, Math.random, b)
     for (const e of events) audio.play(e)
-    for (const e of events) if (e.type === 'modeUp') titles.show(e.mode)
+    for (const e of events) {
+        if (e.type !== 'modeUp') continue
+        titles.show(e.mode, S.titleLen)
+        if (music && musicOn()) {
+            // The title card is the music's breakdown; the new mode's layers drop when play comes back
+            // (on the downbeat with the rhythm on, else on the bar after the card).
+            const now = music.heardBeat(), end = now + (S.titleLen * MUSIC.bpm) / 60
+            const drop = b ? Math.round(end) : Math.ceil(end / 4) * 4
+            music.setBreakdown(music.clockBeat(), drop)
+            music.cue(e.mode, drop)
+        }
+    }
+    music?.setStress(S.stress / CFG.stress.limit)
     titles.update(dt)
     if (tutorial) {
         // The tutorial is never logged; once every move is done, the first game starts.
@@ -185,7 +240,7 @@ function frame(now: number) {
     requestAnimationFrame(frame)
 }
 
-if (import.meta.env.DEV) Object.assign(window, { __mg: { scene, S, audio, titles } })
+if (import.meta.env.DEV) Object.assign(window, { __mg: { scene, S, audio, titles, input, get music() { return music }, MUSIC } })
 
 void scene.init().then(() => {
     scene.addGui(gui)

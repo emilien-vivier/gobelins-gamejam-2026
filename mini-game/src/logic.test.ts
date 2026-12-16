@@ -423,3 +423,43 @@ describe('end of a mode (big hold, then title card)', () => {
         expect(S.phase).toBe('title')
     })
 })
+
+describe('on the music beat', () => {
+    // 120 BPM: a beat is 0.5 s; eighth grid: 0.25 s.
+    const beat = (pos: number) => ({ pos, bpm: 120, grid: 0.5, snapTime: true })
+
+    it('a new zone waits for the next grid line, hidden and frozen', () => {
+        const S = createState()
+        resetGame(S, seeded(3), beat(0.1)) // 0.4 beat to the line = 0.2 s
+        expect(S.zone.wait).toBeCloseTo(0.2)
+        S.phase = 'play'
+        const left = S.zone.left
+        update(S, { pos: S.zone.center, press: 0, serial: false }, 0.1)
+        expect(S.zone.wait).toBeCloseTo(0.1)
+        expect(S.zone.left).toBe(left) // its time does not run yet
+        update(S, { pos: S.zone.center, press: 0, serial: false }, 0.15)
+        expect(S.zone.wait).toBe(0)
+        expect(S.zone.left).toBeCloseTo(left - 0.05) // only what is past the line counts
+    })
+    it('a zone time limit ends on the grid', () => {
+        const S = createState()
+        resetGame(S, seeded(3), beat(0))
+        const steps = S.zone.duration / 0.25
+        expect(Math.abs(steps - Math.round(steps))).toBeLessThan(1e-9)
+    })
+    it('without a beat, nothing waits (the game as before)', () => {
+        const S = createState()
+        resetGame(S, seeded(3))
+        expect(S.zone.wait).toBe(0)
+    })
+    it('a title card lasts up to a downbeat', () => {
+        const S = playing()
+        S.zone.big = true
+        S.zone.first = 'hold'
+        S.mode = 0
+        S.zone.left = 0.001
+        update(S, { pos: 0, press: 0, serial: false }, DT, Math.random, beat(1)) // the big hold runs out at beat 1
+        expect(S.phase).toBe('title')
+        expect(S.titleLen).toBeCloseTo(3.5) // to beat 8: 7 beats of 0.5 s
+    })
+})

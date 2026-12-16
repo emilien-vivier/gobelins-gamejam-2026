@@ -31,6 +31,7 @@ export class TitleCards {
     private images: Record<string, HTMLImageElement> = {}
     private t = -1 // seconds since the card started; -1 = none shown
     private current: (typeof TITLES)[number] | null = null
+    private total = CFG.modes.titleTime // seconds this card lasts
 
     private backdrops: DifficultyBackdrops
 
@@ -56,11 +57,12 @@ export class TitleCards {
         return { x: innerWidth / 2 - w / 2, y: innerHeight * L.centerY - h / 2, w, h }
     }
 
-    /** A mode starts: its title card. */
-    show(mode: number) {
+    /** A mode starts: its title card, for `total` seconds (up to a downbeat with the music rhythm). */
+    show(mode: number, total = CFG.modes.titleTime) {
         const c = TITLES[mode]
         if (!c) return
         this.current = c
+        this.total = total
         this.t = 0
         this.front.src = `/titles/${c.name}-front.svg`
         // The back layer, drawn once, stretched to the canvas: the canvas keeps one size (its GPU texture
@@ -87,7 +89,7 @@ export class TitleCards {
     update(dt: number) {
         if (this.t < 0 || !this.current) return
         this.t += dt
-        const L = TITLE_LOOK, total = CFG.modes.titleTime
+        const L = TITLE_LOOK, total = this.total
         if (this.t >= total) return this.reset()
         const tin = Math.min(1, this.t / L.inTime), tout = Math.max(0, (this.t - (total - L.outTime)) / L.outTime)
         const alpha = Math.min(tin * 1.5, 1) * (1 - tout)

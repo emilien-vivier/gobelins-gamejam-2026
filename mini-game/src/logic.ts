@@ -1,4 +1,5 @@
 import { CFG } from './config'
+import { BEATS_PER_BAR, secondsToGrid, snapDuration, titleLength } from './music/clock'
 
 // Pure game rules, ported from the 2D prototype. No DOM, no audio, no three.js: the caller
 // feeds the controller values and reads the state and the events back (rule T1).
@@ -50,6 +51,19 @@ export interface Zone extends ZoneSpec {
     left: number
     held: number // seconds pressed in the hold point to reach now
     big?: boolean // the big hold that ends a mode
+    wait: number // seconds before it appears (music rhythm: it waits for the next grid line); hidden and frozen meanwhile
+    appearAt: number // the beat it appears on (music rhythm), read against the music's clock each frame
+}
+
+/**
+ * The music's beat, when the game follows it (music rhythm, debug folder "music"). Without it the
+ * game plays as before. `pos`: the beat the player hears now; `grid`: the zones' grid, in beats.
+ */
+export interface Beat {
+    pos: number
+    bpm: number
+    grid: number
+    snapTime: boolean // round each zone's time limit to whole grid steps
 }
 
 export interface Float {
@@ -78,6 +92,7 @@ export interface State {
     floats: Float[]
     zone: Zone
     tutorial: number // the tutorial's step: the variant shown now
+    titleLen: number // seconds the current title card lasts (CFG.modes.titleTime, or up to the nearest downbeat with the music rhythm)
     // smoothed controller
     pos: number
     press: number
@@ -97,8 +112,8 @@ export function createState(): State {
     return {
         phase: 'idle', t: 0, level: 0, diff: 0, mode: 0, elapsed: 0, score: 0, best: 0, bestTime: 0,
         milk: 0, stress: 0, shake: 0, flow: 0, jet: 0, combo: 0,
-        squeezed: false, floats: [], tutorial: 0,
-        zone: { type: 'click', center: 0.7, end: 0.7, stage: 0, prev: 0, next: { type: 'click', center: 0.3, end: 0.3 }, half: 0.1, duration: 1.2, left: 1.2, held: 0, first: 'click', second: 'click' },
+        squeezed: false, floats: [], tutorial: 0, titleLen: CFG.modes.titleTime,
+        zone: { type: 'click', center: 0.7, end: 0.7, stage: 0, prev: 0, next: { type: 'click', center: 0.3, end: 0.3 }, half: 0.1, duration: 1.2, left: 1.2, held: 0, first: 'click', second: 'click', wait: 0, appearAt: 0 },
         pos: 0, press: 0, vel: 0,
     }
 }
@@ -192,7 +207,7 @@ export function pickZone(from: number, rng: Rng, elapsed = 0): ZoneSpec {
 /** The height to reach now. */
 export const zoneAim = (Z: Zone) => (Z.stage === 1 ? Z.end : Z.center)
 
-function setZone(S: State, extra: number) {
+function setZone(S: State, extra: number, beat?: Beat) {
     const z = CFG.zone, Z = S.zone
     Z.half = Math.max(z.halfMin, z.halfBase - z.halfPerLevel * S.diff) * (Z.big ? CFG.modes.bigHalf : 1)
     // The time limit is only to reach the first point: after it, the slide goes at the player's pace (Émilien).
@@ -200,6 +215,15 @@ function setZone(S: State, extra: number) {
     Z.stage = 0
     Z.held = 0
     if (Z.big) Z.duration = CFG.modes.bigDuration
+    Z.wait = 0
+    if (beat) {
+        // On the beat: the zone appears on the next grid line (the big hold on the next bar), and its
+        // time runs out on a grid line too. Its time limit only moves to the nearest step.
+        const step = Z.big ? BEATS_PER_BAR : beat.grid
+        Z.wait = secondsToGrid(beat.pos, step, beat.bpm)
+        Z.appearAt = beat.pos + (Z.wait * beat.bpm) / 60
+        if (beat.snapTime) Z.duration = snapDuration(Z.duration, beat.grid, beat.bpm)
+    }
     Z.left = Z.duration
 }
 
@@ -212,25 +236,25 @@ export function modeFor(diff: number): number {
 /** Seconds to hold the hold point to reach now. */
 export const holdTimeOf = (Z: Zone) => (Z.big ? CFG.modes.bigHoldTime : CFG.zoneTypes.holdPointTime)
 
-function initZones(S: State, rng: Rng) {
+function initZones(S: State, rng: Rng, beat?: Beat) {
     S.zone.prev = 0
     Object.assign(S.zone, click(rnd(rng, 0.45, 0.9)))
     S.zone.next = pickZone(S.zone.end, rng, S.elapsed)
-    setZone(S, CFG.zone.firstExtra)
+    setZone(S, CFG.zone.firstExtra, beat)
 }
 
-function advanceZone(S: State, rng: Rng) {
+function advanceZone(S: State, rng: Rng, beat?: Beat) {
     S.zone.prev = S.zone.type === 'click' ? S.zone.center : S.zone.end
     // The mode is over: a big hold in the middle of the teat ends it; the planned zone comes after.
     if (S.phase === 'play' && modeFor(S.diff) > S.mode && !S.zone.big) {
         Object.assign(S.zone, { type: 'click', center: 0.5, end: 0.5, first: 'hold', second: 'click', big: true })
-        setZone(S, 0)
+        setZone(S, 0, beat)
         return
     }
     S.zone.big = false
     Object.assign(S.zone, plainPoints, S.zone.next)
     S.zone.next = pickZone(S.zone.type === 'click' ? S.zone.center : S.zone.end, rng, S.elapsed)
-    setZone(S, 0)
+    setZone(S, 0, beat)
 }
 
 /** One given zone on its own, with fresh milk, combo and timer: for the storybook page. */
@@ -310,7 +334,7 @@ function tutorialZone(S: State) {
 }
 
 /** A new endless game: a calm cow, level 0, no milk. */
-export function resetGame(S: State, rng: Rng = Math.random): GameEvent[] {
+export function resetGame(S: State, rng: Rng = Math.random, beat?: Beat): GameEvent[] {
     const ev: GameEvent[] = []
     Object.assign(S, {
         level: 0, diff: 0, mode: 0, elapsed: 0, score: 0, stress: 0, milk: 0, flow: 0, jet: 0,
@@ -318,7 +342,7 @@ export function resetGame(S: State, rng: Rng = Math.random): GameEvent[] {
     })
     S.zone.big = false
     S.floats.length = 0
-    initZones(S, rng)
+    initZones(S, rng, beat)
     ev.push({ type: 'start' })
     return ev
 }
@@ -348,8 +372,11 @@ function stressCow(S: State, ev: GameEvent[]) {
     ev.push({ type: 'lose' })
 }
 
-/** Advances the game by `dt` seconds and returns what happened (for sound and effects). */
-export function update(S: State, c: Controls, dt: number, rng: Rng = Math.random): GameEvent[] {
+/**
+ * Advances the game by `dt` seconds and returns what happened (for sound and effects). With a
+ * `beat` (music rhythm on), zones appear on the music's grid and title cards end on a downbeat.
+ */
+export function update(S: State, c: Controls, dt: number, rng: Rng = Math.random, beat?: Beat): GameEvent[] {
     const ev: GameEvent[] = []
     const I = CFG.input, M = CFG.milk, Z = CFG.zone
     const prev = S.pos
@@ -372,10 +399,10 @@ export function update(S: State, c: Controls, dt: number, rng: Rng = Math.random
         if (S.t > CFG.endless.introTime) { S.phase = 'play'; S.t = 0 }
     } else if (S.phase === 'title') {
         // The title card: time, difficulty and stress wait; then the zone planned before the big hold.
-        if (S.t > CFG.modes.titleTime) {
+        if (S.t > S.titleLen) {
             S.phase = 'play'
             S.t = 0
-            advanceZone(S, rng)
+            advanceZone(S, rng, beat)
         }
     } else if (S.phase === 'tutorial') {
         // No timer or life here: only the gesture counts, as many tries as needed.
@@ -409,10 +436,19 @@ export function update(S: State, c: Controls, dt: number, rng: Rng = Math.random
         }
         S.stress = Math.max(0, S.stress - dt * CFG.stress.decay)
 
+        // On the beat, a zone waits for its grid line: hidden, no timer, presses do not count yet.
+        // What is left of the frame after the line counts, so its time still runs out on the grid.
+        // With the beat, the wait is read again from the music's clock, so the frame timer cannot drift from it.
+        let zdt = dt
+        if (Zo.wait > 0) {
+            zdt = Math.max(0, dt - Zo.wait)
+            Zo.wait = beat ? Math.max(0, ((Zo.appearAt - beat.pos) * 60) / beat.bpm) : Math.max(0, Zo.wait - dt)
+            if (Zo.wait > 0) zdt = 0
+        }
         // The time limit is only to reach the first point (Émilien): it stops once a hold point is pressed
         // (only the hold counts) and once the first point is done (the slide goes at the player's pace).
-        if (Zo.held === 0 && Zo.stage === 0) Zo.left -= dt
-        const result = updateZone(S, wasSqueezed, ev, dt)
+        if (Zo.held === 0 && Zo.stage === 0) Zo.left -= zdt
+        const result = Zo.wait > 0 ? null : updateZone(S, wasSqueezed, ev, zdt)
         if (Zo.big && (result || Zo.left <= 0)) {
             // The big hold that ends a mode: done, it pays like a bigger zone; missed, it costs no stress
             // and keeps the combo (Claude's choice, to confirm). Either way the next mode's title comes.
@@ -425,6 +461,7 @@ export function update(S: State, c: Controls, dt: number, rng: Rng = Math.random
                 S.jet = M.jetTime
             } else ev.push({ type: 'zoneMiss', lostCombo: false })
             S.mode = Math.min(3, S.mode + 1)
+            S.titleLen = beat ? titleLength(beat.pos, CFG.modes.titleTime, beat.bpm) : CFG.modes.titleTime
             ev.push({ type: 'modeUp', mode: S.mode })
             S.phase = 'title'
             S.t = 0
@@ -432,7 +469,7 @@ export function update(S: State, c: Controls, dt: number, rng: Rng = Math.random
             ev.push({ type: 'zoneDirty', lostCombo: S.combo > 0 })
             S.combo = 0
             addFloat(S, pointKind(Zo) === 'hold' ? 'HOLD UNTIL FULL' : 'LET GO AT THE END', false)
-            advanceZone(S, rng)
+            advanceZone(S, rng, beat)
             stressCow(S, ev)
         } else if (result === 'done') {
             const reward = Zo.type === 'slide' ? CFG.zoneTypes.slideReward : Zo.type === 'double' ? CFG.zoneTypes.doubleReward : 1
@@ -446,12 +483,12 @@ export function update(S: State, c: Controls, dt: number, rng: Rng = Math.random
             ev.push({ type: 'zoneHit', perfect, combo: S.combo, points: score - S.score, at: zoneAim(Zo) })
             S.score = score
             S.jet = M.jetTime
-            advanceZone(S, rng)
+            advanceZone(S, rng, beat)
         } else if (Zo.left <= 0) {
             ev.push({ type: 'zoneMiss', lostCombo: S.combo > 0 })
             S.combo = 0
             addFloat(S, 'MISSED', false)
-            advanceZone(S, rng)
+            advanceZone(S, rng, beat)
             stressCow(S, ev)
         }
 

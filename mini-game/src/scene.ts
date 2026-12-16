@@ -513,7 +513,8 @@ export default class Scene {
 
     private updateZone(S: State) {
         const Z = S.zone, show = S.phase === 'play' || S.phase === 'intro' || S.phase === 'tutorial'
-        if (!show) { this.icons.hide(); return }
+        // On the music beat, a new zone stays hidden until its grid line, then pops in on it.
+        if (!show || Z.wait > 0) { this.icons.hide(); return }
         const frac = S.phase === 'play' ? Math.max(0, Z.left / Z.duration) : 1
         const at = this.onTeat(Z.center), radius = this.iconRadius(Z.center, Z.half)
         this.iconAt = { ...at, radius }

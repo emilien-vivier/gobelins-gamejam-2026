@@ -40,6 +40,7 @@ export interface GameRecord {
     zones: ZoneEntry[]
     config: typeof CFG // the tuning values at the end of the game
     configChanged?: boolean // the values changed during the game (debug panel): not comparable
+    rhythm?: { bpm: number; grid: number; snapTime: boolean } // the game followed the music's beat (zones on its grid); absent: no rhythm
 }
 
 interface Open { entry: Omit<ZoneEntry, 'took' | 'result' | 'perfect' | 'stressAfter' | 'comboBefore'>; start: number; combo: number }
@@ -52,6 +53,8 @@ export class GameLog {
     private seed?: number
     private configAtStart = ''
     player?: string
+    /** Set by the caller while the game follows the music's beat; left out of the record otherwise. */
+    rhythm?: GameRecord['rhythm']
 
     constructor(source: GameRecord['source'], bot?: string, seed?: number) {
         this.source = source
@@ -80,6 +83,7 @@ export class GameLog {
         return {
             version: LOG_VERSION, source: this.source, bot: this.bot, player: this.player, date: new Date().toISOString(), seed: this.seed,
             configChanged: JSON.stringify(CFG) !== this.configAtStart,
+            rhythm: this.rhythm,
             survived: round(S.elapsed), level: S.level, stressMax: round(Math.max(S.stress, ...this.zones.map((z) => z.stressAfter), 0)), score: S.score, milk: round(S.milk),
             zones: this.zones, config: structuredClone(CFG),
         }
@@ -88,7 +92,7 @@ export class GameLog {
     private openZone(S: State) {
         const Z = S.zone
         this.open = {
-            start: S.elapsed,
+            start: S.elapsed + Z.wait, // on the beat, a zone waits for its grid line before it can be played
             combo: S.combo,
             entry: {
                 t: round(S.elapsed), level: S.level, type: Z.type, first: Z.first ?? 'click', second: Z.second ?? 'click',
