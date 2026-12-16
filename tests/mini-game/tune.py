@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Simulate, measure, adjust: searches tuning values so bot games hit survival targets (rule T2).
 
-For each candidate set of values it plays bot games (mini-game/src/sim/run.ts, the game's real
+For each candidate set of values it plays bot games (apps/game/src/sim/run.ts, the game's real
 rules), measures the median survival per profile and the level 1 success rate, and keeps the
 values closest to the targets (a coordinate search: one setting at a time, a few passes).
 It does not change config.ts: it prints a before/after table to copy from.
@@ -9,7 +9,7 @@ It does not change config.ts: it prints a before/after table to copy from.
     python3 tests/mini-game/tune.py                       # targets: novice 45 s, average 120 s
     python3 tests/mini-game/tune.py --target novice=45,average=120,emilien=60 --games 30
 
-Profiles come from mini-game/src/sim/bot.ts and tests/mini-game/profiles.json (calibrate.py).
+Profiles come from apps/game/src/sim/bot.ts and tests/mini-game/profiles.json (calibrate.py).
 """
 from __future__ import annotations
 

@@ -17,7 +17,7 @@ for (let i = 2; i < process.argv.length; i++) {
 }
 const games = Number(args.get('games') ?? 30)
 const skills = (args.get('skills') ?? 'novice,average,expert').split(',')
-const out = args.get('out') ?? '../tests/mini-game/logs/bots.jsonl'
+const out = args.get('out') ?? '../../tests/mini-game/logs/bots.jsonl'
 const maxTime = Number(args.get('max-time') ?? 900) // seconds; a game that lasts longer is stopped
 const firstSeed = Number(args.get('seed') ?? 1)
 // Tuning to try without editing config.ts: --set zone.durPerLevel=0.02,endless.levelTime=20

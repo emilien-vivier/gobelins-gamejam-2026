@@ -4,16 +4,14 @@
   "type": "module",
   "scripts": {
     "start:game": "pnpm --filter @gob/game dev",
-    "start:mini-game": "pnpm --filter @gob/mini-game dev",
-    "start:storybook": "pnpm --filter @gob/mini-game dev --open /storybook",
+    "start:storybook": "pnpm --filter @gob/game dev --open /storybook",
     "start:tools-plastic-tuner": "pnpm --filter @gob/plastic-tuner dev",
-    "start:tools-post-tuner": "pnpm --filter @gob/post-tuner dev",
     "start:tools-glb-compress": "pnpm --filter @gob/glb-compress dev",
     "build": "pnpm -r build",
     "build:game": "pnpm --filter @gob/game build",
     "preview:game": "pnpm --filter @gob/game preview",
     "test": "pnpm -r test",
-    "sim:mini-game": "pnpm --filter @gob/mini-game sim",
-    "analyze:mini-game": "python3 tests/mini-game/analyze.py"
+    "sim:game": "pnpm --filter @gob/game sim",
+    "analyze:game": "python3 tests/mini-game/analyze.py"
   }
 }

@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url'
 
 const ROUTE = '/__game-log' // keep in sync with LOG_ROUTE in ../src/main.ts
 const HERE = path.dirname(fileURLToPath(import.meta.url))
-const LOGS_DIR = path.resolve(HERE, '../../tests/mini-game/logs')
+const LOGS_DIR = path.resolve(HERE, '../../../tests/mini-game/logs')
 const MAX_BYTES = 2 * 1024 * 1024
 
 /** @returns {import('vite').Plugin} */
@@ -41,7 +41,7 @@ export default function gameLogPlugin() {
                         const file = path.join(LOGS_DIR, `player-${new Date().toISOString().slice(0, 10)}.jsonl`)
                         await mkdir(LOGS_DIR, { recursive: true })
                         await appendFile(file, JSON.stringify(game) + '\n')
-                        send(200, { file: path.relative(path.resolve(HERE, '../..'), file) })
+                        send(200, { file: path.relative(path.resolve(HERE, '../../..'), file) })
                     } catch (err) {
                         send(400, { error: String(err) })
                     }

@@ -6,10 +6,10 @@ simulation), and prints, per group of games (the player, each bot skill):
 survival time and level reached, what was missed (each miss stresses the cow; lives before log version 3), success per zone variant and per level,
 the time it takes to reach a zone against its time limit, and tuning suggestions.
 
-    pnpm analyze:mini-game                       # every log in tests/mini-game/logs/
-    pnpm analyze:mini-game --sim                 # play bot games first (30 per skill), then report
-    pnpm analyze:mini-game --sim --set zone.durPerLevel=0.02,endless.levelTime=20   # try values
-    pnpm analyze:mini-game path/to/file.jsonl --out report.md
+    pnpm analyze:game                       # every log in tests/mini-game/logs/
+    pnpm analyze:game --sim                 # play bot games first (30 per skill), then report
+    pnpm analyze:game --sim --set zone.durPerLevel=0.02,endless.levelTime=20   # try values
+    pnpm analyze:game path/to/file.jsonl --out report.md
 
 Python 3.9+, standard library only.
 """
@@ -227,7 +227,7 @@ def suggest(gs: list[dict], by_level: dict[int, list[dict]], target: float, ref:
                    if "hold" in v else f"zoneTypes.slideEndTolerance {T['slideEndTolerance']} -> {T['slideEndTolerance'] + 0.5}")
             tips.append(f"'{v}' succeeds {r:.0%} of the time against {base:.0%} for a click ({n} zones): {fix}.")
     if ref.startswith("bot"):
-        tips.append("These come from bots, whose skill profiles are guesses (mini-game/src/sim/bot.ts): play a few games in dev to compare with real logs.")
+        tips.append("These come from bots, whose skill profiles are guesses (apps/game/src/sim/bot.ts): play a few games in dev to compare with real logs.")
     return tips
 
 
@@ -245,7 +245,7 @@ def main() -> None:
     a = ap.parse_args()
 
     if a.sim:
-        cmd = ["pnpm", "--silent", "sim:mini-game", "--", "--games", str(a.games), "--skills", a.skills]
+        cmd = ["pnpm", "--silent", "sim:game", "--", "--games", str(a.games), "--skills", a.skills]
         if a.set:
             cmd += ["--set", a.set]
         prof = a.profiles or os.path.join(HERE, "profiles.json")
@@ -254,7 +254,7 @@ def main() -> None:
         subprocess.run(cmd, cwd=REPO, check=True)
     paths = a.logs or sorted(glob.glob(os.path.join(LOGS, "*.jsonl")))
     if not paths:
-        sys.exit("No logs: play a game in dev (pnpm start:mini-game) or add --sim.")
+        sys.exit("No logs: play a game in dev (pnpm start:game) or add --sim.")
     if a.raw:
         games, cleaning = load(paths), "Raw logs, not cleaned (--raw)."
     else:

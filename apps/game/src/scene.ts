@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import type GUI from 'lil-gui'
 import PlasticLook from '@gob/plastic/PlasticLook'
@@ -22,15 +23,15 @@ import { CFG } from './config'
 import { bucketFill, holdTimeOf, zoneAim, type GameEvent, type State } from './logic'
 
 // The .glb stay in models/production/ (their single home), as in the game.
-import cowUrl from '../../models/production/characters/CH_Cow_A.glb?url'
-import udderUrl from '../../models/production/props/PR_Udder_A.glb?url'
-import udderRiggedUrl from '../../models/production/props/PR_Udder_B.glb?url'
-import teatUrl from '../../models/production/props/PR_Teat_A.glb?url'
-import ringUrl from '../../models/production/props/PR_MilkRing_A.glb?url'
-import bucketUrl from '../../models/production/props/PR_MilkBucket_A.glb?url'
-import handUrl from '../../models/production/characters/CH_Hand_A.glb?url'
-import fenceUrl from '../../models/production/props/PR_Fence_A.glb?url'
-import houseUrl from '../../models/production/environment/EN_House_A.glb?url'
+import cowUrl from '../../../models/production/characters/CH_Cow_A.glb?url'
+import udderUrl from '../../../models/production/props/PR_Udder_A.glb?url'
+import udderRiggedUrl from '../../../models/production/props/PR_Udder_B.glb?url'
+import teatUrl from '../../../models/production/props/PR_Teat_A.glb?url'
+import ringUrl from '../../../models/production/props/PR_MilkRing_A.glb?url'
+import bucketUrl from '../../../models/production/props/PR_MilkBucket_A.glb?url'
+import handUrl from '../../../models/production/characters/CH_Hand_A.glb?url'
+import fenceUrl from '../../../models/production/props/PR_Fence_A.glb?url'
+import houseUrl from '../../../models/production/environment/EN_House_A.glb?url'
 
 
 /** A loaded asset with its plastic look (the same code and look files as the game). */
@@ -173,7 +174,8 @@ export default class Scene {
 
     async init() {
         await this.renderer.init()
-        const loader = new GLTFLoader()
+        // A .glb picked in tools/glb-compress may be meshopt-compressed (models/production/README.md).
+        const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
         const s = this.scene
 
         // Ground: the meadow's grass colour, unlit like the game's painted ground; the studio

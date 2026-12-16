@@ -23,9 +23,9 @@ The repo is a pnpm monorepo. From the root:
 
 ```bash
 pnpm install                      # once, installs every workspace
-pnpm start:game                   # the game, http://localhost:5173/
+pnpm start:game                   # the game (milking), http://localhost:5173/
+pnpm start:storybook              # the game's zone storybook, http://localhost:5173/storybook
 pnpm start:tools-plastic-tuner    # the Plastic look tuner, http://localhost:5174/
-pnpm start:tools-post-tuner       # the post tuner (bloom, colour grading), http://localhost:5175/
 pnpm start:tools-glb-compress     # compare and pick a compressed .glb, http://localhost:5176/
 pnpm test                         # Vitest in every workspace
 pnpm build                        # production build of every app
@@ -49,10 +49,9 @@ models/                 3D assets
   production/             exported .glb files the game loads (generated, never edited)
   scripts/                build, check and export the game copies
 apps/
-  game/                   game source code (three.js), `pnpm start:game`
+  game/                   the game, the milking game (three.js), `pnpm start:game`
 tools/                  dev tools, each its own app, `pnpm start:tools-<name>`
   plastic-tuner/          Plastic look tuner, `pnpm start:tools-plastic-tuner`
-  post-tuner/             post-processing tuner on the game scene, `pnpm start:tools-post-tuner`
   glb-compress/           GLB compression: compare versions, pick one, `pnpm start:tools-glb-compress`
 packages/               code shared by the game and the tools
   plastic/                PlasticLook, StudioLighting, look files (looks/<Asset>.look.json)
@@ -60,7 +59,7 @@ packages/               code shared by the game and the tools
 pnpm-workspace.yaml     the pnpm workspaces and the shared dependency versions (catalog)
 controller/             arcade controller source code
 tests/                  Python scripts that play the game with bots and compare logs,
-                        to test it autonomously (difficulty, balance)
+                        to test it autonomously (difficulty, balance): tests/mini-game/
 exploration/            prototypes and experiments
 ```
 
