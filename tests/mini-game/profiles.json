@@ -110,5 +110,21 @@
       "slides": 34,
       "doubles": 24
     }
+  },
+  "emilien-dec16": {
+    "name": "emilien-dec16",
+    "reaction": 0.43,
+    "speed": 4.71,
+    "aimNoise": 0.29,
+    "slip": 0.376,
+    "endHoldSlip": 0.0,
+    "clickTime": 0.1,
+    "_from": {
+      "games": 15,
+      "zones": 456,
+      "reachPoints": 341,
+      "slides": 85,
+      "doubles": 0
+    }
   }
 }
