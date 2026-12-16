@@ -1,4 +1,5 @@
 import type { GameEvent } from './logic'
+import { renderSquirt, SQUIRT_KINDS, type SquirtKind } from './squirtSound'
 import { nextVariation, renderSound, SOUND_SETS, SR, type SoundSet } from './metalSound'
 
 /** 'wav': Émilien's own recordings (public/sounds/) for the press and the hold, with a synth slide. */
@@ -10,6 +11,17 @@ const savedSet = (): AudioSet => {
         return v && (v in SOUND_SETS || v === 'wav') ? (v as AudioSet) : 'pipes'
     } catch {
         return 'pipes'
+    }
+}
+/** The milk jet sound: his squirt.wav, or one of Claude's synth variants. */
+export type SquirtChoice = 'wav' | SquirtKind
+const SQUIRT_KEY = 'mini-game.squirt'
+const savedSquirt = (): SquirtChoice => {
+    try {
+        const v = localStorage.getItem(SQUIRT_KEY)
+        return v && (v === 'wav' || (SQUIRT_KINDS as string[]).includes(v)) ? (v as SquirtChoice) : 'wav'
+    } catch {
+        return 'wav'
     }
 }
 const WAV = { press: '/sounds/press.wav', hold: '/sounds/hold.wav', slide: '/sounds/slide.wav', squirt: '/sounds/squirt.wav' }
@@ -30,8 +42,16 @@ export class Audio {
     private slides: Partial<Record<AudioSet, { src: AudioBufferSourceNode; gain: GainNode }>> = {}
     private holdBuf: AudioBuffer | null = null
     /** Émilien's squirt.wav when milk comes out (every sound set). */
-    squirtFx = { volume: 0.8, mute: false, pitchRandom: 2 }
+    squirtFx = { kind: savedSquirt(), volume: 0.8, mute: false, pitchRandom: 2 }
     private squirtBuf: { buf: AudioBuffer; offset: number } | null = null
+    /** The synth variants (squirtSound.ts), a few noise variations each. */
+    private squirtSynth: Partial<Record<SquirtKind, AudioBuffer[]>> = {}
+
+    /** Picks the squirt (his WAV or a synth variant) and remembers it in this browser. */
+    setSquirt(kind: SquirtChoice) {
+        this.squirtFx.kind = kind
+        try { localStorage.setItem(SQUIRT_KEY, kind) } catch { /* private mode: not remembered */ }
+    }
     private squirtVoice: { src: AudioBufferSourceNode; gain: GainNode } | null = null
     private holdVoice: { src: AudioBufferSourceNode; gain: GainNode } | null = null
 
@@ -172,6 +192,13 @@ export class Audio {
     private async loadSquirt() {
         const ac = this.ac
         if (!ac) return
+        for (const k of SQUIRT_KINDS) {
+            this.squirtSynth[k] = [1, 2, 3, 4].map((seed) => {
+                const data = renderSquirt(k, seed), b = ac.createBuffer(1, data.length, SR)
+                b.copyToChannel(data as Float32Array<ArrayBuffer>, 0)
+                return b
+            })
+        }
         try {
             const buf = await ac.decodeAudioData(await (await fetch(WAV.squirt)).arrayBuffer())
             this.squirtBuf = { buf, offset: soundStart(buf) }
@@ -185,7 +212,9 @@ export class Audio {
      * (40 ms fade) instead of piling copies up; a random pitch keeps jets from sounding the same.
      */
     squirt() {
-        const ac = this.ac, s = this.squirtBuf
+        const ac = this.ac, kind = this.squirtFx.kind
+        const synth = kind === 'wav' ? null : this.squirtSynth[kind]
+        const s = synth ? { buf: synth[Math.floor(Math.random() * synth.length)], offset: 0 } : this.squirtBuf
         if (!ac || !s || this.squirtFx.mute) return
         const t = ac.currentTime
         if (this.squirtVoice) {
