@@ -1,9 +1,10 @@
-// Émilien's juicy visuals (2026-12-16): the "+N" that pops where points are scored and flies to the
-// score, and the red blurred frame that shows the cow's stress. Both are his SVGs (Figma exports),
-// kept as he drew them; only the number is live text in his font (Modulator, public/fonts/).
+// Émilien's juicy visuals (2026-12-16): the score on his milk splash (top left), the "+N" that pops
+// where points are scored and flies into the score, and the red blurred frame that shows the cow's
+// stress. The splash and the frame are his SVGs (Figma exports); numbers are live text in his font
+// (Modulator, public/fonts/).
 
-/** The cream splash behind the "+N" (his SVG, top gradient of each shape; the digits become live text). */
-export function pointsSvg(text: string): string {
+/** The score on its milk splash (his SVG, top gradient of each shape; the digits are live text). */
+export function scoreSvg(text: string): string {
     const g = (id: string, x1: number, y1: number, x2: number, y2: number) =>
         `<linearGradient id="${id}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" gradientUnits="userSpaceOnUse"><stop stop-color="#FFECD1"/><stop offset="0.5" stop-color="#FFF6EE"/><stop offset="1" stop-color="#FFB377"/></linearGradient>`
     return `<svg width="213" height="144" viewBox="0 0 213 144" fill="none" overflow="visible" xmlns="http://www.w3.org/2000/svg">
@@ -46,11 +47,15 @@ export const STRESS_SVG = `<svg viewBox="0 0 1740 1324" preserveAspectRatio="non
 
 /** Tuning of the juicy effects (looks only), in the debug panel. */
 export const JUICY = {
-    popTime: 0.25, // s: the +N grows in where it was scored
-    holdTime: 0.25, // s: it stays there
-    flyTime: 0.6, // s: then flies to the score
-    sideOffset: 70, // px: to the side of the zone
-    scale: 0.6, // size of the +N splash
+    popTime: 0.12, // s: the +N scales up fast where it was scored
+    holdTime: 0.3, // s: it stays a moment
+    flyTime: 0.45, // s: then flies into the score, scaling down, and disappears there
+    sideOffset: 40, // px: to the side of the zone
+    scale: 1, // size of the +N
+    endScale: 0.25, // its size on arrival
+    scoreBounce: 0.35, // the score grows by this much for each +N it takes in ...
+    bounceStiffness: 260, // ... and springs back
+    bounceDamping: 14,
     stressPulse: 14, // the frame's blur radius moves by this much ...
     stressPulseHz: 1.1, // ... this often (faster as stress grows)
     comboFrom: 2, // a combo badge shows from this many zones in a row
@@ -66,8 +71,9 @@ export class PointsFlyers {
     private flyers: Flyer[] = []
     private layer: HTMLElement
     private score: HTMLElement
-    private shown = 0
+    private shown = -1
     private bump = 0
+    private bumpVel = 0
 
     constructor(layer: HTMLElement, score: HTMLElement) {
         this.layer = layer
@@ -78,7 +84,7 @@ export class PointsFlyers {
     add(points: number, x: number, y: number) {
         const el = document.createElement('div')
         el.className = 'flyer'
-        el.innerHTML = pointsSvg('+' + points)
+        el.textContent = '+' + points
         this.layer.append(el)
         this.flyers.push({ el, points, x: x + JUICY.sideOffset, y, t: 0 })
     }
@@ -96,13 +102,13 @@ export class PointsFlyers {
     reset() {
         for (const f of this.flyers) f.el.remove()
         this.flyers = []
-        this.shown = 0
+        this.bump = this.bumpVel = 0
     }
 
     /** `total`: the game's score; the score shown leaves out what is still flying. */
     update(dt: number, total: number) {
         const r = this.score.getBoundingClientRect()
-        const tx = r.left + 10, ty = r.top + r.height / 2
+        const tx = r.left + r.width * 0.62, ty = r.top + r.height * 0.45 // the score's digits on the splash
         let flying = 0
         for (let i = this.flyers.length - 1; i >= 0; i--) {
             const f = this.flyers[i]
@@ -111,23 +117,31 @@ export class PointsFlyers {
             if (fly >= 1) {
                 f.el.remove()
                 this.flyers.splice(i, 1)
-                this.bump = 1
+                this.bumpVel += JUICY.scoreBounce * JUICY.bounceStiffness / 10 // every +N that lands kicks the bounce again
                 continue
             }
             flying += f.points
-            let x = f.x, y = f.y, s = J.scale * easeOutBack(Math.min(1, f.t / J.popTime))
+            let x = f.x, y = f.y, s = J.scale * easeOutBack(Math.min(1, f.t / J.popTime)), o = 1
             if (fly > 0) {
                 const k = easeIn(fly)
                 x += (tx - x) * k
                 y += (ty - y) * k
-                s = J.scale * (1 - 0.6 * k)
+                s = J.scale * (1 + (J.endScale - 1) * k)
+                o = 1 - Math.max(0, (fly - 0.7) / 0.3) // fades out as it enters the score
             }
-            f.el.style.transform = `translate(${x}px, ${y}px) translate(-30%, -45%) scale(${s})`
+            f.el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%) scale(${s})`
+            f.el.style.opacity = String(o)
         }
-        this.shown = Math.max(0, total - flying)
-        this.bump = Math.max(0, this.bump - dt * 5)
-        this.score.textContent = String(this.shown)
-        this.score.style.transform = `scale(${1 + 0.25 * this.bump})`
+        const shown = Math.max(0, total - flying)
+        if (shown !== this.shown) {
+            this.shown = shown
+            this.score.innerHTML = scoreSvg(String(shown))
+        }
+        // The bounce: a spring, so several +N in a row keep it going.
+        const J = JUICY, h = Math.min(dt, 1 / 30)
+        this.bumpVel += (-J.bounceStiffness * this.bump - J.bounceDamping * this.bumpVel) * h
+        this.bump += this.bumpVel * h
+        this.score.style.transform = `scale(${Math.max(0.6, 1 + this.bump)})`
     }
 }
 
