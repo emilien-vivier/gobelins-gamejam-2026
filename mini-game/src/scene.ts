@@ -5,6 +5,7 @@ import type GUI from 'lil-gui'
 import PlasticLook from '@gob/plastic/PlasticLook'
 import StudioLighting from '@gob/plastic/StudioLighting'
 import { addPlasticLookGui } from '@gob/plastic/lookGui'
+import PlasticGrain from '@gob/plastic/PlasticGrain'
 import { lookFor, lookNames } from '@gob/plastic/looks'
 import PostFx from '@gob/post/PostFx'
 import { addPostGui } from '@gob/post/postGui'
@@ -88,6 +89,8 @@ export default class Scene {
     shakeAmount = 0.035 // camera shake, metres per unit of game shake
     punchAmount = 3 // field-of-view kick (degrees) on hits: snappy feedback
     houseAt = { x: -9, z: -16 }
+    // Fine granular plastic on the udder and the hand (Émilien, 2026-12-16). scale: texture repeats per metre.
+    readonly grain = new PlasticGrain({ enabled: true, strength: 0.5, scale: 6, roughness: 0.15 })
     fenceAt = { x: 0, z: -3.5, count: 5, spacing: 2.4 }
 
     private cowGltf!: GLTF
@@ -220,6 +223,7 @@ export default class Scene {
         const hand = await this.piece(loader, 'CH_Hand_A', handUrl)
         this.hand = new RiggedHand(hand.object, hand.clips)
         this.rig.add(this.hand.group)
+        for (const p of [this.udderPiece, this.udderRigged, this.teat, hand]) this.grain.attach(p.object)
 
         // bucket, standing on the ground under the teat
         this.bucketGroup.add(bucket.object)
@@ -381,6 +385,7 @@ export default class Scene {
 
         // cow: idle clip
         this.cowMixer.update(dt)
+        this.grain.tick()
         this.cow.position.x = this.cowPos.x + (S.stress > 0.6 * CFG.stress.limit ? Math.sin(performance.now() / 35) * 0.02 * (S.stress / CFG.stress.limit - 0.6) : 0)
 
         // udder jelly; the teat top follows the udder's bottom
@@ -571,6 +576,7 @@ export default class Scene {
         const ranges = { stiffness: [20, 400], damping: [0.5, 30], squash: [0, 0.6], sway: [0, 0.4], hitKick: [0, 12], perfectKick: [0, 12], stressKick: [0, 18], flowDrive: [0, 40], flowFreq: [5, 60] } as const
         for (const key of Object.keys(ranges) as (keyof typeof ranges)[]) u.add(this.udder, key, ranges[key][0], ranges[key][1], 0.01)
         this.lighting.addGui(parent)
+        this.grain.addGui(parent)
         const looks = parent.addFolder('plastic looks').close()
         for (const p of this.pieces) if (p.look) addPlasticLookGui(looks.addFolder(p.name).close(), p.look)
         addPostGui(parent, this.post)

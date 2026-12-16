@@ -27,6 +27,10 @@ Models from `models/production/` load with a `MeshPhysicalMaterial` and one 16x1
 - The look's tone mapping (AgX in the file) and exposure apply to the plastic materials only, in their own output: the renderer itself still has no tone mapping.
 - `.glb` files are imported with Vite `?url` from `models/production/` (see `apps/game/src/common/sources.ts` and the tuner's `main.ts`), so they are never copied into a `public/` folder.
 
+### Plastic grain
+
+`PlasticGrain` adds a fine granular plastic grain on top of a look, for close-ups (the mini-game's udder and hand). The palette assets' UVs are collapsed into flat palette cells, so a UV normal map cannot tile on them: instead one tileable 512 height texture (`grainNoise.ts`, value noise made once at start, no file) is sampled triplanar on the mesh's rest-pose positions, so the grain sticks to skinned meshes when they bend, and turned into a bump with screen-space derivatives. It also nudges the roughness and the clearcoat's. `attach(object)` after the look is applied, `tick()` each frame (keeps the grain size in world units when the mesh is scaled), `addGui(folder)` for strength, scale (repeats per metre), roughness noise and an on/off switch. Only the switch rebuilds the shaders.
+
 ### Tuning a look: the Plastic look tuner
 
 1. `pnpm start:tools-plastic-tuner` at the repo root, then open [`http://localhost:5174/`](http://localhost:5174/). It can run next to `pnpm start:game` (port 5173).
