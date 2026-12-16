@@ -24,7 +24,7 @@ export class Audio {
      * Press and slide sounds (debug panel "audio"): a click on each press, the slide while sliding.
      * `set` switches live between Émilien's metal pipes and the latex test set; kept in this browser.
      */
-    metal = { set: savedSet(), volume: 0.8, mute: false, clickVariations: 6, slideSpeedFull: 1.5, wavSlide: 'latex' as SoundSet, holdFade: 0.08 }
+    metal = { set: savedSet(), volume: 0.8, mute: false, clickVariations: 6, slideSpeedFull: 1.5, wavSlide: 'latex' as SoundSet, holdFade: 0.08, pressPitch: 0, pressPitchRandom: 2 }
     private clicks: Partial<Record<AudioSet, { buf: AudioBuffer; offset: number }[]>> = {}
     private lastClick = -1
     private slides: Partial<Record<SoundSet, { src: AudioBufferSourceNode; gain: GainNode }>> = {}
@@ -112,6 +112,9 @@ export class Audio {
         const src = ac.createBufferSource(), g = ac.createGain()
         const c = clicks[this.lastClick]
         src.buffer = c.buf
+        // Pitch (Émilien, 2026-12-16): a set shift plus a random one on each press, in semitones,
+        // so the same press never sounds quite the same.
+        src.playbackRate.value = pressRate(this.metal.pressPitch, this.metal.pressPitchRandom, Math.random)
         g.gain.value = this.metal.volume
         src.connect(g).connect(ac.destination)
         src.start(0, c.offset)
@@ -195,4 +198,9 @@ export function soundStart(b: { sampleRate: number; getChannelData(c: number): F
     for (const v of x) peak = Math.max(peak, Math.abs(v))
     const i = x.findIndex((v) => Math.abs(v) > peak * 0.01)
     return Math.max(0, i) / b.sampleRate
+}
+
+/** A press's playback rate: `pitch` semitones, plus a random shift within ±`random` semitones. */
+export function pressRate(pitch: number, random: number, rng: () => number): number {
+    return 2 ** ((pitch + (rng() * 2 - 1) * random) / 12)
 }

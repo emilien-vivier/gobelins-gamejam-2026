@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { soundStart } from './audio'
+import { pressRate, soundStart } from './audio'
 import { nextVariation, renderMetal, renderSound, SOUND_SETS, SR } from './metalSound'
 
 describe('metal sounds', () => {
@@ -54,5 +54,17 @@ describe('his WAV press', () => {
         x[300] = 0.5 // first sound at sample 300 ...
         x[400] = -1 // ... peak later
         expect(soundStart({ sampleRate: 1000, getChannelData: () => x })).toBe(0.3)
+    })
+})
+
+describe('press pitch', () => {
+    it('no shift plays at normal speed; +12 semitones doubles it', () => {
+        expect(pressRate(0, 0, () => 0.3)).toBe(1)
+        expect(pressRate(12, 0, () => 0.3)).toBe(2)
+    })
+    it('the random shift stays within ± the range', () => {
+        expect(pressRate(0, 2, () => 0)).toBeCloseTo(2 ** (-2 / 12), 6)
+        expect(pressRate(0, 2, () => 0.5)).toBe(1)
+        expect(pressRate(0, 2, () => 0.999999)).toBeCloseTo(2 ** (2 / 12), 4)
     })
 })
