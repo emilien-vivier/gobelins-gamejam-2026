@@ -1,4 +1,4 @@
-import type { GameEvent } from './logic'
+import type { GameEvent } from '../game/logic'
 import { renderSquirt, SQUIRT_KINDS, type SquirtKind } from './squirtSound'
 import { nextVariation, renderSound, SOUND_SETS, SR, type SoundSet } from './metalSound'
 
@@ -30,7 +30,7 @@ const WAV = { press: '/sounds/press.wav', hold: '/sounds/hold.wav', slide: '/sou
 const SLIDE_LOOP = { start: 0.4, end: 5, crossfade: 0.3 }
 
 // Small synth sounds, as in the 2D prototype. The audio context starts on the first click.
-export class Audio {
+export default class GameAudio {
     private ac: AudioContext | null = null
     /**
      * Press and slide sounds (debug panel "audio"): a click on each press, the slide while sliding.

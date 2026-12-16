@@ -1,4 +1,4 @@
-import type { Controls } from './logic'
+import type { Controls } from '../game/logic'
 
 // Controller layer. The mouse simulates the arcade ring controller:
 //   pointer height = ring position along the teat, held click (or Space) = pressure.
@@ -36,7 +36,7 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 /** Elements that keep their own clicks; a press anywhere else is the game's. */
 const CONTROLS = 'button, input, select, textarea, label, a, .lil-gui, #side'
 
-export class Input {
+export default class Input {
     private posTarget = 0
     private down = false
     private serial: SerialState = {

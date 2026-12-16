@@ -1,6 +1,6 @@
 // Every gameplay tuning value lives here (rule C6). The debug GUI edits these objects live (C7).
 // Positions are 0..1 along the teat (0 = top, 1 = tip); times are seconds.
-export const CFG = {
+export const GAME_CONFIG = {
     // Modes (Émilien, 2026-12-16): the game goes through four modes, each with its background
     // (easy, medium, hard, "La laitière"). A mode ends with a big hold zone, then a title card
     // ("Le traiteur", "La trayeuse", "La laitière ultime"), then play goes on. Claude's values, to confirm.
@@ -97,4 +97,4 @@ export const CFG = {
     },
 }
 
-export type Cfg = typeof CFG
+export type Cfg = typeof GAME_CONFIG

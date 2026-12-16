@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { GameLog } from './gameLog'
-import { createState, practiceZone, resetGame, update, type State } from './logic'
-import { Bot, SKILLS, seeded } from './sim/bot'
+import GameLog from '../game/GameLog'
+import { createState, practiceZone, resetGame, update, type State } from '../game/logic'
+import { Bot, SKILLS, seeded } from '../sim/bot'
 
 const DT = 1 / 60
 const run = (S: State, log: GameLog, frames: number, pos: number, press: number) => {

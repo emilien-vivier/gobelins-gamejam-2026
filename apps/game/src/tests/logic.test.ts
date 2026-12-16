@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { createState, difficultyAt, levelAt, variantWeights, pickCenter, pickZone, resetGame, startTutorial, TUTORIAL, update, comboMultiplier, type State } from './logic'
-import { Bot, SKILLS, seeded } from './sim/bot'
+import { createState, difficultyAt, levelAt, variantWeights, pickCenter, pickZone, resetGame, startTutorial, TUTORIAL, update, comboMultiplier, type State } from '../game/logic'
+import { Bot, SKILLS, seeded } from '../sim/bot'
 
 const DT = 1 / 60
 

@@ -5,7 +5,7 @@
 ```bash
 pnpm analyze:game                 # every log in tests/mini-game/logs/
 pnpm analyze:game --sim           # play 30 bot games per skill first, then report
-pnpm analyze:game --sim --set zone.durBase=0.9,endless.levelTime=20   # try values without editing config.ts
+pnpm analyze:game --sim --set zone.durBase=0.9,endless.levelTime=20   # try values without editing apps/game/src/common/gameConfig.ts
 pnpm analyze:game --target 180 --out report.md
 pnpm sim:game -- --games 50 --skills average   # bot games only
 ```
@@ -34,7 +34,7 @@ Every script first cleans the logs (`sanitize.py`, also runs alone): it leaves o
 - **Player games:** in dev (`pnpm start:game`), every finished game is appended to `logs/player-YYYY-MM-DD.jsonl` by the dev server. Games where no zone was done (nobody playing, since the game restarts on its own) are not saved. A production build keeps the last 50 games in the browser; the debug GUI folder "game logs" downloads them as a `.jsonl` to drop in `logs/`.
 - **Bot games:** `apps/game/src/sim/run.ts` plays games without rendering, through the same controls as a player, and writes `logs/bots.jsonl` (replaced on each run). The bots (`apps/game/src/sim/bot.ts`) have three skill profiles (novice, average, expert: reaction time, hand speed, aim error, slips); these profiles are guesses, to tune against real games.
 
-The browser console says where each game's log went. `logs/` is not committed (it is in `.gitignore`, so some editors grey it out or hide it). One game per line: its tuning values, survival time, level, score, every zone (variant, level, distance, time limit, time taken, result, the cow's stress after it) and the game's highest stress (`apps/game/src/gameLog.ts`, log version 3; version 1 also recorded the hoofs, versions 1 and 2 the lives, both since removed).
+The browser console says where each game's log went. `logs/` is not committed (it is in `.gitignore`, so some editors grey it out or hide it). One game per line: its tuning values, survival time, level, score, every zone (variant, level, distance, time limit, time taken, result, the cow's stress after it) and the game's highest stress (`apps/game/src/game/GameLog.ts`, log version 3; version 1 also recorded the hoofs, versions 1 and 2 the lives, both since removed).
 
 ## A Python bot in the browser
 

@@ -1,7 +1,8 @@
-import { CFG } from './config'
-import { endHalf, pointKind, TUTORIAL, type GameEvent, type State } from './logic'
-import { PointsFlyers, StressFrame } from './juicy'
-import type Scene from './scene'
+import { GAME_CONFIG } from '../common/gameConfig'
+import { endHalf, pointKind, TUTORIAL, type GameEvent, type State } from '../game/logic'
+import PointsFlyers from './PointsFlyers'
+import StressFrame from './StressFrame'
+import type MilkingStation from '../objects/milking/MilkingStation'
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
 
@@ -26,7 +27,7 @@ export function zoneLabel(S: State): [string, string] {
 // DOM overlay: the score (top left), the juicy +N, the stress frame and short messages. No action
 // word by the zone ("PRESS", "PRESS AND HOLD"...: removed, Émilien 2026-12-16; the storybook keeps it). No title or end screen (Émilien, 2026-12-15), and none of the earlier counters
 // (time, lives, nervous cow bar, last game line: removed, Émilien 2026-12-16). Nothing here takes clicks.
-export class Hud {
+export default class Hud {
     private el = {
         tutorial: $('tutorial'), floats: $('floats'),
     }
@@ -38,16 +39,16 @@ export class Hud {
         this.flyers.reset()
     }
 
-    update(S: State, scene: Scene, events: GameEvent[], dt: number) {
+    update(S: State, station: MilkingStation, events: GameEvent[], dt: number) {
         const e = this.el
         for (const ev of events) {
             if (ev.type === 'zoneHit' && ev.points > 0) {
-                const p = scene.pointScreen(ev.at)
+                const p = station.pointScreen(ev.at)
                 this.flyers.add(ev.points, p.x, p.y)
             }
         }
         this.flyers.update(dt, S.score)
-        this.stress.update(dt, S.phase === 'play' || S.phase === 'title' ? S.stress / CFG.stress.limit : 0)
+        this.stress.update(dt, S.phase === 'play' || S.phase === 'title' ? S.stress / GAME_CONFIG.stress.limit : 0)
 
         // short messages (a failure's reason, the tutorial's TRY AGAIN / WELL DONE)
         e.floats.innerHTML = S.floats

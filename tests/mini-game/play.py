@@ -216,7 +216,7 @@ def fast(a: argparse.Namespace) -> None:
 
 STATE_JS = """() => {
     const m = window.__mg; if (!m) return null
-    const S = m.S, Z = S.zone, r = m.scene.tubeScreenRange()
+    const S = m.S, Z = S.zone, r = m.world.tubeScreenRange()
     return { phase: S.phase, pos: S.pos, stress: S.stress, level: S.level, elapsed: S.elapsed,
         zone: { type: Z.type, center: Z.center, end: Z.end, stage: Z.stage, half: Z.half, held: Z.held,
                 left: Z.left, first: Z.first ?? null, second: Z.second ?? null },

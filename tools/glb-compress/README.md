@@ -42,7 +42,7 @@ Textures are not compressed: the palettes are 256 px PNG, a few KB each, and los
 
 ## Loading a compressed .glb
 
-`EXT_meshopt_compression` needs `MeshoptDecoder` on the `GLTFLoader` (three.js ships it, no extra dependency). The game (`apps/game/src/scene.ts`), the plastic tuner and this tool set it. Quantized files also carry a scale and offset on their node (how glTF undoes the quantization): place the model through `gltf.scene`, never through its child node.
+`EXT_meshopt_compression` needs `MeshoptDecoder` on the `GLTFLoader` (three.js ships it, no extra dependency). The game (`apps/game/src/utils/Ressources.ts`), the plastic tuner and this tool set it. Quantized files also carry a scale and offset on their node (how glTF undoes the quantization): place the model through `gltf.scene`, never through its child node.
 
 ## Files
 

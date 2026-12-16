@@ -6,7 +6,7 @@ import type GUI from 'lil-gui'
 /**
  * Émilien's backgrounds by mode (2026-12-16): easy (cow spots), medium (hearts), hard
  * (flames), "La laitière" (the milkmaid, magenta). The background crossfades to the next mode's
- * when a mode ends (logic.ts: modes, CFG.modes). Drawn behind the 3D scene in
+ * when a mode ends (logic.ts: modes, GAME_CONFIG.modes). Drawn behind the 3D scene in
  * screen space, cropped to fill the window ("cover"). Files: public/backgrounds/ (his images,
  * their blurred white rims cropped off).
  */
@@ -37,7 +37,7 @@ export const EASINGS = {
     outExpo: (t: number) => (t >= 1 ? 1 : 1 - 2 ** (-10 * t)),
 }
 
-export class DifficultyBackdrops {
+export default class DifficultyBackdrops {
     on = true // off: the plain pink studio gradient
     fade = 0.5 // seconds for the next background to come down (Émilien, 2026-12-16, to confirm)
     easing: keyof typeof EASINGS = 'outExpo' // how it comes down (Émilien, 2026-12-16, to confirm; debug panel)

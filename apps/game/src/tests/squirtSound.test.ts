@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { SR } from './metalSound'
-import { renderSquirt, SQUIRT_KINDS } from './squirtSound'
+import { SR } from '../audio/metalSound'
+import { renderSquirt, SQUIRT_KINDS } from '../audio/squirtSound'
 
 describe('synth squirts', () => {
     it('each variant has its length and peaks at 0.8, with no NaN', () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { mixHex, mixMoods, MOODS } from './moods'
+import { mixHex, mixMoods, MOODS } from '../objects/backdrop/moods'
 
 describe('background moods', () => {
     it('mixes colours by weight', () => {

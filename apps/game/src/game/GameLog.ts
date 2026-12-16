@@ -1,4 +1,4 @@
-import { CFG } from './config'
+import { GAME_CONFIG } from '../common/gameConfig'
 import type { GameEvent, PointKind, State, ZoneType } from './logic'
 
 // Structured log of one game, for the balance analysis (rule T2: tests/mini-game/analyze.py reads it).
@@ -34,17 +34,17 @@ export interface GameRecord {
     seed?: number
     survived: number // seconds
     level: number // level reached
-    stressMax: number // the cow's highest stress in the game (past CFG.stress.limit: lost)
+    stressMax: number // the cow's highest stress in the game (past GAME_CONFIG.stress.limit: lost)
     score: number
     milk: number
     zones: ZoneEntry[]
-    config: typeof CFG // the tuning values at the end of the game
+    config: typeof GAME_CONFIG // the tuning values at the end of the game
     configChanged?: boolean // the values changed during the game (debug panel): not comparable
 }
 
 interface Open { entry: Omit<ZoneEntry, 'took' | 'result' | 'perfect' | 'stressAfter' | 'comboBefore'>; start: number; combo: number }
 
-export class GameLog {
+export default class GameLog {
     private zones: ZoneEntry[] = []
     private open: Open | null = null
     private source: GameRecord['source']
@@ -64,7 +64,7 @@ export class GameLog {
         for (const e of events) {
             if (e.type === 'start') {
                 this.zones = []
-                this.configAtStart = JSON.stringify(CFG)
+                this.configAtStart = JSON.stringify(GAME_CONFIG)
                 this.openZone(S)
             } else if (e.type === 'zoneStep' && this.open && this.open.entry.firstAt === null) {
                 this.open.entry.firstAt = S.elapsed - this.open.start
@@ -79,9 +79,9 @@ export class GameLog {
     finish(S: State): GameRecord {
         return {
             version: LOG_VERSION, source: this.source, bot: this.bot, player: this.player, date: new Date().toISOString(), seed: this.seed,
-            configChanged: JSON.stringify(CFG) !== this.configAtStart,
+            configChanged: JSON.stringify(GAME_CONFIG) !== this.configAtStart,
             survived: round(S.elapsed), level: S.level, stressMax: round(Math.max(S.stress, ...this.zones.map((z) => z.stressAfter), 0)), score: S.score, milk: round(S.milk),
-            zones: this.zones, config: structuredClone(CFG),
+            zones: this.zones, config: structuredClone(GAME_CONFIG),
         }
     }
 

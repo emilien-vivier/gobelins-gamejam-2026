@@ -25,7 +25,7 @@ Models from `models/production/` load with a `MeshPhysicalMaterial` and one 16x1
 
 - **Cheap mode** turns the clearcoat and sheen shader branches off, for a slow cabinet.
 - The look's tone mapping (AgX in the file) and exposure apply to the plastic materials only, in their own output: the renderer itself still has no tone mapping.
-- `.glb` files are imported with Vite `?url` from `models/production/` (see `apps/game/src/scene.ts` and the tuner's `main.ts`), so they are never copied into a `public/` folder.
+- `.glb` files are imported with Vite `?url` from `models/production/` (see `apps/game/src/common/sources.ts` and the tuner's `main.ts`), so they are never copied into a `public/` folder.
 
 ### Tuning a look: the Plastic look tuner
 

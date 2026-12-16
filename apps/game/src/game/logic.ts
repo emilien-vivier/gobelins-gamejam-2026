@@ -1,4 +1,4 @@
-import { CFG } from './config'
+import { GAME_CONFIG } from '../common/gameConfig'
 
 // Pure game rules, ported from the 2D prototype. No DOM, no audio, no three.js: the caller
 // feeds the controller values and reads the state and the events back (rule T1).
@@ -16,7 +16,7 @@ export type ZoneType = 'click' | 'slide' | 'double'
 
 /**
  * What one point of a zone asks (Émilien's variants, 2026-12-15). click: a new press inside it.
- * hold: a new press inside it, then stay pressed there for CFG.zoneTypes.holdPointTime. A second
+ * hold: a new press inside it, then stay pressed there for GAME_CONFIG.zoneTypes.holdPointTime. A second
  * point is always reached by sliding down from the first one, still pressed: see pointKind.
  * A zone of type click is one point; a slide starts from one; a double links two.
  */
@@ -69,7 +69,7 @@ export interface State {
     best: number
     bestTime: number
     milk: number // milk collected in this game; the score follows it
-    stress: number // the cow's stress, 0 and up; past CFG.stress.limit the game is lost
+    stress: number // the cow's stress, 0 and up; past GAME_CONFIG.stress.limit the game is lost
     shake: number
     flow: number
     jet: number // seconds of milk jet left after a validated zone
@@ -103,11 +103,11 @@ export function createState(): State {
     }
 }
 
-export const comboMultiplier = (combo: number) => 1 + CFG.milk.comboStep * Math.min(CFG.milk.comboMax, combo)
+export const comboMultiplier = (combo: number) => 1 + GAME_CONFIG.milk.comboStep * Math.min(GAME_CONFIG.milk.comboMax, combo)
 
 /** A box centre anywhere on the teat, at least `minGap` away from the previous one. */
 export function pickCenter(from: number, rng: Rng): number {
-    const z = CFG.zone
+    const z = GAME_CONFIG.zone
     let c = 0
     for (let i = 0; i < 40; i++) {
         c = rnd(rng, z.centerMin, z.centerMax)
@@ -131,7 +131,7 @@ export function pointKind(Z: Zone): PointKind | undefined {
 }
 
 /** Half height of the area where a slide ends by letting go. */
-export const endHalf = (Z: Zone) => Z.half * CFG.zoneTypes.slideEndTolerance
+export const endHalf = (Z: Zone) => Z.half * GAME_CONFIG.zoneTypes.slideEndTolerance
 
 /**
  * The six variants, and when each comes in: `rank` 0 from the start, then one new move every
@@ -154,20 +154,20 @@ export const VARIANTS: Record<Variant, { type: ZoneType; first: PointKind; secon
  * (up to `growMax` times). Smooth: the longer you last, the more of the harder moves come.
  */
 export function variantWeights(elapsed: number): Record<Variant, number> {
-    const V = CFG.variants
+    const V = GAME_CONFIG.variants
     const out = {} as Record<Variant, number>
     for (const v of Object.keys(VARIANTS) as Variant[]) {
         const rank = VARIANTS[v].rank, since = elapsed - rank * V.unlockEvery
         if (rank === 0) out[v] = V[v]
         else if (since <= 0) out[v] = 0
-        else out[v] = V[v] * Math.min(V.growMax, Math.min(1, since / V.fadeIn) + V.growPerLevel * since / CFG.endless.levelTime)
+        else out[v] = V[v] * Math.min(V.growMax, Math.min(1, since / V.fadeIn) + V.growPerLevel * since / GAME_CONFIG.endless.levelTime)
     }
     return out
 }
 
 /** The zone after one that ends at `from`: its variant by weight after `elapsed` s survived, then a place for it. Links go down the teat. */
 export function pickZone(from: number, rng: Rng, elapsed = 0): ZoneSpec {
-    const z = CFG.zone, T = CFG.zoneTypes, weights = variantWeights(elapsed)
+    const z = GAME_CONFIG.zone, T = GAME_CONFIG.zoneTypes, weights = variantWeights(elapsed)
     const total = Object.values(weights).reduce((a, b) => a + b, 0)
     let roll = rng() * total, variant: Variant = 'click'
     for (const v of Object.keys(weights) as Variant[]) {
@@ -193,30 +193,30 @@ export function pickZone(from: number, rng: Rng, elapsed = 0): ZoneSpec {
 export const zoneAim = (Z: Zone) => (Z.stage === 1 ? Z.end : Z.center)
 
 function setZone(S: State, extra: number) {
-    const z = CFG.zone, Z = S.zone
-    Z.half = Math.max(z.halfMin, z.halfBase - z.halfPerLevel * S.diff) * (Z.big ? CFG.modes.bigHalf : 1)
+    const z = GAME_CONFIG.zone, Z = S.zone
+    Z.half = Math.max(z.halfMin, z.halfBase - z.halfPerLevel * S.diff) * (Z.big ? GAME_CONFIG.modes.bigHalf : 1)
     // The time limit is only to reach the first point: after it, the slide goes at the player's pace (Émilien).
     Z.duration = Math.max(z.durMin, z.durBase + z.durPerDistance * Math.abs(Z.center - Z.prev) - z.durPerLevel * S.diff) + extra
     Z.stage = 0
     Z.held = 0
-    if (Z.big) Z.duration = CFG.modes.bigDuration
+    if (Z.big) Z.duration = GAME_CONFIG.modes.bigDuration
     Z.left = Z.duration
 }
 
 /** The mode a difficulty belongs to (Émilien's four modes). Pure, for tests. */
 export function modeFor(diff: number): number {
-    const m = CFG.modes
+    const m = GAME_CONFIG.modes
     return diff >= m.milkmaidAt ? 3 : diff >= m.hardAt ? 2 : diff >= m.mediumAt ? 1 : 0
 }
 
 /** Seconds to hold the hold point to reach now. */
-export const holdTimeOf = (Z: Zone) => (Z.big ? CFG.modes.bigHoldTime : CFG.zoneTypes.holdPointTime)
+export const holdTimeOf = (Z: Zone) => (Z.big ? GAME_CONFIG.modes.bigHoldTime : GAME_CONFIG.zoneTypes.holdPointTime)
 
 function initZones(S: State, rng: Rng) {
     S.zone.prev = 0
     Object.assign(S.zone, click(rnd(rng, 0.45, 0.9)))
     S.zone.next = pickZone(S.zone.end, rng, S.elapsed)
-    setZone(S, CFG.zone.firstExtra)
+    setZone(S, GAME_CONFIG.zone.firstExtra)
 }
 
 function advanceZone(S: State, rng: Rng) {
@@ -252,7 +252,7 @@ function stepZone(S: State, ev: GameEvent[]) {
 
 /** Follows the pressure in the current zone. Returns the result, if any. */
 function updateZone(S: State, wasSqueezed: boolean, ev: GameEvent[], dt: number): 'done' | 'failed' | null {
-    const Z = S.zone, T = CFG.zoneTypes
+    const Z = S.zone, T = GAME_CONFIG.zoneTypes
     // A real press inside the zone: arriving already pressed does not count.
     const inside = Math.abs(S.pos - zoneAim(Z)) < Z.half
     const pressedIn = S.squeezed && !wasSqueezed && inside
@@ -324,23 +324,23 @@ export function resetGame(S: State, rng: Rng = Math.random): GameEvent[] {
 }
 
 /** How full the bucket looks (and how high the milk stream sounds): it fills over `bucketMilk`, then stays full. */
-export const bucketFill = (milk: number) => Math.min(1, Math.max(0, milk / CFG.endless.bucketMilk))
+export const bucketFill = (milk: number) => Math.min(1, Math.max(0, milk / GAME_CONFIG.endless.bucketMilk))
 
 /**
  * The difficulty after `elapsed` seconds survived: it rises smoothly, one level's worth every
  * `levelTime`, up to `levelMax` (Émilien: progressive, no step, no announcement).
  */
-export const difficultyAt = (elapsed: number) => Math.min(CFG.endless.levelMax, elapsed / CFG.endless.levelTime)
+export const difficultyAt = (elapsed: number) => Math.min(GAME_CONFIG.endless.levelMax, elapsed / GAME_CONFIG.endless.levelTime)
 /** The whole level, for the logs and the analysis. */
 export const levelAt = (elapsed: number) => Math.floor(difficultyAt(elapsed))
 
 /** A missed or failed zone stresses the cow; past the limit, the game is lost (Émilien). */
 function stressCow(S: State, ev: GameEvent[]) {
-    S.score = Math.round(S.milk * CFG.endless.pointsPerMilk)
-    S.stress += CFG.stress.perMiss
+    S.score = Math.round(S.milk * GAME_CONFIG.endless.pointsPerMilk)
+    S.stress += GAME_CONFIG.stress.perMiss
     S.shake = Math.max(S.shake, 0.5)
     ev.push({ type: 'stressUp', stress: S.stress })
-    if (S.stress <= CFG.stress.limit) return
+    if (S.stress <= GAME_CONFIG.stress.limit) return
     S.best = Math.max(S.best, S.score)
     S.bestTime = Math.max(S.bestTime, S.elapsed)
     S.phase = 'over'
@@ -351,7 +351,7 @@ function stressCow(S: State, ev: GameEvent[]) {
 /** Advances the game by `dt` seconds and returns what happened (for sound and effects). */
 export function update(S: State, c: Controls, dt: number, rng: Rng = Math.random): GameEvent[] {
     const ev: GameEvent[] = []
-    const I = CFG.input, M = CFG.milk, Z = CFG.zone
+    const I = GAME_CONFIG.input, M = GAME_CONFIG.milk, Z = GAME_CONFIG.zone
     const prev = S.pos
     S.pos += (c.pos - S.pos) * Math.min(1, dt * I.posRate)
     const rate = c.serial ? I.pressRateSerial : c.press > 0 ? I.pressRateDown : I.pressRateUp
@@ -362,17 +362,17 @@ export function update(S: State, c: Controls, dt: number, rng: Rng = Math.random
     // Pressed or not follows the controller itself, not the smoothed pressure: the smoothing made a
     // press count a few frames late, which delayed the start of a hold (Émilien). The two
     // thresholds still keep a noisy sensor from flickering.
-    S.squeezed = c.press > (wasSqueezed ? CFG.zoneTypes.pressOff : CFG.zoneTypes.pressOn)
+    S.squeezed = c.press > (wasSqueezed ? GAME_CONFIG.zoneTypes.pressOff : GAME_CONFIG.zoneTypes.pressOn)
 
     S.t += dt
     S.shake = Math.max(0, S.shake - dt * 2.5)
     let flow = 0
 
     if (S.phase === 'intro') {
-        if (S.t > CFG.endless.introTime) { S.phase = 'play'; S.t = 0 }
+        if (S.t > GAME_CONFIG.endless.introTime) { S.phase = 'play'; S.t = 0 }
     } else if (S.phase === 'title') {
         // The title card: time, difficulty and stress wait; then the zone planned before the big hold.
-        if (S.t > CFG.modes.titleTime) {
+        if (S.t > GAME_CONFIG.modes.titleTime) {
             S.phase = 'play'
             S.t = 0
             advanceZone(S, rng)
@@ -407,7 +407,7 @@ export function update(S: State, c: Controls, dt: number, rng: Rng = Math.random
             S.milk += g
             flow = g / dt
         }
-        S.stress = Math.max(0, S.stress - dt * CFG.stress.decay)
+        S.stress = Math.max(0, S.stress - dt * GAME_CONFIG.stress.decay)
 
         // The time limit is only to reach the first point (Émilien): it stops once a hold point is pressed
         // (only the hold counts) and once the first point is done (the slide goes at the player's pace).
@@ -417,9 +417,9 @@ export function update(S: State, c: Controls, dt: number, rng: Rng = Math.random
             // The big hold that ends a mode: done, it pays like a bigger zone; missed, it costs no stress
             // and keeps the combo (Claude's choice, to confirm). Either way the next mode's title comes.
             if (result === 'done') {
-                S.milk += (Z.okMilk + Z.perfectBonus) * mult * CFG.modes.bigReward
+                S.milk += (Z.okMilk + Z.perfectBonus) * mult * GAME_CONFIG.modes.bigReward
                 S.combo++
-                const score = Math.round(S.milk * CFG.endless.pointsPerMilk)
+                const score = Math.round(S.milk * GAME_CONFIG.endless.pointsPerMilk)
                 ev.push({ type: 'zoneHit', perfect: true, combo: S.combo, points: score - S.score, at: zoneAim(Zo) })
                 S.score = score
                 S.jet = M.jetTime
@@ -435,14 +435,14 @@ export function update(S: State, c: Controls, dt: number, rng: Rng = Math.random
             advanceZone(S, rng)
             stressCow(S, ev)
         } else if (result === 'done') {
-            const reward = Zo.type === 'slide' ? CFG.zoneTypes.slideReward : Zo.type === 'double' ? CFG.zoneTypes.doubleReward : 1
+            const reward = Zo.type === 'slide' ? GAME_CONFIG.zoneTypes.slideReward : Zo.type === 'double' ? GAME_CONFIG.zoneTypes.doubleReward : 1
             const frac = Math.max(0, Zo.left / Zo.duration)
             S.milk += (Z.okMilk + Z.perfectBonus * frac) * mult * reward
             S.combo++
             S.shake = Math.max(S.shake, 0.25)
             const perfect = frac > Z.perfectFrac
             // The points it scores fly from the zone to the score (the HUD's juicy +N).
-            const score = Math.round(S.milk * CFG.endless.pointsPerMilk)
+            const score = Math.round(S.milk * GAME_CONFIG.endless.pointsPerMilk)
             ev.push({ type: 'zoneHit', perfect, combo: S.combo, points: score - S.score, at: zoneAim(Zo) })
             S.score = score
             S.jet = M.jetTime
@@ -455,7 +455,7 @@ export function update(S: State, c: Controls, dt: number, rng: Rng = Math.random
             stressCow(S, ev)
         }
 
-        S.score = Math.round(S.milk * CFG.endless.pointsPerMilk)
+        S.score = Math.round(S.milk * GAME_CONFIG.endless.pointsPerMilk)
     }
 
     for (let i = S.floats.length - 1; i >= 0; i--) {

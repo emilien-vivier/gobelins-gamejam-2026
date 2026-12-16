@@ -38,7 +38,7 @@ const canvas = document.getElementById('view') as HTMLCanvasElement
 const statusEl = document.getElementById('status') as HTMLDivElement
 const fileInput = document.getElementById('file') as HTMLInputElement
 
-// Renderer setup as in the game (apps/game/src/scene.ts): no tone mapping, the look applies its own.
+// Renderer setup as in the game (apps/game/src/utils/Renderer.ts): no tone mapping, the look applies its own.
 const renderer = new THREE.WebGPURenderer({ canvas, antialias: true })
 renderer.toneMapping = THREE.NoToneMapping
 renderer.outputColorSpace = THREE.SRGBColorSpace

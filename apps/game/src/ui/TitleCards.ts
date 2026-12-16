@@ -1,5 +1,5 @@
-import { CFG } from './config'
-import type { DifficultyBackdrops } from './backdrops'
+import { GAME_CONFIG } from '../common/gameConfig'
+import type DifficultyBackdrops from '../objects/backdrop/DifficultyBackdrops'
 
 /**
  * Émilien's title cards between modes (2026-12-16): each has two layers, his SVGs as he gave them
@@ -26,7 +26,7 @@ export const TITLE_LOOK = {
 
 const easeOutBack = (t: number) => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2
 
-export class TitleCards {
+export default class TitleCards {
     private front: HTMLImageElement
     private images: Record<string, HTMLImageElement> = {}
     private t = -1 // seconds since the card started; -1 = none shown
@@ -87,7 +87,7 @@ export class TitleCards {
     update(dt: number) {
         if (this.t < 0 || !this.current) return
         this.t += dt
-        const L = TITLE_LOOK, total = CFG.modes.titleTime
+        const L = TITLE_LOOK, total = GAME_CONFIG.modes.titleTime
         if (this.t >= total) return this.reset()
         const tin = Math.min(1, this.t / L.inTime), tout = Math.max(0, (this.t - (total - L.outTime)) / L.outTime)
         const alpha = Math.min(tin * 1.5, 1) * (1 - tout)

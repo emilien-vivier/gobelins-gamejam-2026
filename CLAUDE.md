@@ -36,7 +36,7 @@ Read the rules before working; this file only points to them and lists the conve
 - **One feature per PR**, no extras; art and code in separate PRs. Bugs found but not fixed become an issue. PR body: What, Why, How I tested it, Screenshot or GIF.
 - **English everywhere:** code, comments, docs, PRs and chat.
 - **Code:** TypeScript strict; match the surrounding code; comments explain why. Ask before adding a dependency. Tuning values (speeds, timings, scores, controls) live in one config file.
-- **Debug GUI (C7):** every tunable property (gameplay values, camera, lighting, materials, post-processing, audio) gets a control in the lil-gui panel (`apps/game/src/main.ts`), in a folder per group of values. A feature that adds a tunable value adds its GUI control in the same PR.
+- **Debug GUI (C7):** every tunable property (gameplay values, camera, lighting, materials, post-processing, audio) gets a control in the lil-gui panel (`experience.helpers.GUI`), in a folder per class. A feature that adds a tunable value adds its GUI control in the same PR.
 - **Tests:** Vitest on pure logic only, next to the code in its workspace (`apps/`, `tools/`, `packages/`; `pnpm test` at the root runs them all). Hand-written expected values.
 - **Docs and decisions:** update docs in the same PR as the code, and add every new project decision to `decision-log.md` as a dated bullet.
 - **Journey (W4):** a PR that changes behaviour, rules or workflow also appends to today's `journey/YYYY-MM-DD.md` (neutral observer narrative: what was done, how, problems and fixes) and updates the docs it affects.

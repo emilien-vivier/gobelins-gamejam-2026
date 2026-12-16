@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { modeFor } from './logic'
+import { modeFor } from '../game/logic'
 
 describe('modes (and their backgrounds)', () => {
     it('easy, then medium, hard and the milkmaid as the difficulty grows (levels 1.5, 3, 4.5)', () => {
@@ -14,7 +14,7 @@ describe('modes (and their backgrounds)', () => {
 
 describe('background slide easings', () => {
     it('each starts at the top (0) and ends on the bottom (1)', async () => {
-        const { EASINGS } = await import('./backdrops')
+        const { EASINGS } = await import('../objects/backdrop/DifficultyBackdrops')
         for (const e of Object.values(EASINGS)) {
             expect(e(0)).toBeCloseTo(0, 6)
             expect(e(1)).toBeCloseTo(1, 6)

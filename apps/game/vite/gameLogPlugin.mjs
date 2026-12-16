@@ -2,13 +2,13 @@
 // Vite dev server route that saves the log of each finished game for the balance analysis
 // (rule T2, tests/mini-game/analyze.py):
 //   POST /__game-log   body: one game as JSON -> appended to tests/mini-game/logs/player-YYYY-MM-DD.jsonl
-// Dev only (`apply: 'serve'`): a production build keeps its logs in the browser instead (see src/main.ts).
+// Dev only (`apply: 'serve'`): a production build keeps its logs in the browser instead (see src/worlds/GameWorld.ts).
 // Plain JavaScript like @gob/plastic/vite: the workspace has no Node type definitions.
 import { appendFile, mkdir } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const ROUTE = '/__game-log' // keep in sync with LOG_ROUTE in ../src/main.ts
+const ROUTE = '/__game-log' // keep in sync with LOG_ROUTE in ../src/worlds/GameWorld.ts
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const LOGS_DIR = path.resolve(HERE, '../../../tests/mini-game/logs')
 const MAX_BYTES = 2 * 1024 * 1024

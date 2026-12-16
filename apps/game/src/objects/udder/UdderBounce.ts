@@ -1,6 +1,6 @@
 // Jelly motion of the udder: two damped springs (squash and sway) that the game kicks on
 // events and drives while milk flows. Plain numbers, so it can be tuned in the debug GUI.
-export class UdderBounce {
+export default class UdderBounce {
     stiffness = 150 // spring stiffness: higher = faster wobble
     damping = 6 // lower = bounces longer
     squash = 0.2 // how much the udder squashes per unit of spring

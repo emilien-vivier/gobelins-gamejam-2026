@@ -1,4 +1,4 @@
-import { pointKind, zoneAim, type Controls, type GameEvent, type State } from '../logic'
+import { pointKind, zoneAim, type Controls, type GameEvent, type State } from '../game/logic'
 
 // A bot that plays the endless mini-game through the same controls as a player (position and
 // pressure), for the balance runs (rule T2). Its skill is a few human-like limits: how long it

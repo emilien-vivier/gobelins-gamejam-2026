@@ -39,7 +39,7 @@ kbd{font:700 12px ui-monospace,Menlo,monospace;background:#f4efe6;border-radius:
 </style>
 </head>
 <body>
-<canvas id="c"></canvas>
+<canvas></canvas>
 <div id="side">
 <h1>Zone storybook</h1>
 <div id="list"></div>
@@ -56,6 +56,6 @@ Pressure <b id="pressText"></b><div class="track"><i class="fill" id="pressFill"
 <div class="hud" id="zoneLabel" hidden></div>
 <div id="ui"><button id="bConn">Connect the controller</button><button id="bInv" disabled>Reverse direction</button><label>Position <select id="selP" disabled></select></label><label>Pressure <select id="selQ" disabled></select></label><label>top <input id="cTop" type="number" step="any"></label><label>bottom <input id="cBot" type="number" step="any"></label><label>rest <input id="cRest" type="number" step="any"></label><label>max <input id="cFull" type="number" step="any"></label><span id="st"></span></div>
 <pre id="dbg" hidden></pre>
-<script type="module" src="/src/storybook.ts"></script>
+<script type="module" src="/src/storybook/main.ts"></script>
 </body>
 </html>

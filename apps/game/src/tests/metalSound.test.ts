@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { pressRate, seamlessLoop, soundStart } from './audio'
-import { nextVariation, renderMetal, renderSound, SOUND_SETS, SR } from './metalSound'
+import { pressRate, seamlessLoop, soundStart } from '../audio/GameAudio'
+import { nextVariation, renderMetal, renderSound, SOUND_SETS, SR } from '../audio/metalSound'
 
 describe('metal sounds', () => {
     it('a click lasts 1.2 s and peaks at its volume (0.8)', () => {

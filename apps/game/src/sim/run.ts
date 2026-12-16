@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { CFG } from '../config'
-import { GameLog } from '../gameLog'
-import { createState, resetGame, update } from '../logic'
+import { GAME_CONFIG } from '../common/gameConfig'
+import GameLog from '../game/GameLog'
+import { createState, resetGame, update } from '../game/logic'
 import { Bot, SKILLS, seeded, type Skill } from './bot'
 
 // Plays endless games with the bots, without rendering, and writes their logs (rule T2).
@@ -20,11 +20,11 @@ const skills = (args.get('skills') ?? 'novice,average,expert').split(',')
 const out = args.get('out') ?? '../../tests/mini-game/logs/bots.jsonl'
 const maxTime = Number(args.get('max-time') ?? 900) // seconds; a game that lasts longer is stopped
 const firstSeed = Number(args.get('seed') ?? 1)
-// Tuning to try without editing config.ts: --set zone.durPerLevel=0.02,endless.levelTime=20
+// Tuning to try without editing common/gameConfig.ts: --set zone.durPerLevel=0.02,endless.levelTime=20
 for (const pair of (args.get('set') ?? '').split(',').filter(Boolean)) {
     const [path, value] = pair.split('=')
-    const [group, key] = path.split('.') as [keyof typeof CFG, string]
-    const g = CFG[group] as Record<string, number> | undefined
+    const [group, key] = path.split('.') as [keyof typeof GAME_CONFIG, string]
+    const g = GAME_CONFIG[group] as Record<string, number> | undefined
     if (!g || !(key in g)) { console.error(`unknown setting ${path}`); process.exit(1) }
     g[key] = Number(value)
 }
