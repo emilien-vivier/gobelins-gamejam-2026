@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createState, levelAt, tierAt, variantWeights, pickCenter, pickZone, resetGame, startTutorial, TUTORIAL, update, comboMultiplier, type State } from './logic'
+import { createState, difficultyAt, levelAt, variantWeights, pickCenter, pickZone, resetGame, startTutorial, TUTORIAL, update, comboMultiplier, type State } from './logic'
 import { Bot, SKILLS, seeded } from './sim/bot'
 
 const DT = 1 / 60
@@ -195,7 +195,8 @@ describe('endless mode', () => {
         expect(S.phase).toBe('play')
         expect(S.lives).toBe(3)
     })
-    it('goes up one level every 20 s survived, up to 20', () => {
+    it('difficulty rises smoothly, one level every 20 s, up to 20, with no announcement', () => {
+        expect(difficultyAt(10)).toBe(0.5)
         expect(levelAt(19.9)).toBe(0)
         expect(levelAt(20)).toBe(1)
         expect(levelAt(61)).toBe(3)
@@ -203,17 +204,16 @@ describe('endless mode', () => {
         const S = playing()
         S.zone.duration = S.zone.left = 1000
         S.elapsed = 19.99
-        expect(run(S, 1, 0.5, 0)).toEqual(['levelUp'])
+        expect(run(S, 1, 0.5, 0)).toEqual([])
         expect(S.level).toBe(1)
+        expect(S.diff).toBeCloseTo(20.00667 / 20, 4)
     })
-    it('tiers: Easy from level 0, Medium from 2, Hard from 4, Milkmaid from 6', () => {
-        expect([0, 1, 2, 3, 4, 5, 6, 20].map(tierAt)).toEqual([0, 0, 1, 1, 2, 2, 3, 3])
-    })
-    it('each tier brings its variant in, and newer variants grow by 25% a level, up to 3 times', () => {
+    it('moves come in one every 30 s, fade in over 15 s, then grow 25% per 20 s, up to 3 times', () => {
         expect(variantWeights(0)).toEqual({ click: 3, slideClick: 1, hold: 1, slideHold: 0, clickHold: 0, holdHold: 0 })
-        expect(variantWeights(2).slideHold).toBe(1)
-        expect(variantWeights(4)).toMatchObject({ slideHold: 1.5, clickHold: 1, holdHold: 0 })
-        expect(variantWeights(20)).toMatchObject({ click: 3, slideHold: 3, clickHold: 3, holdHold: 3 })
+        expect(variantWeights(30).slideHold).toBe(0)
+        expect(variantWeights(37.5).slideHold).toBeCloseTo(0.59375, 6)
+        expect(variantWeights(45)).toMatchObject({ slideHold: 1.1875, clickHold: 0, holdHold: 0 })
+        expect(variantWeights(1000)).toEqual({ click: 3, slideClick: 1, hold: 1, slideHold: 3, clickHold: 3, holdHold: 3 })
     })
     it('a new game starts full: 3 lives, level 0, no milk', () => {
         const S = playing()
@@ -234,7 +234,7 @@ describe('helpers', () => {
         const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
         const types = new Set<string>()
         for (let i = 0; i < 300; i++) {
-            const z = pickZone(0.5, rng, 10)
+            const z = pickZone(0.5, rng, 200)
             types.add(z.type)
             if (z.type === 'click') continue
             expect(z.end - z.center).toBeGreaterThanOrEqual(0.3 - 1e-9)
@@ -314,19 +314,19 @@ describe('hold points', () => {
         run(S, 20, 0.7, 1)
         expect(run(S, 10, 0.7, 0)).toEqual(['zoneDirty', 'lifeLost'])
     })
-    it('Easy only brings click, slide click and hold; the Milkmaid brings all six', () => {
+    it('the start only brings click, slide click and hold; after 2 min all six come', () => {
         let seed = 7
         const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
-        const seen = (level: number) => {
+        const seen = (elapsed: number) => {
             const out = new Set<string>()
             for (let i = 0; i < 400; i++) {
-                const z = pickZone(0.5, rng, level)
+                const z = pickZone(0.5, rng, elapsed)
                 out.add(`${z.type} ${z.first}${z.type === 'double' ? '-' + z.second : ''}`)
             }
             return [...out].sort()
         }
         expect(seen(0)).toEqual(['click click', 'click hold', 'slide click'])
-        expect(seen(6)).toEqual(['click click', 'click hold', 'double click-hold', 'double hold-hold', 'slide click', 'slide hold'])
+        expect(seen(120)).toEqual(['click click', 'click hold', 'double click-hold', 'double hold-hold', 'slide click', 'slide hold'])
     })
 })
 

@@ -53,15 +53,10 @@ export const CFG = {
         perfectBonus: 0.4,
         perfectFrac: 0.5, // box still more than this full = perfect
     },
-    // Difficulty tiers (Émilien's sheet, 2026-12-15): the level each one starts at. Easy: click,
-    // slide click, hold; Medium adds slide hold; Hard adds double click-hold; Milkmaid adds hold to hold.
-    tiers: {
-        mediumLevel: 2,
-        hardLevel: 4,
-        milkmaidLevel: 6,
-    },
-    // How often each variant comes once its tier is reached (0 = never). A newer variant's weight
-    // grows with every level since it came in, so harder zones get more frequent.
+    // How often each variant comes (0 = never). No tiers (Émilien, 2026-12-16): the moves come in
+    // one after another as the game goes on, in the order of his difficulty sheet (click, slide
+    // click and hold from the start, then slide hold, double click-hold, hold to hold). Each one
+    // fades in over `fadeIn` seconds, then grows `growPerLevel` per `endless.levelTime`, up to `growMax` times.
     variants: {
         click: 3,
         slideClick: 1,
@@ -69,6 +64,8 @@ export const CFG = {
         slideHold: 1,
         clickHold: 1,
         holdHold: 1,
+        unlockEvery: 30, // seconds survived between two new moves
+        fadeIn: 15, // seconds a new move takes to reach its weight
         growPerLevel: 0.25,
         growMax: 3,
     },

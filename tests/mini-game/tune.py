@@ -32,7 +32,7 @@ SEARCH: dict[str, list] = {
     "zone.durBase": [0.7, 0.85, 1.0, 1.2],
     "zone.durPerLevel": [0.03, 0.02, 0.01],
     "endless.levelTime": [15, 20, 30],
-    "tiers.mediumLevel,tiers.hardLevel,tiers.milkmaidLevel": [(2, 4, 6), (1, 3, 5), (3, 6, 9), (2, 5, 8)],
+    "variants.unlockEvery": [30, 20, 45],
     "variants.slideClick,variants.hold": [(1.5, 1.5), (1, 1), (0.6, 0.6)],
     "variants.growPerLevel": [0.25, 0.15, 0.4],
 }

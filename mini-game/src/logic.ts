@@ -25,7 +25,6 @@ export type PointKind = 'click' | 'hold'
 export type GameEvent =
     | { type: 'start' }
     | { type: 'zoneStep' } // a slide has started, or the first half of a double is validated
-    | { type: 'levelUp' }
     | { type: 'zoneHit'; perfect: boolean; combo: number }
     | { type: 'zoneDirty'; lostCombo: boolean }
     | { type: 'zoneMiss'; lostCombo: boolean }
@@ -61,7 +60,8 @@ export interface Float {
 export interface State {
     phase: Phase
     t: number
-    level: number // difficulty, from the time survived
+    level: number // whole difficulty level, for the logs
+    diff: number // difficulty, rising smoothly with the time survived
     elapsed: number // seconds survived in this game
     score: number
     best: number
@@ -96,7 +96,7 @@ const rnd = (rng: Rng, a: number, b: number) => a + rng() * (b - a)
 
 export function createState(): State {
     return {
-        phase: 'idle', t: 0, level: 0, elapsed: 0, score: 0, best: 0, bestTime: 0, lives: CFG.endless.lives,
+        phase: 'idle', t: 0, level: 0, diff: 0, elapsed: 0, score: 0, best: 0, bestTime: 0, lives: CFG.endless.lives,
         milk: 0, agit: 0, shake: 0, msg: '', msgLife: 0, flow: 0, jet: 0, combo: 0,
         squeezed: false, floats: [], tutorial: 0,
         zone: { type: 'click', center: 0.7, end: 0.7, stage: 0, prev: 0, next: { type: 'click', center: 0.3, end: 0.3 }, half: 0.1, duration: 1.2, left: 1.2, held: 0, first: 'click', second: 'click' },
@@ -135,45 +135,40 @@ export function pointKind(Z: Zone): PointKind | undefined {
 export const endHalf = (Z: Zone) => Z.half * CFG.zoneTypes.slideEndTolerance
 
 /**
- * The six variants and the difficulty tier that brings each in (Émilien's sheet, 2026-12-15):
- * Easy = click, slide click, hold; Medium adds slide hold; Hard adds double click-hold;
- * the Milkmaid adds hold to hold. A variant's weight is in CFG.variants.
+ * The six variants, and when each comes in: `rank` 0 from the start, then one new move every
+ * `variants.unlockEvery` seconds, in the order of Émilien's difficulty sheet (2026-12-15): click,
+ * slide click, hold; slide hold; double click-hold; hold to hold. No tiers (Émilien, 2026-12-16).
  */
 export type Variant = 'click' | 'slideClick' | 'hold' | 'slideHold' | 'clickHold' | 'holdHold'
-export const VARIANTS: Record<Variant, { type: ZoneType; first: PointKind; second: PointKind; tier: number }> = {
-    click: { type: 'click', first: 'click', second: 'click', tier: 0 },
-    slideClick: { type: 'slide', first: 'click', second: 'click', tier: 0 },
-    hold: { type: 'click', first: 'hold', second: 'click', tier: 0 },
-    slideHold: { type: 'slide', first: 'hold', second: 'click', tier: 1 },
-    clickHold: { type: 'double', first: 'click', second: 'hold', tier: 2 },
-    holdHold: { type: 'double', first: 'hold', second: 'hold', tier: 3 },
+export const VARIANTS: Record<Variant, { type: ZoneType; first: PointKind; second: PointKind; rank: number }> = {
+    click: { type: 'click', first: 'click', second: 'click', rank: 0 },
+    slideClick: { type: 'slide', first: 'click', second: 'click', rank: 0 },
+    hold: { type: 'click', first: 'hold', second: 'click', rank: 0 },
+    slideHold: { type: 'slide', first: 'hold', second: 'click', rank: 1 },
+    clickHold: { type: 'double', first: 'click', second: 'hold', rank: 2 },
+    holdHold: { type: 'double', first: 'hold', second: 'hold', rank: 3 },
 }
-export const TIERS = ['EASY', 'MEDIUM', 'HARD', 'MILKMAID']
-
-/** The level each tier starts at. */
-const tierStarts = () => [0, CFG.tiers.mediumLevel, CFG.tiers.hardLevel, CFG.tiers.milkmaidLevel]
-
-/** The difficulty tier at a level: 0 Easy, 1 Medium, 2 Hard, 3 Milkmaid. */
-export const tierAt = (level: number) => tierStarts().filter((start) => level >= start).length - 1
 
 /**
- * Each variant's weight at a level: 0 before its tier, then its base weight, which grows by
- * `growPerLevel` (up to `growMax` times) for every level since it came in. So the longer you
- * last, the more of the harder variants come.
+ * Each variant's weight after `elapsed` seconds survived: 0 before it comes in, then it fades in
+ * to its base weight over `fadeIn` seconds and keeps growing by `growPerLevel` per `levelTime`
+ * (up to `growMax` times). Smooth: the longer you last, the more of the harder moves come.
  */
-export function variantWeights(level: number): Record<Variant, number> {
-    const V = CFG.variants, starts = tierStarts()
+export function variantWeights(elapsed: number): Record<Variant, number> {
+    const V = CFG.variants
     const out = {} as Record<Variant, number>
     for (const v of Object.keys(VARIANTS) as Variant[]) {
-        const tier = VARIANTS[v].tier, since = level - starts[tier]
-        out[v] = since < 0 ? 0 : V[v] * (tier === 0 ? 1 : Math.min(V.growMax, 1 + V.growPerLevel * since))
+        const rank = VARIANTS[v].rank, since = elapsed - rank * V.unlockEvery
+        if (rank === 0) out[v] = V[v]
+        else if (since <= 0) out[v] = 0
+        else out[v] = V[v] * Math.min(V.growMax, Math.min(1, since / V.fadeIn) + V.growPerLevel * since / CFG.endless.levelTime)
     }
     return out
 }
 
-/** The zone after one that ends at `from`: its variant by weight at this level, then a place for it. Links go down the teat. */
-export function pickZone(from: number, rng: Rng, level = 0): ZoneSpec {
-    const z = CFG.zone, T = CFG.zoneTypes, weights = variantWeights(level)
+/** The zone after one that ends at `from`: its variant by weight after `elapsed` s survived, then a place for it. Links go down the teat. */
+export function pickZone(from: number, rng: Rng, elapsed = 0): ZoneSpec {
+    const z = CFG.zone, T = CFG.zoneTypes, weights = variantWeights(elapsed)
     const total = Object.values(weights).reduce((a, b) => a + b, 0)
     let roll = rng() * total, variant: Variant = 'click'
     for (const v of Object.keys(weights) as Variant[]) {
@@ -197,9 +192,9 @@ export const zoneAim = (Z: Zone) => (Z.stage === 1 ? Z.end : Z.center)
 
 function setZone(S: State, extra: number) {
     const z = CFG.zone, Z = S.zone
-    Z.half = Math.max(z.halfMin, z.halfBase - z.halfPerLevel * S.level)
+    Z.half = Math.max(z.halfMin, z.halfBase - z.halfPerLevel * S.diff)
     // The time limit is only to reach the first point: after it, the slide goes at the player's pace (Émilien).
-    Z.duration = Math.max(z.durMin, z.durBase + z.durPerDistance * Math.abs(Z.center - Z.prev) - z.durPerLevel * S.level) + extra
+    Z.duration = Math.max(z.durMin, z.durBase + z.durPerDistance * Math.abs(Z.center - Z.prev) - z.durPerLevel * S.diff) + extra
     Z.stage = 0
     Z.held = 0
     Z.left = Z.duration
@@ -208,20 +203,20 @@ function setZone(S: State, extra: number) {
 function initZones(S: State, rng: Rng) {
     S.zone.prev = 0
     Object.assign(S.zone, click(rnd(rng, 0.45, 0.9)))
-    S.zone.next = pickZone(S.zone.end, rng, S.level)
+    S.zone.next = pickZone(S.zone.end, rng, S.elapsed)
     setZone(S, CFG.zone.firstExtra)
 }
 
 function advanceZone(S: State, rng: Rng) {
     S.zone.prev = S.zone.type === 'click' ? S.zone.center : S.zone.end
     Object.assign(S.zone, plainPoints, S.zone.next)
-    S.zone.next = pickZone(S.zone.type === 'click' ? S.zone.center : S.zone.end, rng, S.level)
+    S.zone.next = pickZone(S.zone.type === 'click' ? S.zone.center : S.zone.end, rng, S.elapsed)
     setZone(S, 0)
 }
 
 /** One given zone on its own, with fresh milk, combo and timer: for the storybook page. */
 export function practiceZone(S: State, spec: ZoneSpec) {
-    Object.assign(S, { phase: 'play', milk: 0, combo: 0, agit: 0, jet: 0, level: 0 })
+    Object.assign(S, { phase: 'play', milk: 0, combo: 0, agit: 0, jet: 0, level: 0, diff: 0 })
     S.zone.prev = 0
     Object.assign(S.zone, plainPoints, spec)
     setZone(S, 0)
@@ -282,7 +277,7 @@ export const TUTORIAL: { name: string; spec: ZoneSpec }[] = [
 ]
 
 export function startTutorial(S: State) {
-    Object.assign(S, { phase: 'tutorial', tutorial: 0, milk: 0, combo: 0, agit: 0, jet: 0, level: 0, elapsed: 0, score: 0, lives: CFG.endless.lives })
+    Object.assign(S, { phase: 'tutorial', tutorial: 0, milk: 0, combo: 0, agit: 0, jet: 0, level: 0, diff: 0, elapsed: 0, score: 0, lives: CFG.endless.lives })
     S.floats.length = 0
     tutorialZone(S)
 }
@@ -297,7 +292,7 @@ function tutorialZone(S: State) {
 export function resetGame(S: State, rng: Rng = Math.random): GameEvent[] {
     const ev: GameEvent[] = []
     Object.assign(S, {
-        level: 0, elapsed: 0, score: 0, lives: CFG.endless.lives, milk: 0, agit: 0, flow: 0, jet: 0,
+        level: 0, diff: 0, elapsed: 0, score: 0, lives: CFG.endless.lives, milk: 0, agit: 0, flow: 0, jet: 0,
         phase: 'intro', t: 0, combo: 0,
     })
     S.floats.length = 0
@@ -309,8 +304,13 @@ export function resetGame(S: State, rng: Rng = Math.random): GameEvent[] {
 /** How full the bucket looks (and how high the milk stream sounds): it fills over `bucketMilk`, then stays full. */
 export const bucketFill = (milk: number) => Math.min(1, Math.max(0, milk / CFG.endless.bucketMilk))
 
-/** The difficulty after `elapsed` seconds survived: one level every `levelTime`, up to `levelMax`. */
-export const levelAt = (elapsed: number) => Math.min(CFG.endless.levelMax, Math.floor(elapsed / CFG.endless.levelTime))
+/**
+ * The difficulty after `elapsed` seconds survived: it rises smoothly, one level's worth every
+ * `levelTime`, up to `levelMax` (Émilien: progressive, no step, no announcement).
+ */
+export const difficultyAt = (elapsed: number) => Math.min(CFG.endless.levelMax, elapsed / CFG.endless.levelTime)
+/** The whole level, for the logs and the analysis. */
+export const levelAt = (elapsed: number) => Math.floor(difficultyAt(elapsed))
 
 /** A missed or failed zone: one life less, and the end of the game at zero. */
 function loseLife(S: State, ev: GameEvent[]) {
@@ -366,13 +366,9 @@ export function update(S: State, c: Controls, dt: number, rng: Rng = Math.random
         }
     } else if (S.phase === 'play') {
         S.elapsed += dt
-        const level = levelAt(S.elapsed)
-        if (level > S.level) {
-            const tier = tierAt(level)
-            addFloat(S, tier > tierAt(S.level) ? TIERS[tier] + '!' : 'FASTER!', true)
-            S.level = level
-            ev.push({ type: 'levelUp' })
-        }
+        // No tiers and no transition: the difficulty just keeps rising (Émilien).
+        S.diff = difficultyAt(S.elapsed)
+        S.level = Math.floor(S.diff)
         const d = S.pos - prev
         const mult = comboMultiplier(S.combo)
         const Zo = S.zone

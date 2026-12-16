@@ -38,7 +38,6 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
-TIERS = ["EASY", "MEDIUM", "HARD", "MILKMAID"]
 
 
 # --- Profiles -----------------------------------------------------------------------------------
@@ -170,11 +169,6 @@ def clock(t: float) -> str:
     return f"{int(t // 60)}:{int(t % 60):02d}"
 
 
-def tier(level: int) -> str:
-    # Read from config.ts would be better; these are its defaults (tiers 2/4/6).
-    return TIERS[3 if level >= 6 else 2 if level >= 4 else 1 if level >= 2 else 0]
-
-
 def describe(g: dict) -> str:
     lost = {"too slow": 0, "let go": 0}
     for z in g["zones"]:
@@ -185,7 +179,7 @@ def describe(g: dict) -> str:
     hits = sum(z["result"] == "hit" for z in g["zones"])
     level = max((z["level"] for z in g["zones"]), default=0)
     causes = ", ".join(f"{n} {c}" for c, n in lost.items() if n) or "none"
-    return (f"survived {clock(g['survived'])}, tier {tier(level)} (level {level + 1}), score {g['score']}, "
+    return (f"survived {clock(g['survived'])}, level {level + 1}, score {g['score']}, "
             f"{hits} zones done, lives lost: {causes}")
 
 
@@ -203,11 +197,6 @@ def summary(games: list[dict], name: str) -> None:
                 lost[c] = lost.get(c, 0) + 1
     n = sum(lost.values()) or 1
     print("lives lost: " + ", ".join(f"{c} {100 * v // n}%" for c, v in sorted(lost.items(), key=lambda x: -x[1])))
-    tiers: dict[str, int] = {}
-    for g in games:
-        t = tier(max((z["level"] for z in g["zones"]), default=0))
-        tiers[t] = tiers.get(t, 0) + 1
-    print("tier reached: " + ", ".join(f"{t} {tiers.get(t, 0)}" for t in TIERS))
 
 
 # --- Fast mode: the TypeScript bot, no browser --------------------------------------------------

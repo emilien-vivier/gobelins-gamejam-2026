@@ -215,7 +215,7 @@ def suggest(gs: list[dict], by_level: dict[int, list[dict]], target: float, ref:
     for v in ["hold", "slide click", "slide hold", "double click-hold", "double hold-hold"]:
         r, n = rate(v)
         if base is not None and r is not None and n >= 10 and r < base - 0.15:
-            fix = (f"zoneTypes.holdPointTime {T['holdPointTime']} -> {T['holdPointTime'] * 0.8:.2f}, or a lower weight or later tier for it (config groups variants and tiers)"
+            fix = (f"zoneTypes.holdPointTime {T['holdPointTime']} -> {T['holdPointTime'] * 0.8:.2f}, or a lower weight or a later arrival for it (config group variants: its weight, unlockEvery)"
                    if "hold" in v else f"zoneTypes.slideEndTolerance {T['slideEndTolerance']} -> {T['slideEndTolerance'] + 0.5}")
             tips.append(f"'{v}' succeeds {r:.0%} of the time against {base:.0%} for a click ({n} zones): {fix}.")
     if ref.startswith("bot"):

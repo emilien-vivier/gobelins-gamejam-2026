@@ -23,7 +23,7 @@ python3 tests/mini-game/tune.py --target novice=45,average=120 --out tuning.md
 ```
 
 - `calibrate.py` estimates each player's profile from their logs (games with no zone done are left out): reaction time and hand speed (a line through time to reach a click point against distance), aim error (clicks missed), slips during a slide, and letting go on arriving at an end hold (zones a hoof disturbed in logs from before 2026-12-15 are left out). It writes `profiles.json`, which the bot simulation reads. With few games the numbers are rough: replay the calibration as logs accumulate.
-- `tune.py` is the "simulate, measure, adjust" loop: one setting at a time (zone time, its decrease per level, level length, tier levels, variant weights and their growth) it plays bot games, measures the median survival per profile and the level 1 success rate, and keeps the values closest to the targets (default novice 45 s, average 2 min, Claude's guess; level 1 success 80% for the calibrated profile). It never edits `config.ts`: it prints a before/after table.
+- `tune.py` is the "simulate, measure, adjust" loop: one setting at a time (zone time, its decrease per level, level length, how often a new move comes in, variant weights and their growth) it plays bot games, measures the median survival per profile and the level 1 success rate, and keeps the values closest to the targets (default novice 45 s, average 2 min, Claude's guess; level 1 success 80% for the calibrated profile). It never edits `config.ts`: it prints a before/after table.
 
 ## Cleaning and players
 

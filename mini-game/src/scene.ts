@@ -369,7 +369,6 @@ export default class Scene {
             if (e.type === 'zoneMiss' || e.type === 'zoneDirty') this.icons.fail()
             if (e.type === 'zoneHit') { this.udder.kick(e.perfect ? this.udder.perfectKick : this.udder.hitKick); this.punch = Math.max(this.punch, e.perfect ? 0.8 : 0.5) }
             else if (e.type === 'tantrum') { this.udder.kick(this.udder.tantrumKick); this.punch = 1.6 }
-            else if (e.type === 'levelUp') this.punch = 1
             else if (e.type === 'lifeLost') this.punch = Math.max(this.punch, 1.2)
         }
         this.punch = Math.max(0, this.punch - dt * 5)

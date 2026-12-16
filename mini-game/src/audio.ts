@@ -46,7 +46,6 @@ export class Audio {
         switch (e.type) {
             case 'start': this.blip(520, 0.12, 'square', 0.07); break
             case 'zoneStep': this.blip(320, 0.06, 'square', 0.05); break
-            case 'levelUp': this.blip(780, 0.15, 'square', 0.07); break
             case 'zoneHit': this.blip(380 + e.combo * 70, 0.09, 'square', 0.07); break
             case 'zoneDirty':
             case 'zoneMiss': if (e.lostCombo) this.blip(140, 0.15, 'sawtooth'); break
