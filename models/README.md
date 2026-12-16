@@ -89,17 +89,27 @@ The whole scene should stay under 150,000 triangles. With about 25 assets planne
 The game copy has one material, `M_<Name>`, with small 256 px textures. Each part gets one 16 px square:
 
 - `T_<Name>_BaseColor`: the part's colour.
-- `T_<Name>_ORM`: roughness (green) and metalness (blue). It looks pink as an image; that is normal.
+- `T_<Name>_ORM`: roughness (green) and metalness (blue). It looks pink as an image; that is normal. Skin assets have a baked one instead (see [Skin ORM](#skin-orm-baked-ambient-occlusion-for-the-skin-look)).
 - `T_<Name>_Coat`: how much clear varnish each part has (red channel) and how sharp it is (green). Made when something is varnished.
 - `T_<Name>_Emissive`: what glows (headlights). Only made when something glows.
 
 The glossy plastic look is drawn by the game's code, not baked into the colours: three.js reads the Coat texture and adds the varnish and reflections. The slight translucency of the Blender render stays in Blender. Each `.glb` gets its gloss values in a look file, made and saved with the Plastic look tuner (`pnpm start:tools-plastic-tuner` at the repo root; see [`packages/plastic/README.md`](../packages/plastic/README.md#tuning-a-look-the-plastic-look-tuner)).
 
+## Skin ORM: baked ambient occlusion for the skin look
+
+The cow and the rigged udder (`PR_Udder_B`) are drawn with the skin look (`packages/plastic/src/SkinLook.ts`, after the characters of no.merci-michel.com), which needs ambient occlusion that changes across a part. A palette cell can't hold that, so their build scripts call `scripts/gob_skin_bake.py`:
+
+- a second UV map, `UVMap_Lightmap` (Smart UV Project, no overlaps); `UVMap` stays first and keeps the palette;
+- `T_<Name>_ORM` baked on it with Cycles: **R** ambient occlusion (rest pose, only the asset itself occludes: no `REF_` ground), **G** roughness and **B** metalness copied from the palette values. It replaces the palette ORM of that asset;
+- the material reads it through `UVMap_Lightmap` and sends R into a "glTF Material Output" group, so the `.glb` has an occlusion texture on `TEXCOORD_1` (three.js `aoMap`).
+
+Each script sets the texture size and the AO ray length (`SKIN_SIZE`, `SKIN_AO`): the udder 512 px and 0.12 m, the cow 1024 px and 0.25 m. The ray length is about the size of the creases that should darken. The bake takes a few seconds. The cow's `.glb` grows from 0.36 to 1.2 MB with it; compress it once the look is approved.
+
 ## The cow: a textured, animated asset
 
 `CH_Cow_A` doesn't fit the palette script: its black spots are painted into a texture, and it has a rig with two animations. `scripts/build_ch_cow_a_game.py` makes its game copy instead:
 
-- **One material** `M_Cow_A`. `T_Cow_A_BaseColor` (1024 px) holds the white coat with its spots in its bottom-left 7/8, and one 128 px cell per other colour (pink, horns, hooves, collar, bell, nostrils) along the top. `T_Cow_A_ORM` and `T_Cow_A_Coat` (256 px) use the same layout.
+- **One material** `M_Cow_A`. `T_Cow_A_BaseColor` (1024 px) holds the white coat with its spots in its bottom-left 7/8, and one 128 px cell per other colour (pink, horns, hooves, collar, bell, nostrils) along the top. `T_Cow_A_Coat` (256 px) uses the same layout. `T_Cow_A_ORM` (1024 px) is the skin ORM below.
 - **Triangles:** the body, head, muzzle and legs are never reduced. Each small part (ears, eyes, horns, hooves, bell, udder, collar) is collapsed on its own with its own ratio. That gives 5,560 triangles (Émilien's pick) instead of 10,604, and it looks almost the same.
 - **Rig and animations** are exported with the mesh: the `CH_Cow_A_Rig` armature, and the actions `CH_Cow_A@Idle` and `CH_Cow_A@Walk`.
 

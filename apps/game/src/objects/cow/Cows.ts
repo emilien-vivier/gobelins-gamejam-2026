@@ -3,6 +3,7 @@ import type GUI from 'lil-gui'
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import PlasticLook from '@gob/plastic/PlasticLook'
+import SkinLook from '@gob/plastic/SkinLook'
 import { lookFor, lookNames } from '@gob/plastic/looks'
 import { mulberry32 } from '../grass/random'
 import { COW_CONFIG } from '../../common/cowConfig'
@@ -30,6 +31,8 @@ export default class Cows extends THREE.Group {
 
     private gltf: GLTF
     private look?: PlasticLook
+    // Soft skin after no.merci-michel.com, keeping the painted spots (SkinLook).
+    public skin = new SkinLook({ useTexture: true })
     private cows: Cow[] = []
     private area: Area | null = null
     private random = mulberry32(1)
@@ -49,6 +52,7 @@ export default class Cows extends THREE.Group {
             this.look = new PlasticLook(structuredClone(lookFor(ASSET)))
             this.look.apply(template)
         }
+        this.skin.apply(template)
     }
 
     /** Puts `count` new cows in `area` (the paddock's inside), or none when it is null. */
@@ -103,12 +107,14 @@ export default class Cows extends THREE.Group {
         folder.add(this.params, 'spacing', 0, 5, 0.05).name('spacing (m)')
         folder.add(this.params, 'fenceMargin', 0, 3, 0.05).name('fence margin (m)').onFinishChange(respawn)
         folder.add(this.params, 'fade', 0, 1, 0.01).name('anim crossfade (s)')
+        this.skin.addGui(folder.addFolder('skin look').close())
         return folder
     }
 
     public dispose() {
         this.clearCows()
         this.look?.dispose()
+        this.skin.dispose()
         this.removeFromParent()
     }
 

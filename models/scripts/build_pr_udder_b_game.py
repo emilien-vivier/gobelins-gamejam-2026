@@ -9,7 +9,9 @@ to PR_Udder_B_Game.blend, to look at in Blender. Never edit that one, it is rebu
 - remakes the lower part of the teat the mini-game milks (teat_F_R) as clean round rings, same
   shape and size, so it stays smooth when it pinches under the ring;
 - gives the mesh a UVMap on one palette cell and the palette material M_Udder_B, made by
-  gob_game_copy.py from the source material (same pink, same gloss).
+  gob_game_copy.py from the source material (same pink, same gloss);
+- bakes the skin ORM (gob_skin_bake.py): ambient occlusion and roughness in T_Udder_B_ORM, on a
+  second UV map UVMap_Lightmap, exported as the glTF occlusion texture.
 Then it runs gob_check and exports mesh and skin, without animation, camera or light.
 
 Kept on purpose (Emilien, 2026-12-14): its 2,400 triangles so it bends smoothly, the source size
@@ -33,6 +35,8 @@ SIDES, SHAFT_ROWS, CAP_ROWS = 20, 10, 5
 OUT = "%s/models/production/props/%s.glb" % (REPO, NAME)
 exec(open(REPO + "/models/scripts/gob_game_copy.py").read())
 exec(open(REPO + "/models/scripts/gob_check.py").read())
+exec(open(REPO + "/models/scripts/gob_skin_bake.py").read())
+SKIN_SIZE, SKIN_AO = 512, 0.12   # skin ORM (px) and AO ray length (m, the udder is about 0.6 m tall)
 
 if bpy.context.mode != 'OBJECT':  # the .blend may have been saved while editing
     bpy.ops.object.mode_set(mode='OBJECT')
@@ -193,6 +197,9 @@ if not os.path.exists(LOOK):
     with open(LOOK, "w") as f:
         json.dump(look, f, indent=2)
         f.write("\n")
+
+# Skin look: AO and roughness on a second UV map, in T_Udder_B_ORM (gob_skin_bake.py).
+skin_bake(mesh, "Udder_B", SRC_DIR, size=SKIN_SIZE, distance=SKIN_AO, rig=rig)
 
 report = gob_check(NAME, budget=(TRIS, TRIS))
 if not report["ok"]:

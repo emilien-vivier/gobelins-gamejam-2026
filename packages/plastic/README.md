@@ -5,6 +5,7 @@ The plastic look shared by the game (`apps/game`) and the Plastic look tuner (`t
 ```
 src/
   PlasticLook.ts       glossy toy plastic for palette-textured .glb (MeshPhysicalMaterial + baked role textures)
+  SkinLook.ts          soft skin for the cow and the udder (baked AO tinted red, blue rim, soft coat)
   bake.ts              its pure bake logic (unit tested)
   StudioLighting.ts    env map, sun, sky fill, bounce and shadow catcher a look was tuned under
   studioEnv.ts         the soft studio environment
@@ -26,6 +27,18 @@ Models from `models/production/` load with a `MeshPhysicalMaterial` and one 16x1
 - **Cheap mode** turns the clearcoat and sheen shader branches off, for a slow cabinet.
 - The look's tone mapping (AgX in the file) and exposure apply to the plastic materials only, in their own output: the renderer itself still has no tone mapping.
 - `.glb` files are imported with Vite `?url` from `models/production/` (see `apps/game/src/common/sources.ts` and the tuner's `main.ts`), so they are never copied into a `public/` folder.
+
+## Skin look
+
+`SkinLook` (Émilien, 2026-12-16) redraws the cow and the rigged udder like the characters of no.merci-michel.com, read from that site's shaders: one flat skin colour (no albedo texture), ambient occlusion and roughness baked in Blender into the asset's ORM texture on its second UV map (`models/scripts/gob_skin_bake.py`), a `MeshPhysicalNodeMaterial` with roughness = 0.8 × ORM.g and a soft coat (0.5, coat roughness 0.9), creases screened towards red then multiplied by the AO (light under the skin), a blue rim `#3FA4FF` at 0.61 × (1 − view · normal), and no normal map. The site injects it with `onBeforeCompile`; WebGPU has no such hook, so the same maths is TSL nodes (`colorNode`, `roughnessNode`, `aoNode`, `emissiveNode`). `skinShade` is the crease formula in plain TypeScript, tested.
+
+```ts
+const skin = new SkinLook({ color: '#f2a7b4' })   // or { useTexture: true } to keep the model's colours (the cow's spots)
+skin.apply(object)                                  // after PlasticLook, if any: "off" brings that material back
+skin.addGui(folder)                                 // every value, and "skin look (off = plastic)" to compare
+```
+
+Every value is a uniform, so the GUI changes it live. Used by the mini-game (GUI folder "skin look": udder, cow) and the game's cows (GUI "cows > skin look").
 
 ### Tuning a look: the Plastic look tuner
 

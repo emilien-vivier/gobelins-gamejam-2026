@@ -3,6 +3,7 @@ import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import type GUI from 'lil-gui'
 import PlasticLook from '@gob/plastic/PlasticLook'
+import SkinLook from '@gob/plastic/SkinLook'
 import StudioLighting from '@gob/plastic/StudioLighting'
 import { addPlasticLookGui } from '@gob/plastic/lookGui'
 import { lookFor, lookNames } from '@gob/plastic/looks'
@@ -56,6 +57,9 @@ export default class Scene {
     readonly camera = new THREE.PerspectiveCamera(35, 1, 0.1, 200)
     readonly udder = new UdderBounce()
     readonly studio = new StudioBackdrop()
+    // Soft skin after no.merci-michel.com (SkinLook): flat pink udder, the cow keeps its spots.
+    readonly udderSkin = new SkinLook({ color: '#f2a7b4' })
+    readonly cowSkin = new SkinLook({ useTexture: true })
     post!: PostFx
 
     // Layout. World metres for the cow, design units (x rigScale) inside the rig.
@@ -181,6 +185,7 @@ export default class Scene {
             if (o instanceof THREE.Mesh) this.findCowUdder(o)
         })
         if (lookNames.includes('CH_Cow_A')) new PlasticLook(structuredClone(lookFor('CH_Cow_A'))).apply(this.cow)
+        this.cowSkin.apply(this.cow)
         this.cowMixer = new THREE.AnimationMixer(this.cow)
         const idle = THREE.AnimationClip.findByName(this.cowGltf.animations, 'CH_Cow_A@Idle')
         if (idle) this.cowMixer.clipAction(idle).play()
@@ -190,6 +195,7 @@ export default class Scene {
         // Milking pieces.
         this.udderPiece = await this.piece(loader, 'PR_Udder_A', udderUrl)
         this.udderRigged = await this.piece(loader, 'PR_Udder_B', udderRiggedUrl)
+        this.udderSkin.apply(this.udderRigged.object)
         // Bones move the skin out of the bounds computed at rest, so never cull it.
         this.udderRigged.object.traverse((o) => {
             if (!(o instanceof THREE.SkinnedMesh)) return
@@ -567,6 +573,9 @@ export default class Scene {
         const ranges = { stiffness: [20, 400], damping: [0.5, 30], squash: [0, 0.6], sway: [0, 0.4], hitKick: [0, 12], perfectKick: [0, 12], tantrumKick: [0, 18], flowDrive: [0, 40], flowFreq: [5, 60] } as const
         for (const key of Object.keys(ranges) as (keyof typeof ranges)[]) u.add(this.udder, key, ranges[key][0], ranges[key][1], 0.01)
         this.lighting.addGui(parent)
+        const skin = parent.addFolder('skin look')
+        this.udderSkin.addGui(skin.addFolder('udder (PR_Udder_B)'))
+        this.cowSkin.addGui(skin.addFolder('cow (CH_Cow_A)').close())
         const looks = parent.addFolder('plastic looks').close()
         for (const p of this.pieces) if (p.look) addPlasticLookGui(looks.addFolder(p.name).close(), p.look)
         addPostGui(parent, this.post)

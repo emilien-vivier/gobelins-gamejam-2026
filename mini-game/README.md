@@ -48,6 +48,10 @@ It draws like the game (`apps/game`): the plastic look and look files (`@gob/pla
 
 The GUI folder "udder bounce" switches between `PR_Udder_B` (rigged, the default) and `PR_Udder_A` (the first one). With the rigged one, the cow's own modelled udder is hidden (its triangles are left out of the cow's index) and the separate big teat too: the player milks the udder's own front right teat (`teat_F_R`). `src/milkedTeat.ts` reshapes that teat in its bind pose (longer, thinner, pinched under the ring), so its bone stays free for the bounce. The udder is placed so this teat hangs where the ring runs. Scale, turn (45° by default, so the milked teat faces the player), lift, teat width and ring size are in the same folder.
 
+## Skin look
+
+The rigged udder and the cow have the skin look of `@gob/plastic` (`SkinLook`, after no.merci-michel.com, Émilien 2026-12-16): flat pink udder (`#f2a7b4`), the cow keeps its painted spots; baked AO tinted red in the creases, soft coat, blue rim. GUI folder "skin look", one sub-folder each, with "skin look (off = plastic)" to compare with the plastic look. The first udder (`PR_Udder_A`) and the hand stay plastic.
+
 ## Studio background
 
 "pink studio background" (GUI folder "udder bounce", on by default) shows the milking pieces alone on the pink gradient of the Blender file: the cow, ground, shadow catcher, fence, house and bucket are hidden ("bucket on pink background" brings the bucket back). It has its own camera ("studio camera" sub-folder), close to the milked teat; "aim: udder / teat" slides it back towards the udder's centre. Without the bucket, nothing on screen shows how much milk is left to collect. The gradient (`src/studio.ts`) is drawn in screen space through `scene.backgroundNode`; its colours, centre and shape are in the "studio gradient" sub-folder. Off, the render is the farm scene as before.

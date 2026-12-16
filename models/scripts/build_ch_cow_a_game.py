@@ -16,8 +16,10 @@ shading (rules/blender-models.md section 12).
 The cow's material roles become one material M_Cow_A (section 12):
 - T_Cow_A_BaseColor (1024): the white coat with its painted spots, scaled into the
   bottom-left 7/8 of the texture, and one 128 px colour cell per other role along the top.
-- T_Cow_A_ORM and T_Cow_A_Coat (256): same layout; R occlusion (1), G roughness,
-  B metallic / R coat weight, G coat roughness.
+- T_Cow_A_Coat (256): same layout; R coat weight, G coat roughness.
+- T_Cow_A_ORM (512): the skin ORM baked by gob_skin_bake.py on a second UV map UVMap_Lightmap:
+  R ambient occlusion, G roughness, B metallic (from the same role values), exported as the
+  glTF occlusion and metallic-roughness texture.
 For review, each level exports <out_dir>/CH_Cow_A_<level>.glb and renders <out_dir>/<level>_*.png.
 """
 import bpy, bmesh, os, sys, math
@@ -199,6 +201,12 @@ def game_mesh(level):
 
 copies = {lv: game_mesh(lv) for lv in LEVELS}
 src.hide_render = True; src.hide_set(True)
+# Skin look: AO and roughness on a second UV map, in T_Cow_A_ORM (gob_skin_bake.py). The levels
+# share the material (and the source is hidden first: it overlaps them), so with several levels the texture is the last one's.
+exec(open(os.path.join(REPO, "models", "scripts", "gob_skin_bake.py")).read())
+SKIN_SIZE, SKIN_AO = 1024, 0.25   # px (character max: the mini-game shows it up close), AO ray length in metres (the cow is 2.4 m long)
+for ob in copies.values():
+    skin_bake(ob, LABEL, SRC_DIR, size=SKIN_SIZE, distance=SKIN_AO, rig=rig)
 
 def export(ob, path):
     for x in scene.objects: x.select_set(False)
