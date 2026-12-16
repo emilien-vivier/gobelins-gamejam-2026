@@ -155,8 +155,9 @@ function frame(now: number) {
         if (game.zones.some((z) => z.result === 'hit')) saveGame(game)
         newGame() // the cow is too stressed: log the game, start again straight away
     }
-    // The metal slide sound while a slide or a double's run down is played, pressed.
-    audio.slide((S.phase === 'play' || S.phase === 'tutorial') && S.zone.type !== 'click' && S.zone.stage === 1 && S.squeezed, S.vel)
+    // The slide sound whenever the hand is pressed and moves, whatever the zone (Émilien, 2026-12-16):
+    // its volume follows the hand's speed, so it fades out when the hand stops or lets go.
+    audio.slide((S.phase === 'play' || S.phase === 'tutorial') && S.squeezed, S.vel)
     // His hold sound while a hold point fills (its progress went up this frame).
     audio.hold(S.zone.held > prevHeld)
     prevHeld = S.zone.held
