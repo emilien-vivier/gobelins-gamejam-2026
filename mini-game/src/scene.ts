@@ -13,6 +13,7 @@ import presetFile from '@gob/post/game.post.json'
 import { UdderBounce } from './udder'
 import MilkedTeat from './milkedTeat'
 import StudioBackdrop from './studio'
+import { DifficultyBackdrops } from './backdrops'
 import RiggedHand from './riggedHand'
 import ZoneIcons, { type Point } from './zoneIcons'
 import { CFG } from './config'
@@ -56,6 +57,9 @@ export default class Scene {
     readonly camera = new THREE.PerspectiveCamera(35, 1, 0.1, 200)
     readonly udder = new UdderBounce()
     readonly studio = new StudioBackdrop()
+    /** Émilien's backgrounds by difficulty, over the studio gradient. */
+    readonly backdrops = new DifficultyBackdrops()
+    private readonly backgroundNode = this.backdrops.node(this.studio.node)
     post!: PostFx
 
     // Layout. World metres for the cow, design units (x rigScale) inside the rig.
@@ -308,7 +312,7 @@ export default class Scene {
         this.udderPiece.object.visible = this.udderModel === 'PR_Udder_A'
         this.udderRigged.object.visible = this.udderModel === 'PR_Udder_B'
         for (const o of this.scenery) o.visible = !this.studioBackground
-        this.scene.backgroundNode = this.studioBackground ? this.studio.node : null
+        this.scene.backgroundNode = this.studioBackground ? this.backgroundNode : null
         const hide = this.hideCowUdder && this.udderModel === 'PR_Udder_B'
         for (const c of this.cowUdder) c.mesh.geometry.setIndex(hide ? c.without : c.full)
     }
@@ -371,6 +375,7 @@ export default class Scene {
     }
 
     update(S: State, dt: number, events: GameEvent[]) {
+        this.backdrops.update(S.phase === 'tutorial' ? 0 : S.diff, dt)
         for (const e of events) {
             if (e.type === 'zoneMiss' || e.type === 'zoneDirty') this.icons.fail()
             if (e.type === 'zoneHit') { this.udder.kick(e.perfect ? this.udder.perfectKick : this.udder.hitKick); this.punch = Math.max(this.punch, e.perfect ? 0.8 : 0.5) }
@@ -556,6 +561,7 @@ export default class Scene {
         u.add(this, 'studioBackground').name('pink studio background').onChange(() => this.layout())
         u.add(this, 'studioBucket').name('bucket on pink background').onChange(() => this.layout())
         this.studio.addGui(u)
+        this.backdrops.addGui(u)
         const studioCam = u.addFolder('studio camera').close()
         studioCam.add(this.studioCam, 'angle', -90, 90, 0.5); studioCam.add(this.studioCam, 'rise', -30, 60, 0.5)
         studioCam.add(this.studioCam, 'onTeat', 0, 1, 0.01).name('aim: udder / teat')
