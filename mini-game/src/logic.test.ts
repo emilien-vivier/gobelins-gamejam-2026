@@ -383,3 +383,43 @@ describe('tutorial', () => {
         expect(seen.filter((e) => e === 'tutorialDone')).toHaveLength(1)
     })
 })
+
+describe('end of a mode (big hold, then title card)', () => {
+    it('once the difficulty reaches the next mode, the next zone is a big hold in the middle', () => {
+        const S = playing()
+        S.elapsed = 40 // level 2: past mediumAt (1.5)
+        S.pos = 0.5
+        expect(run(S, 10, 0.5, 1)).toEqual(['zoneHit'])
+        expect(S.zone.big).toBe(true)
+        expect(S.zone.first).toBe('hold')
+        expect(S.zone.center).toBe(0.5)
+        expect(S.zone.duration).toBe(3) // modes.bigDuration
+    })
+    it('held 1.5 s, it ends the mode: title card, time waits, then play goes on in the next mode', () => {
+        const S = playing()
+        S.elapsed = 40
+        S.pos = 0.5
+        run(S, 10, 0.5, 1)
+        run(S, 10, 0.5, 0) // let go, then a new press inside to start the hold
+        const ev = run(S, 100, 0.5, 1) // 1.67 s pressed
+        expect(ev).toContain('modeUp')
+        expect(S.mode).toBe(1)
+        expect(S.phase).toBe('title')
+        const elapsed = S.elapsed
+        run(S, 120, 0.5, 0) // 2 s of title card
+        expect(S.elapsed).toBe(elapsed)
+        run(S, 60, 0.5, 0) // past modes.titleTime (2.8 s)
+        expect(S.phase).toBe('play')
+        expect(S.zone.big).toBe(false)
+    })
+    it('missed, it costs no stress and the next mode still comes', () => {
+        const S = playing()
+        S.elapsed = 40
+        S.pos = 0.5
+        run(S, 10, 0.5, 1)
+        run(S, 200, 0.9, 0) // away from it for 3.3 s
+        expect(S.stress).toBe(0)
+        expect(S.mode).toBe(1)
+        expect(S.phase).toBe('title')
+    })
+})

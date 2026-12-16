@@ -47,7 +47,7 @@ export class Hud {
             }
         }
         this.flyers.update(dt, S.score)
-        this.stress.update(dt, S.phase === 'play' ? S.stress / CFG.stress.limit : 0)
+        this.stress.update(dt, S.phase === 'play' || S.phase === 'title' ? S.stress / CFG.stress.limit : 0)
 
         // short messages (a failure's reason, the tutorial's TRY AGAIN / WELL DONE)
         e.floats.innerHTML = S.floats

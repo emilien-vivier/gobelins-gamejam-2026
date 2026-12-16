@@ -4,9 +4,9 @@ import type { Node } from 'three/webgpu'
 import type GUI from 'lil-gui'
 
 /**
- * Émilien's backgrounds by difficulty (2026-12-16): easy (cow spots), medium (hearts), hard
- * (flames), "La laitière" (the milkmaid, magenta). No tiers on screen: the background just
- * crossfades to the next one as the difficulty grows, with no text. Drawn behind the 3D scene in
+ * Émilien's backgrounds by mode (2026-12-16): easy (cow spots), medium (hearts), hard
+ * (flames), "La laitière" (the milkmaid, magenta). The background crossfades to the next mode's
+ * when a mode ends (logic.ts: modes, CFG.modes). Drawn behind the 3D scene in
  * screen space, cropped to fill the window ("cover"). Files: public/backgrounds/ (his images,
  * their blurred white rims cropped off).
  */
@@ -18,21 +18,8 @@ export const BACKDROPS = [
 ] as const
 const IMAGE_ASPECT = 1536 / 1064
 
-/**
- * Which background a difficulty shows: 0 easy, 1 medium, 2 hard, 3 milkmaid. `at` are the
- * difficulty levels where each next one starts (Claude's values, to confirm: about when the
- * harder moves arrive, 0:30, 1:00, 1:30 with one level per 20 s). Pure, for tests.
- */
-export function backdropIndex(diff: number, at: { medium: number; hard: number; milkmaid: number }): number {
-    if (diff >= at.milkmaid) return 3
-    if (diff >= at.hard) return 2
-    if (diff >= at.medium) return 1
-    return 0
-}
-
 export class DifficultyBackdrops {
     on = true // off: the plain pink studio gradient
-    at = { medium: 1.5, hard: 3, milkmaid: 4.5 } // difficulty levels
     fade = 2.5 // seconds of crossfade from one background to the next
     force = 'auto' // or one of BACKDROPS' names, to look at one (debug)
 
@@ -40,7 +27,10 @@ export class DifficultyBackdrops {
     // One fixed texture node per image and a weight each: swapping a texture node's texture at run
     // time did not reliably show the new one in the WebGPU renderer, so nothing is swapped.
     private weights = BACKDROPS.map((_, i) => uniform(i === 0 ? 1 : 0))
-    private u = { images: uniform(1), screenAspect: uniform(1) }
+    private u = { images: uniform(1), screenAspect: uniform(1), titleAlpha: uniform(0), titleRect: uniform(new THREE.Vector4(0, 0, 1, 1)) }
+    /** The title card's back layer (Émilien's SVG drawn into a canvas): behind the udder, over the background. */
+    readonly titleCanvas = Object.assign(document.createElement('canvas'), { width: 2048, height: 768 })
+    private titleTexture = Object.assign(new THREE.CanvasTexture(this.titleCanvas), { flipY: false, colorSpace: THREE.SRGBColorSpace })
     private from = 0
     private to = 0
     private progress = 1
@@ -63,15 +53,28 @@ export class DifficultyBackdrops {
         const uv = screenUV.sub(0.5).mul(scale).add(0.5)
         let images = texture(this.textures[0]).sample(uv).rgb.mul(this.weights[0])
         for (let i = 1; i < this.textures.length; i++) images = images.add(texture(this.textures[i]).sample(uv).rgb.mul(this.weights[i]))
-        return mix(fallback, images, this.u.images)
+        const back = mix(fallback, images, this.u.images)
+        // The title's back layer, in its rectangle of the screen (x, y, width, height in screen UV).
+        const rect = this.u.titleRect, tuv = screenUV.sub(rect.xy).div(rect.zw)
+        const title = texture(this.titleTexture).sample(tuv)
+        const inside = tuv.x.greaterThanEqual(0).and(tuv.x.lessThanEqual(1)).and(tuv.y.greaterThanEqual(0)).and(tuv.y.lessThanEqual(1))
+        const a = title.a.mul(this.u.titleAlpha).mul(inside.select(float(1), float(0)))
+        return mix(back, title.rgb, a)
     }
 
-    /** Each frame: aim at the difficulty's background and crossfade to it. */
-    update(diff: number, dt: number) {
+    /** The title's back layer: where it is on screen (pixels) and how visible; call after drawing into titleCanvas. */
+    setTitle(rect: { x: number; y: number; w: number; h: number }, alpha: number, redrawn = false) {
+        this.u.titleRect.value.set(rect.x / innerWidth, rect.y / innerHeight, rect.w / innerWidth, rect.h / innerHeight)
+        this.u.titleAlpha.value = alpha
+        if (redrawn) this.titleTexture.needsUpdate = true
+    }
+
+    /** Each frame: aim at the mode's background and crossfade to it. */
+    update(mode: number, dt: number) {
         this.u.images.value = this.on ? 1 : 0
         this.u.screenAspect.value = innerWidth / innerHeight
         const forced = BACKDROPS.findIndex((b) => b.name === this.force)
-        const target = forced >= 0 ? forced : backdropIndex(diff, this.at)
+        const target = forced >= 0 ? forced : Math.max(0, Math.min(BACKDROPS.length - 1, mode))
         if (this.progress >= 1 && target !== this.to) {
             this.from = this.to
             this.to = target
@@ -91,9 +94,6 @@ export class DifficultyBackdrops {
         const f = parent.addFolder('difficulty backgrounds').close()
         f.add(this, 'on').name('backgrounds by difficulty')
         f.add(this, 'force', ['auto', ...BACKDROPS.map((b) => b.name)]).name('show')
-        f.add(this.at, 'medium', 0, 20, 0.1).name('medium from level')
-        f.add(this.at, 'hard', 0, 20, 0.1).name('hard from level')
-        f.add(this.at, 'milkmaid', 0, 20, 0.1).name('milkmaid from level')
         f.add(this, 'fade', 0, 10, 0.1).name('crossfade (s)')
     }
 }

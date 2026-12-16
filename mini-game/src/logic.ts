@@ -5,7 +5,7 @@ import { CFG } from './config'
 
 // Endless (Émilien, 2026-12-15): no rounds and no round timer, play as long as you can. A missed or
 // failed zone costs a life; the game is over when none is left.
-export type Phase = 'idle' | 'tutorial' | 'intro' | 'play' | 'over'
+export type Phase = 'idle' | 'tutorial' | 'intro' | 'play' | 'title' | 'over' // title: a mode's title card, the game waits
 
 /**
  * click: bring the ring in, then press. Pressing is only ever needed inside a zone. slide: press at `center`, stay pressed down to `end`, let go there.
@@ -31,6 +31,7 @@ export type GameEvent =
     | { type: 'stressUp'; stress: number }
     | { type: 'lose' } // no life left: game over
     | { type: 'tutorialDone' } // every variant was shown and done once
+    | { type: 'modeUp'; mode: number } // a mode ended (its big hold): the next one's title card starts
 
 export interface ZoneSpec {
     type: ZoneType
@@ -48,6 +49,7 @@ export interface Zone extends ZoneSpec {
     duration: number
     left: number
     held: number // seconds pressed in the hold point to reach now
+    big?: boolean // the big hold that ends a mode
 }
 
 export interface Float {
@@ -61,6 +63,7 @@ export interface State {
     t: number
     level: number // whole difficulty level, for the logs
     diff: number // difficulty, rising smoothly with the time survived
+    mode: number // 0 easy, 1 medium, 2 hard, 3 "La laitière" (Émilien's modes, with their backgrounds)
     elapsed: number // seconds survived in this game
     score: number
     best: number
@@ -92,7 +95,7 @@ const rnd = (rng: Rng, a: number, b: number) => a + rng() * (b - a)
 
 export function createState(): State {
     return {
-        phase: 'idle', t: 0, level: 0, diff: 0, elapsed: 0, score: 0, best: 0, bestTime: 0,
+        phase: 'idle', t: 0, level: 0, diff: 0, mode: 0, elapsed: 0, score: 0, best: 0, bestTime: 0,
         milk: 0, stress: 0, shake: 0, flow: 0, jet: 0, combo: 0,
         squeezed: false, floats: [], tutorial: 0,
         zone: { type: 'click', center: 0.7, end: 0.7, stage: 0, prev: 0, next: { type: 'click', center: 0.3, end: 0.3 }, half: 0.1, duration: 1.2, left: 1.2, held: 0, first: 'click', second: 'click' },
@@ -191,13 +194,23 @@ export const zoneAim = (Z: Zone) => (Z.stage === 1 ? Z.end : Z.center)
 
 function setZone(S: State, extra: number) {
     const z = CFG.zone, Z = S.zone
-    Z.half = Math.max(z.halfMin, z.halfBase - z.halfPerLevel * S.diff)
+    Z.half = Math.max(z.halfMin, z.halfBase - z.halfPerLevel * S.diff) * (Z.big ? CFG.modes.bigHalf : 1)
     // The time limit is only to reach the first point: after it, the slide goes at the player's pace (Émilien).
     Z.duration = Math.max(z.durMin, z.durBase + z.durPerDistance * Math.abs(Z.center - Z.prev) - z.durPerLevel * S.diff) + extra
     Z.stage = 0
     Z.held = 0
+    if (Z.big) Z.duration = CFG.modes.bigDuration
     Z.left = Z.duration
 }
+
+/** The mode a difficulty belongs to (Émilien's four modes). Pure, for tests. */
+export function modeFor(diff: number): number {
+    const m = CFG.modes
+    return diff >= m.milkmaidAt ? 3 : diff >= m.hardAt ? 2 : diff >= m.mediumAt ? 1 : 0
+}
+
+/** Seconds to hold the hold point to reach now. */
+export const holdTimeOf = (Z: Zone) => (Z.big ? CFG.modes.bigHoldTime : CFG.zoneTypes.holdPointTime)
 
 function initZones(S: State, rng: Rng) {
     S.zone.prev = 0
@@ -208,6 +221,13 @@ function initZones(S: State, rng: Rng) {
 
 function advanceZone(S: State, rng: Rng) {
     S.zone.prev = S.zone.type === 'click' ? S.zone.center : S.zone.end
+    // The mode is over: a big hold in the middle of the teat ends it; the planned zone comes after.
+    if (S.phase === 'play' && modeFor(S.diff) > S.mode && !S.zone.big) {
+        Object.assign(S.zone, { type: 'click', center: 0.5, end: 0.5, first: 'hold', second: 'click', big: true })
+        setZone(S, 0)
+        return
+    }
+    S.zone.big = false
     Object.assign(S.zone, plainPoints, S.zone.next)
     S.zone.next = pickZone(S.zone.type === 'click' ? S.zone.center : S.zone.end, rng, S.elapsed)
     setZone(S, 0)
@@ -215,8 +235,9 @@ function advanceZone(S: State, rng: Rng) {
 
 /** One given zone on its own, with fresh milk, combo and timer: for the storybook page. */
 export function practiceZone(S: State, spec: ZoneSpec) {
-    Object.assign(S, { phase: 'play', milk: 0, combo: 0, stress: 0, jet: 0, level: 0, diff: 0 })
+    Object.assign(S, { phase: 'play', milk: 0, combo: 0, stress: 0, jet: 0, level: 0, diff: 0, mode: 0 })
     S.zone.prev = 0
+    S.zone.big = false
     Object.assign(S.zone, plainPoints, spec)
     setZone(S, 0)
 }
@@ -248,7 +269,7 @@ function updateZone(S: State, wasSqueezed: boolean, ev: GameEvent[], dt: number)
             // The hold at the end of a run down is reached still pressed: no new press.
             if (S.squeezed && inside && (Z.held > 0 || pressedIn || slidIn)) Z.held += dt
             else Z.held = Math.max(0, Z.held - dt * T.holdPointDrain)
-            reached = Z.held >= T.holdPointTime
+            reached = Z.held >= holdTimeOf(Z)
         }
         if (!reached) return null
         if (Z.type === 'click' || Z.stage === 1) return 'done'
@@ -276,7 +297,8 @@ export const TUTORIAL: { name: string; spec: ZoneSpec }[] = [
 ]
 
 export function startTutorial(S: State) {
-    Object.assign(S, { phase: 'tutorial', tutorial: 0, milk: 0, combo: 0, stress: 0, jet: 0, level: 0, diff: 0, elapsed: 0, score: 0 })
+    Object.assign(S, { phase: 'tutorial', tutorial: 0, milk: 0, combo: 0, stress: 0, jet: 0, level: 0, diff: 0, mode: 0, elapsed: 0, score: 0 })
+    S.zone.big = false
     S.floats.length = 0
     tutorialZone(S)
 }
@@ -291,9 +313,10 @@ function tutorialZone(S: State) {
 export function resetGame(S: State, rng: Rng = Math.random): GameEvent[] {
     const ev: GameEvent[] = []
     Object.assign(S, {
-        level: 0, diff: 0, elapsed: 0, score: 0, stress: 0, milk: 0, flow: 0, jet: 0,
+        level: 0, diff: 0, mode: 0, elapsed: 0, score: 0, stress: 0, milk: 0, flow: 0, jet: 0,
         phase: 'intro', t: 0, combo: 0,
     })
+    S.zone.big = false
     S.floats.length = 0
     initZones(S, rng)
     ev.push({ type: 'start' })
@@ -347,6 +370,13 @@ export function update(S: State, c: Controls, dt: number, rng: Rng = Math.random
 
     if (S.phase === 'intro') {
         if (S.t > CFG.endless.introTime) { S.phase = 'play'; S.t = 0 }
+    } else if (S.phase === 'title') {
+        // The title card: time, difficulty and stress wait; then the zone planned before the big hold.
+        if (S.t > CFG.modes.titleTime) {
+            S.phase = 'play'
+            S.t = 0
+            advanceZone(S, rng)
+        }
     } else if (S.phase === 'tutorial') {
         // No timer or life here: only the gesture counts, as many tries as needed.
         const result = updateZone(S, wasSqueezed, ev, dt)
@@ -383,7 +413,22 @@ export function update(S: State, c: Controls, dt: number, rng: Rng = Math.random
         // (only the hold counts) and once the first point is done (the slide goes at the player's pace).
         if (Zo.held === 0 && Zo.stage === 0) Zo.left -= dt
         const result = updateZone(S, wasSqueezed, ev, dt)
-        if (result === 'failed') {
+        if (Zo.big && (result || Zo.left <= 0)) {
+            // The big hold that ends a mode: done, it pays like a bigger zone; missed, it costs no stress
+            // and keeps the combo (Claude's choice, to confirm). Either way the next mode's title comes.
+            if (result === 'done') {
+                S.milk += (Z.okMilk + Z.perfectBonus) * mult * CFG.modes.bigReward
+                S.combo++
+                const score = Math.round(S.milk * CFG.endless.pointsPerMilk)
+                ev.push({ type: 'zoneHit', perfect: true, combo: S.combo, points: score - S.score, at: zoneAim(Zo) })
+                S.score = score
+                S.jet = M.jetTime
+            } else ev.push({ type: 'zoneMiss', lostCombo: false })
+            S.mode = Math.min(3, S.mode + 1)
+            ev.push({ type: 'modeUp', mode: S.mode })
+            S.phase = 'title'
+            S.t = 0
+        } else if (result === 'failed') {
             ev.push({ type: 'zoneDirty', lostCombo: S.combo > 0 })
             S.combo = 0
             addFloat(S, pointKind(Zo) === 'hold' ? 'HOLD UNTIL FULL' : 'LET GO AT THE END', false)

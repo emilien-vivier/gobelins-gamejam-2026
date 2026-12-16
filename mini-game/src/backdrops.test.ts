@@ -1,14 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { backdropIndex } from './backdrops'
+import { modeFor } from './logic'
 
-describe('difficulty backgrounds', () => {
-    const at = { medium: 1.5, hard: 3, milkmaid: 4.5 }
-    it('easy, then medium, hard and the milkmaid as the difficulty grows', () => {
-        expect(backdropIndex(0, at)).toBe(0)
-        expect(backdropIndex(1.49, at)).toBe(0)
-        expect(backdropIndex(1.5, at)).toBe(1)
-        expect(backdropIndex(3.2, at)).toBe(2)
-        expect(backdropIndex(4.5, at)).toBe(3)
-        expect(backdropIndex(20, at)).toBe(3)
+describe('modes (and their backgrounds)', () => {
+    it('easy, then medium, hard and the milkmaid as the difficulty grows (levels 1.5, 3, 4.5)', () => {
+        expect(modeFor(0)).toBe(0)
+        expect(modeFor(1.49)).toBe(0)
+        expect(modeFor(1.5)).toBe(1)
+        expect(modeFor(3.2)).toBe(2)
+        expect(modeFor(4.5)).toBe(3)
+        expect(modeFor(20)).toBe(3)
     })
 })

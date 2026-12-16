@@ -5,6 +5,7 @@ import { CFG } from './config'
 import { Hud } from './hud'
 import { Input } from './input'
 import { JUICY } from './juicy'
+import { TITLE_LOOK, TitleCards } from './titles'
 import { createState, resetGame, startTutorial, update, type GameEvent } from './logic'
 import Scene from './scene'
 
@@ -12,6 +13,8 @@ const canvas = document.getElementById('c') as HTMLCanvasElement
 const scene = new Scene(canvas)
 const audio = new Audio()
 const hud = new Hud()
+// Émilien's title cards between modes: back layer behind the udder, front layer in the HUD.
+const titles = new TitleCards(scene.backdrops, document.getElementById('juicy') as HTMLElement)
 const S = createState()
 const log = new GameLog('player')
 let wasFlowing = false // milk coming out last frame, for the squirt
@@ -57,6 +60,7 @@ const input = new Input(canvas, () => scene.tubeScreenRange(), () => {
 function newGame() {
     const ev = resetGame(S)
     hud.reset()
+    titles.reset()
     log.record(S, ev)
     for (const e of ev) audio.play(e)
 }
@@ -95,6 +99,7 @@ audioGui.add(audio.metal, 'volume', 0, 1, 0.01).name('press & slide volume')
 audioGui.add(audio.metal, 'mute').name('mute press & slide')
 audioGui.add(audio.metal, 'slideSpeedFull', 0.2, 5, 0.05).name('slide: full sound at speed')
 bind(gui.addFolder('juicy (looks)').close(), JUICY)
+bind(gui.addFolder('title cards (looks)').close(), TITLE_LOOK)
 const logs = gui.addFolder('game logs').close()
 logs.add(who, 'name').name('player (for the logs)').onFinishChange((v: string) => {
     localStorage.setItem('mini-game-player', v)
@@ -150,6 +155,8 @@ function frame(now: number) {
     const tutorial = S.phase === 'tutorial'
     const events: GameEvent[] = update(S, input.sample(), dt)
     for (const e of events) audio.play(e)
+    for (const e of events) if (e.type === 'modeUp') titles.show(e.mode)
+    titles.update(dt)
     if (tutorial) {
         // The tutorial is never logged; once every move is done, the first game starts.
         if (events.some((e) => e.type === 'tutorialDone')) {
@@ -178,7 +185,7 @@ function frame(now: number) {
     requestAnimationFrame(frame)
 }
 
-if (import.meta.env.DEV) Object.assign(window, { __mg: { scene, S, audio } })
+if (import.meta.env.DEV) Object.assign(window, { __mg: { scene, S, audio, titles } })
 
 void scene.init().then(() => {
     scene.addGui(gui)

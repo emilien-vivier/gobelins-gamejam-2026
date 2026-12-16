@@ -19,7 +19,7 @@ import type { PlasticScene } from '@gob/plastic/types'
 import RiggedHand from './riggedHand'
 import ZoneIcons, { type Point } from './zoneIcons'
 import { CFG } from './config'
-import { bucketFill, zoneAim, type GameEvent, type State } from './logic'
+import { bucketFill, holdTimeOf, zoneAim, type GameEvent, type State } from './logic'
 
 // The .glb stay in models/production/ (their single home), as in the game.
 import cowUrl from '../../models/production/characters/CH_Cow_A.glb?url'
@@ -414,7 +414,7 @@ export default class Scene {
     }
 
     update(S: State, dt: number, events: GameEvent[]) {
-        this.backdrops.update(S.phase === 'tutorial' ? 0 : S.diff, dt)
+        this.backdrops.update(S.phase === 'tutorial' ? 0 : S.mode, dt)
         this.updateMood()
         for (const e of events) {
             if (e.type === 'zoneMiss' || e.type === 'zoneDirty') this.icons.fail()
@@ -523,7 +523,7 @@ export default class Scene {
                 kind: Z.type, at, radius, to: linked ? this.onTeat(Z.end) : undefined, stage: Z.stage,
                 // No time limit after the first point: the dot stops growing (Émilien).
                 fill: Z.stage === 1 ? 0 : 1 - frac, inside: Math.abs(S.pos - zoneAim(Z)) < Z.half,
-                first: Z.first, second: Z.second, held: Z.held / CFG.zoneTypes.holdPointTime,
+                first: Z.first, second: Z.second, held: Z.held / holdTimeOf(Z),
             },
             // The next zone would read as a third point next to a slide or a double.
             linked ? null : { at: this.onTeat(Z.next.center), radius: this.iconRadius(Z.next.center, Z.half) },
