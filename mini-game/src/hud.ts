@@ -1,10 +1,9 @@
 import { CFG } from './config'
-import { comboMultiplier, endHalf, pointKind, TUTORIAL, type State } from './logic'
+import { endHalf, pointKind, TUTORIAL, type GameEvent, type State } from './logic'
+import { JUICY, PointsFlyers, StressFrame } from './juicy'
 import type Scene from './scene'
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
-/** Seconds as m:ss. */
-const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 
 /** What to do now, next to the target zone. */
 export function zoneLabel(S: State): [string, string] {
@@ -24,27 +23,32 @@ export function zoneLabel(S: State): [string, string] {
     return ['● PRESS', press]
 }
 
-// DOM overlay: counters, the zone's label and floating messages. No title or end screen (Émilien,
-// 2026-12-15): a game starts at once and starts again when the last life is lost. Nothing here takes clicks.
+// DOM overlay: the score (top left), the juicy +N and combos, the stress frame, the zone's label and
+// short messages. No title or end screen (Émilien, 2026-12-15), and none of the earlier counters
+// (time, lives, nervous cow bar, last game line: removed, Émilien 2026-12-16). Nothing here takes clicks.
 export class Hud {
     private el = {
-        time: $('time'), score: $('score'), lives: $('lives'), combo: $('combo'),
-        agit: $('agitFill'), last: $('last'), tutorial: $('tutorial'), label: $('zoneLabel'), floats: $('floats'),
-        msg: $('msg'),
+        tutorial: $('tutorial'), label: $('zoneLabel'), floats: $('floats'),
     }
-    /** One discrete line about the last game (score, time, where its log went), instead of an end screen. */
-    lastGame = ''
+    private flyers = new PointsFlyers($('juicy'), $('score'))
+    private stress = new StressFrame($('stress'))
 
-    update(S: State, scene: Scene) {
+    /** A new game: nothing left flying, the score back to 0. */
+    reset() {
+        this.flyers.reset()
+    }
+
+    update(S: State, scene: Scene, events: GameEvent[], dt: number) {
         const e = this.el
-        // Only the time survived: no tier or level shown, the difficulty just rises (Émilien).
-        e.time.textContent = clock(S.elapsed)
-        e.score.textContent = 'SCORE ' + S.score
-        e.lives.textContent = '♥'.repeat(Math.max(0, S.lives)) + '♡'.repeat(Math.max(0, CFG.endless.lives - S.lives))
-        e.combo.textContent = 'COMBO ' + S.combo + '  ×' + comboMultiplier(S.combo).toFixed(2)
-        e.combo.style.color = S.combo > 0 ? '#2b9a5b' : '#6b6a73'
-        e.agit.style.width = Math.max(7, 100 * Math.min(1, S.agit)) + '%'
-        e.agit.style.background = S.agit > 0.7 ? '#ff5a4f' : '#f2a7b4'
+        for (const ev of events) {
+            if (ev.type === 'zoneHit' && ev.points > 0) {
+                const p = scene.pointScreen(ev.at)
+                this.flyers.add(ev.points, p.x, p.y)
+                if (ev.combo >= JUICY.comboFrom) this.flyers.combo(ev.combo, p.x, p.y)
+            }
+        }
+        this.flyers.update(dt, S.score)
+        this.stress.update(dt, S.phase === 'play' ? S.stress / CFG.stress.limit : 0)
 
         // label of the target box
         const showZone = S.phase === 'play' || S.phase === 'intro' || S.phase === 'tutorial'
@@ -57,13 +61,11 @@ export class Hud {
             e.label.style.color = color
         }
 
-        // floating messages
+        // short messages (a failure's reason, the tutorial's TRY AGAIN / WELL DONE)
         e.floats.innerHTML = S.floats
             .map((f) => `<div style="opacity:${Math.min(1, f.life * 2)};color:${f.good ? '#2b9a5b' : '#ff5a4f'};transform:translateY(${-(0.9 - f.life) * 60}px)">${f.text}</div>`)
             .join('')
-        e.msg.textContent = S.msgLife > 0 && S.phase === 'play' ? S.msg : ''
 
-        e.last.textContent = this.lastGame
         // The tutorial's step, at the top: what this move is called, and how many are left.
         const step = TUTORIAL[S.tutorial]
         e.tutorial.hidden = S.phase !== 'tutorial' || !step

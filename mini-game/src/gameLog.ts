@@ -5,7 +5,7 @@ import type { GameEvent, PointKind, State, ZoneType } from './logic'
 // Pure: fed the state and the events after each update, no DOM. The game page and the bot
 // simulation (sim/run.ts) write the same format, one game per JSON line.
 
-export const LOG_VERSION = 2 // 2: no hoof any more (no `hoof` per zone, no `kicks`)
+export const LOG_VERSION = 3 // 2: no hoofs (no `hoof`, `kicks`); 3: the cow's stress replaces the lives (`stressAfter`, `stressMax`)
 
 export type ZoneResult = 'hit' | 'miss' | 'fail' // miss: its time ran out; fail: let go too early
 
@@ -21,7 +21,7 @@ export interface ZoneEntry {
     took: number // seconds from appearing to its result
     result: ZoneResult
     perfect: boolean
-    livesAfter: number
+    stressAfter: number // the cow's stress after this zone
     comboBefore: number
 }
 
@@ -34,6 +34,7 @@ export interface GameRecord {
     seed?: number
     survived: number // seconds
     level: number // level reached
+    stressMax: number // the cow's highest stress in the game (past CFG.stress.limit: lost)
     score: number
     milk: number
     zones: ZoneEntry[]
@@ -41,7 +42,7 @@ export interface GameRecord {
     configChanged?: boolean // the values changed during the game (debug panel): not comparable
 }
 
-interface Open { entry: Omit<ZoneEntry, 'took' | 'result' | 'perfect' | 'livesAfter' | 'comboBefore'>; start: number; combo: number }
+interface Open { entry: Omit<ZoneEntry, 'took' | 'result' | 'perfect' | 'stressAfter' | 'comboBefore'>; start: number; combo: number }
 
 export class GameLog {
     private zones: ZoneEntry[] = []
@@ -79,7 +80,7 @@ export class GameLog {
         return {
             version: LOG_VERSION, source: this.source, bot: this.bot, player: this.player, date: new Date().toISOString(), seed: this.seed,
             configChanged: JSON.stringify(CFG) !== this.configAtStart,
-            survived: round(S.elapsed), level: S.level, score: S.score, milk: round(S.milk),
+            survived: round(S.elapsed), level: S.level, stressMax: round(Math.max(S.stress, ...this.zones.map((z) => z.stressAfter), 0)), score: S.score, milk: round(S.milk),
             zones: this.zones, config: structuredClone(CFG),
         }
     }
@@ -100,7 +101,7 @@ export class GameLog {
         const o = this.open
         if (!o) return
         const firstAt = o.entry.firstAt === null ? null : round(o.entry.firstAt)
-        this.zones.push({ ...o.entry, firstAt, took: round(S.elapsed - o.start), result, perfect, livesAfter: S.lives, comboBefore: o.combo })
+        this.zones.push({ ...o.entry, firstAt, took: round(S.elapsed - o.start), result, perfect, stressAfter: round(S.stress), comboBefore: o.combo })
         this.open = null
     }
 }

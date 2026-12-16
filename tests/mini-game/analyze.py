@@ -3,7 +3,7 @@
 
 Reads the game logs (one game per JSON line, written by the game page in dev and by the bot
 simulation), and prints, per group of games (the player, each bot skill):
-survival time and level reached, why lives were lost, success per zone variant and per level,
+survival time and level reached, what was missed (each miss stresses the cow; lives before log version 3), success per zone variant and per level,
 the time it takes to reach a zone against its time limit, and tuning suggestions.
 
     pnpm analyze:mini-game                       # every log in tests/mini-game/logs/
@@ -118,7 +118,7 @@ def report(games: list[dict], target: float, cleaning: str = "") -> str:
     for k in names:
         gs = groups[k]
         t = [g["survived"] for g in gs]
-        capped = sum(1 for g in gs if g["zones"] and g["zones"][-1]["livesAfter"] > 0)
+        capped = sum(1 for g in gs if g["zones"] and still_alive(g))
         rows.append([k, len(gs), clock(q(t, 0.25)), clock(statistics.median(t)), clock(q(t, 0.75)), clock(max(t)),
                      statistics.median(g["level"] for g in gs) + 1, max(g["level"] for g in gs) + 1,
                      round(statistics.median(g["score"] for g in gs)), capped])
@@ -127,8 +127,8 @@ def report(games: list[dict], target: float, cleaning: str = "") -> str:
     marks = [30, 60, 120, 180, 300]
     w(table(["group"] + [clock(m) for m in marks], [[k] + [pct(sum(1 for g in groups[k] if g["survived"] >= m), len(groups[k])) for m in marks] for k in names]))
 
-    # 2. Lives lost
-    w("\n## Why lives were lost\n")
+    # 2. Misses (each one stresses the cow; before log version 3, each cost a life)
+    w("\n## What was missed\n")
     rows = []
     for k in names:
         c = Counter()
@@ -140,7 +140,7 @@ def report(games: list[dict], target: float, cleaning: str = "") -> str:
                     c["fail (let go too early)"] += 1
         n = sum(c.values())
         rows.append([k, n, pct(c["miss (too slow)"], n), pct(c["fail (let go too early)"], n)])
-    w(table(["group", "lives lost", "miss (too slow)", "fail (let go)"], rows))
+    w(table(["group", "zones missed", "miss (too slow)", "fail (let go)"], rows))
 
     # 3. Variants
     w("\n## Success per zone variant\n")
@@ -177,6 +177,14 @@ def report(games: list[dict], target: float, cleaning: str = "") -> str:
     w("\n".join(f"- {s}" for s in suggest(groups[ref], by_level, target, ref)) or "- Nothing stands out.")
     w("")
     return "\n".join(out)
+
+
+def still_alive(g: dict) -> bool:
+    """The game was stopped (bot time cap), not lost: lives left (log v1-2) or the cow under its stress limit (v3)."""
+    z = g["zones"][-1]
+    if "livesAfter" in z:
+        return z["livesAfter"] > 0
+    return z.get("stressAfter", 0) <= g["config"].get("stress", {}).get("limit", 60)
 
 
 def suggest(gs: list[dict], by_level: dict[int, list[dict]], target: float, ref: str) -> list[str]:

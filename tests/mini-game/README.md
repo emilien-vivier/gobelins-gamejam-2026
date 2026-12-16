@@ -1,6 +1,6 @@
 # Mini-game balance runs (rule T2)
 
-`analyze.py` reads the logs of endless mini-game games and prints a balance report: survival time and level reached, why lives were lost (too slow, let go too early), success per zone variant and per level, the time used to reach a zone against its limit, and tuning suggestions (heuristics to check in a game).
+`analyze.py` reads the logs of endless mini-game games and prints a balance report: survival time and level reached, what was missed (too slow, let go too early; each miss stresses the cow), success per zone variant and per level, the time used to reach a zone against its limit, and tuning suggestions (heuristics to check in a game).
 
 ```bash
 pnpm analyze:mini-game                 # every log in tests/mini-game/logs/
@@ -23,7 +23,7 @@ python3 tests/mini-game/tune.py --target novice=45,average=120 --out tuning.md
 ```
 
 - `calibrate.py` estimates each player's profile from their logs (games with no zone done are left out): reaction time and hand speed (a line through time to reach a click point against distance), aim error (clicks missed), slips during a slide, and letting go on arriving at an end hold (zones a hoof disturbed in logs from before 2026-12-15 are left out). It writes `profiles.json`, which the bot simulation reads. With few games the numbers are rough: replay the calibration as logs accumulate.
-- `tune.py` is the "simulate, measure, adjust" loop: one setting at a time (zone time, its decrease per level, level length, how often a new move comes in, variant weights and their growth) it plays bot games, measures the median survival per profile and the level 1 success rate, and keeps the values closest to the targets (default novice 45 s, average 2 min, Claude's guess; level 1 success 80% for the calibrated profile). It never edits `config.ts`: it prints a before/after table.
+- `tune.py` is the "simulate, measure, adjust" loop: one setting at a time (zone time, its decrease per level, level length, how often a new move comes in, stress per miss and how fast the cow calms down, variant weights and their growth) it plays bot games, measures the median survival per profile and the level 1 success rate, and keeps the values closest to the targets (default novice 45 s, average 2 min, Claude's guess; level 1 success 80% for the calibrated profile). It never edits `config.ts`: it prints a before/after table.
 
 ## Cleaning and players
 
@@ -34,7 +34,7 @@ Every script first cleans the logs (`sanitize.py`, also runs alone): it leaves o
 - **Player games:** in dev (`pnpm start:mini-game`), every finished game is appended to `logs/player-YYYY-MM-DD.jsonl` by the dev server. Games where no zone was done (nobody playing, since the game restarts on its own) are not saved. A production build keeps the last 50 games in the browser; the debug GUI folder "game logs" downloads them as a `.jsonl` to drop in `logs/`.
 - **Bot games:** `mini-game/src/sim/run.ts` plays games without rendering, through the same controls as a player, and writes `logs/bots.jsonl` (replaced on each run). The bots (`mini-game/src/sim/bot.ts`) have three skill profiles (novice, average, expert: reaction time, hand speed, aim error, slips); these profiles are guesses, to tune against real games.
 
-The end screen and the browser console say where each game's log went. `logs/` is not committed (it is in `.gitignore`, so some editors grey it out or hide it). One game per line: its tuning values, survival time, level, score, every zone (variant, level, distance, time limit, time taken, result, lives after) (`mini-game/src/gameLog.ts`, log version 2; version 1 logs also recorded the hoofs, since removed).
+The browser console says where each game's log went. `logs/` is not committed (it is in `.gitignore`, so some editors grey it out or hide it). One game per line: its tuning values, survival time, level, score, every zone (variant, level, distance, time limit, time taken, result, the cow's stress after it) and the game's highest stress (`mini-game/src/gameLog.ts`, log version 3; version 1 also recorded the hoofs, versions 1 and 2 the lives, both since removed).
 
 ## A Python bot in the browser
 

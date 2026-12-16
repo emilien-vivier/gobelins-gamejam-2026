@@ -364,19 +364,24 @@ export default class Scene {
         return { x: p.x - this.iconAt.radius, y: p.y }
     }
 
+    /** Screen position (px) of a teat height, on the side of the zone icon: where scored points appear. */
+    pointScreen(at: number): { x: number; y: number } {
+        const p = this.toScreen(this.toWorld(0, this.ringRigY(at), 0))
+        return { x: p.x + this.iconAt.radius, y: p.y }
+    }
+
     update(S: State, dt: number, events: GameEvent[]) {
         for (const e of events) {
             if (e.type === 'zoneMiss' || e.type === 'zoneDirty') this.icons.fail()
             if (e.type === 'zoneHit') { this.udder.kick(e.perfect ? this.udder.perfectKick : this.udder.hitKick); this.punch = Math.max(this.punch, e.perfect ? 0.8 : 0.5) }
-            else if (e.type === 'tantrum') { this.udder.kick(this.udder.tantrumKick); this.punch = 1.6 }
-            else if (e.type === 'lifeLost') this.punch = Math.max(this.punch, 1.2)
+            else if (e.type === 'stressUp') { this.udder.kick(this.udder.stressKick); this.punch = Math.max(this.punch, 1.2) }
         }
         this.punch = Math.max(0, this.punch - dt * 5)
         this.setCamera(S.shake)
 
         // cow: idle clip
         this.cowMixer.update(dt)
-        this.cow.position.x = this.cowPos.x + (S.agit > 0.6 ? Math.sin(performance.now() / 35) * 0.02 * (S.agit - 0.6) : 0)
+        this.cow.position.x = this.cowPos.x + (S.stress > 0.6 * CFG.stress.limit ? Math.sin(performance.now() / 35) * 0.02 * (S.stress / CFG.stress.limit - 0.6) : 0)
 
         // udder jelly; the teat top follows the udder's bottom
         this.udder.update(dt, S.flow)
@@ -563,7 +568,7 @@ export default class Scene {
         u.add(this.riggedUdder, 'teatEven', 0, 1, 0.01).name('milked teat evenness')
         u.add(this.riggedUdder, 'ringScale', 0.5, 2, 0.01).name('ring size')
         u.add(this, 'hideCowUdder').name('hide cow udder (rigged)').onChange(() => this.layout())
-        const ranges = { stiffness: [20, 400], damping: [0.5, 30], squash: [0, 0.6], sway: [0, 0.4], hitKick: [0, 12], perfectKick: [0, 12], tantrumKick: [0, 18], flowDrive: [0, 40], flowFreq: [5, 60] } as const
+        const ranges = { stiffness: [20, 400], damping: [0.5, 30], squash: [0, 0.6], sway: [0, 0.4], hitKick: [0, 12], perfectKick: [0, 12], stressKick: [0, 18], flowDrive: [0, 40], flowFreq: [5, 60] } as const
         for (const key of Object.keys(ranges) as (keyof typeof ranges)[]) u.add(this.udder, key, ranges[key][0], ranges[key][1], 0.01)
         this.lighting.addGui(parent)
         const looks = parent.addFolder('plastic looks').close()

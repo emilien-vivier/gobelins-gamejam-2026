@@ -25,11 +25,10 @@ export type PointKind = 'click' | 'hold'
 export type GameEvent =
     | { type: 'start' }
     | { type: 'zoneStep' } // a slide has started, or the first half of a double is validated
-    | { type: 'zoneHit'; perfect: boolean; combo: number }
+    | { type: 'zoneHit'; perfect: boolean; combo: number; points: number; at: number } // points scored, at this teat height
     | { type: 'zoneDirty'; lostCombo: boolean }
     | { type: 'zoneMiss'; lostCombo: boolean }
-    | { type: 'tantrum' }
-    | { type: 'lifeLost'; lives: number }
+    | { type: 'stressUp'; stress: number }
     | { type: 'lose' } // no life left: game over
     | { type: 'tutorialDone' } // every variant was shown and done once
 
@@ -66,12 +65,9 @@ export interface State {
     score: number
     best: number
     bestTime: number
-    lives: number
     milk: number // milk collected in this game; the score follows it
-    agit: number
+    stress: number // the cow's stress, 0 and up; past CFG.stress.limit the game is lost
     shake: number
-    msg: string
-    msgLife: number
     flow: number
     jet: number // seconds of milk jet left after a validated zone
     combo: number
@@ -96,8 +92,8 @@ const rnd = (rng: Rng, a: number, b: number) => a + rng() * (b - a)
 
 export function createState(): State {
     return {
-        phase: 'idle', t: 0, level: 0, diff: 0, elapsed: 0, score: 0, best: 0, bestTime: 0, lives: CFG.endless.lives,
-        milk: 0, agit: 0, shake: 0, msg: '', msgLife: 0, flow: 0, jet: 0, combo: 0,
+        phase: 'idle', t: 0, level: 0, diff: 0, elapsed: 0, score: 0, best: 0, bestTime: 0,
+        milk: 0, stress: 0, shake: 0, flow: 0, jet: 0, combo: 0,
         squeezed: false, floats: [], tutorial: 0,
         zone: { type: 'click', center: 0.7, end: 0.7, stage: 0, prev: 0, next: { type: 'click', center: 0.3, end: 0.3 }, half: 0.1, duration: 1.2, left: 1.2, held: 0, first: 'click', second: 'click' },
         pos: 0, press: 0, vel: 0,
@@ -216,7 +212,7 @@ function advanceZone(S: State, rng: Rng) {
 
 /** One given zone on its own, with fresh milk, combo and timer: for the storybook page. */
 export function practiceZone(S: State, spec: ZoneSpec) {
-    Object.assign(S, { phase: 'play', milk: 0, combo: 0, agit: 0, jet: 0, level: 0, diff: 0 })
+    Object.assign(S, { phase: 'play', milk: 0, combo: 0, stress: 0, jet: 0, level: 0, diff: 0 })
     S.zone.prev = 0
     Object.assign(S.zone, plainPoints, spec)
     setZone(S, 0)
@@ -277,7 +273,7 @@ export const TUTORIAL: { name: string; spec: ZoneSpec }[] = [
 ]
 
 export function startTutorial(S: State) {
-    Object.assign(S, { phase: 'tutorial', tutorial: 0, milk: 0, combo: 0, agit: 0, jet: 0, level: 0, diff: 0, elapsed: 0, score: 0, lives: CFG.endless.lives })
+    Object.assign(S, { phase: 'tutorial', tutorial: 0, milk: 0, combo: 0, stress: 0, jet: 0, level: 0, diff: 0, elapsed: 0, score: 0 })
     S.floats.length = 0
     tutorialZone(S)
 }
@@ -288,11 +284,11 @@ function tutorialZone(S: State) {
     setZone(S, 0)
 }
 
-/** A new endless game: full lives, level 0, no milk. */
+/** A new endless game: a calm cow, level 0, no milk. */
 export function resetGame(S: State, rng: Rng = Math.random): GameEvent[] {
     const ev: GameEvent[] = []
     Object.assign(S, {
-        level: 0, diff: 0, elapsed: 0, score: 0, lives: CFG.endless.lives, milk: 0, agit: 0, flow: 0, jet: 0,
+        level: 0, diff: 0, elapsed: 0, score: 0, stress: 0, milk: 0, flow: 0, jet: 0,
         phase: 'intro', t: 0, combo: 0,
     })
     S.floats.length = 0
@@ -312,14 +308,13 @@ export const difficultyAt = (elapsed: number) => Math.min(CFG.endless.levelMax, 
 /** The whole level, for the logs and the analysis. */
 export const levelAt = (elapsed: number) => Math.floor(difficultyAt(elapsed))
 
-/** A missed or failed zone: one life less, and the end of the game at zero. */
-function loseLife(S: State, ev: GameEvent[]) {
+/** A missed or failed zone stresses the cow; past the limit, the game is lost (Émilien). */
+function stressCow(S: State, ev: GameEvent[]) {
     S.score = Math.round(S.milk * CFG.endless.pointsPerMilk)
-    S.lives--
+    S.stress += CFG.stress.perMiss
     S.shake = Math.max(S.shake, 0.5)
-    ev.push({ type: 'lifeLost', lives: S.lives })
-    if (S.lives > 0) return
-    S.lives = 0
+    ev.push({ type: 'stressUp', stress: S.stress })
+    if (S.stress <= CFG.stress.limit) return
     S.best = Math.max(S.best, S.score)
     S.bestTime = Math.max(S.bestTime, S.elapsed)
     S.phase = 'over'
@@ -330,7 +325,7 @@ function loseLife(S: State, ev: GameEvent[]) {
 /** Advances the game by `dt` seconds and returns what happened (for sound and effects). */
 export function update(S: State, c: Controls, dt: number, rng: Rng = Math.random): GameEvent[] {
     const ev: GameEvent[] = []
-    const I = CFG.input, M = CFG.milk, A = CFG.agitation, Z = CFG.zone
+    const I = CFG.input, M = CFG.milk, Z = CFG.zone
     const prev = S.pos
     S.pos += (c.pos - S.pos) * Math.min(1, dt * I.posRate)
     const rate = c.serial ? I.pressRateSerial : c.press > 0 ? I.pressRateDown : I.pressRateUp
@@ -345,7 +340,6 @@ export function update(S: State, c: Controls, dt: number, rng: Rng = Math.random
 
     S.t += dt
     S.shake = Math.max(0, S.shake - dt * 2.5)
-    S.msgLife = Math.max(0, S.msgLife - dt)
     let flow = 0
 
     if (S.phase === 'intro') {
@@ -358,7 +352,7 @@ export function update(S: State, c: Controls, dt: number, rng: Rng = Math.random
             addFloat(S, 'TRY AGAIN', false)
             tutorialZone(S)
         } else if (result === 'done') {
-            ev.push({ type: 'zoneHit', perfect: false, combo: 0 })
+            ev.push({ type: 'zoneHit', perfect: false, combo: 0, points: 0, at: zoneAim(S.zone) })
             addFloat(S, 'WELL DONE', true)
             S.jet = M.jetTime
             if (++S.tutorial >= TUTORIAL.length) ev.push({ type: 'tutorialDone' })
@@ -380,7 +374,7 @@ export function update(S: State, c: Controls, dt: number, rng: Rng = Math.random
             S.milk += g
             flow = g / dt
         }
-        S.agit = Math.max(0, S.agit - dt * A.decay)
+        S.stress = Math.max(0, S.stress - dt * CFG.stress.decay)
 
         // The time limit is only to reach the first point (Émilien): it stops once a hold point is pressed
         // (only the hold counts) and once the first point is done (the slide goes at the player's pace).
@@ -391,7 +385,7 @@ export function update(S: State, c: Controls, dt: number, rng: Rng = Math.random
             S.combo = 0
             addFloat(S, pointKind(Zo) === 'hold' ? 'HOLD UNTIL FULL' : 'LET GO AT THE END', false)
             advanceZone(S, rng)
-            loseLife(S, ev)
+            stressCow(S, ev)
         } else if (result === 'done') {
             const reward = Zo.type === 'slide' ? CFG.zoneTypes.slideReward : Zo.type === 'double' ? CFG.zoneTypes.doubleReward : 1
             const frac = Math.max(0, Zo.left / Zo.duration)
@@ -399,27 +393,20 @@ export function update(S: State, c: Controls, dt: number, rng: Rng = Math.random
             S.combo++
             S.shake = Math.max(S.shake, 0.25)
             const perfect = frac > Z.perfectFrac
-            addFloat(S, (perfect ? 'PERFECT x' : 'OK x') + mult.toFixed(2), true)
-            ev.push({ type: 'zoneHit', perfect, combo: S.combo })
+            // The points it scores fly from the zone to the score (the HUD's juicy +N).
+            const score = Math.round(S.milk * CFG.endless.pointsPerMilk)
+            ev.push({ type: 'zoneHit', perfect, combo: S.combo, points: score - S.score, at: zoneAim(Zo) })
+            S.score = score
             S.jet = M.jetTime
             advanceZone(S, rng)
         } else if (Zo.left <= 0) {
             ev.push({ type: 'zoneMiss', lostCombo: S.combo > 0 })
             S.combo = 0
-            S.agit = Math.min(A.cap + 0.05, S.agit + A.missAdd)
             addFloat(S, 'MISSED', false)
             advanceZone(S, rng)
-            loseLife(S, ev)
+            stressCow(S, ev)
         }
 
-        if (S.agit >= A.tantrumAt) {
-            S.milk *= A.tantrumMilkKept
-            S.agit = A.tantrumReset
-            S.shake = 1
-            S.msg = 'MOO!'
-            S.msgLife = 0.7
-            ev.push({ type: 'tantrum' })
-        }
         S.score = Math.round(S.milk * CFG.endless.pointsPerMilk)
     }
 

@@ -49,8 +49,7 @@ export class Audio {
             case 'zoneHit': this.blip(380 + e.combo * 70, 0.09, 'square', 0.07); break
             case 'zoneDirty':
             case 'zoneMiss': if (e.lostCombo) this.blip(140, 0.15, 'sawtooth'); break
-            case 'tantrum': this.blip(110, 0.35, 'sawtooth', 0.12); break
-            case 'lifeLost': if (e.lives > 0) this.blip(200, 0.25, 'sawtooth', 0.09); break
+            case 'stressUp': this.blip(200, 0.25, 'sawtooth', 0.09); break
             case 'lose': this.blip(150, 0.4, 'sawtooth', 0.1); break
         }
     }

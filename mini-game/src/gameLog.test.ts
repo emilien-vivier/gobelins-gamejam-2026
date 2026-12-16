@@ -9,7 +9,7 @@ const run = (S: State, log: GameLog, frames: number, pos: number, press: number)
 }
 
 describe('game log', () => {
-    it('logs a validated zone with its type, time taken and lives', () => {
+    it('logs a validated zone with its type, time taken and the stress after it', () => {
         const S = createState(), log = new GameLog('player')
         log.record(S, resetGame(S, () => 0.5))
         S.phase = 'play'
@@ -20,16 +20,16 @@ describe('game log', () => {
         run(S, log, 1, 0.5, 1)
         const game = log.finish(S)
         expect(game.zones).toHaveLength(1)
-        expect(game.zones[0]).toMatchObject({ type: 'click', first: 'click', result: 'hit', livesAfter: 3 })
+        expect(game.zones[0]).toMatchObject({ type: 'click', first: 'click', result: 'hit', stressAfter: 0 })
         expect(game.zones[0].took).toBeCloseTo(31 / 60, 2)
     })
-    it('logs a missed zone and the life it cost', () => {
+    it('logs a missed zone and the stress it brought', () => {
         const S = createState(), log = new GameLog('player')
         log.record(S, resetGame(S, () => 0.5))
         S.phase = 'play'
         S.zone.left = 0.01
         run(S, log, 1, 0, 0)
-        expect(log.finish(S).zones[0]).toMatchObject({ result: 'miss', livesAfter: 2 })
+        expect(log.finish(S).zones[0]).toMatchObject({ result: 'miss', stressAfter: 20 })
     })
 })
 

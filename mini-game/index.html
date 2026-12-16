@@ -8,18 +8,20 @@
 html,body{margin:0;height:100%;background:#f4efe6;overflow:hidden;touch-action:none;overscroll-behavior:none;font-family:system-ui,sans-serif;color:#2b2a33}
 canvas{display:block;width:100vw;height:100vh;cursor:ns-resize;user-select:none;-webkit-user-select:none}
 [hidden]{display:none!important}
+@font-face{font-family:Modulator;src:url(/fonts/Modulator.otf) format("opentype");font-display:block}
+/* Juicy (Émilien, 2026-12-16): the score, the +N flying to it, combos, the stress frame. */
+#score{left:28px;top:18px;font:400 64px/1 Modulator,system-ui,sans-serif;transform-origin:0 50%;background:linear-gradient(#AB0000,#FF4800);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(4px 7px 12px rgba(130,0,0,.25))}
+#juicy{inset:0;overflow:hidden}
+#juicy .flyer{position:absolute;left:0;top:0;transform-origin:30% 45%;will-change:transform}
+#juicy .combo{position:absolute;left:0;top:0;font:400 34px/1 Modulator,system-ui,sans-serif;color:#FF4800;text-shadow:2px 3px 0 #FFECD1;animation:comboPop .9s ease-out forwards}
+@keyframes comboPop{0%{opacity:0;scale:.4}20%{opacity:1;scale:1.2}35%{scale:1}75%{opacity:1}100%{opacity:0;translate:0 -24px}}
+#stress{inset:0;opacity:0}
+#stress svg{width:100%;height:100%;display:block}
 .hud{position:fixed;pointer-events:none;font-weight:800}
-#stats{left:16px;top:24px;font-size:18px;line-height:26px}
-#lives{color:#ff5a4f;font-size:20px}
 #tutorial{left:50%;top:56px;transform:translateX(-50%);font-size:22px;font-weight:900;color:#2b2a33;text-shadow:0 0 4px #fffdf7,0 0 8px #fffdf7;white-space:nowrap}
 #paused{left:50%;top:18px;transform:translateX(-50%);font-size:20px;font-weight:900;letter-spacing:.08em;background:rgba(43,42,51,.75);color:#fffdf7;padding:6px 14px;border-radius:10px}
-#last{font-size:13px;font-weight:600;color:#6b6a73;line-height:18px;max-width:46vw}
-#agit{right:16px;top:20px;width:180px;text-align:center;font-size:12px;font-weight:700}
-#agitBar{height:14px;margin-top:6px;border-radius:7px;background:rgba(43,42,51,.15);overflow:hidden}
-#agitFill{height:100%;width:7%;border-radius:7px;background:#f2a7b4}
 #zoneLabel{left:0;top:0;font-size:22px;font-weight:900;white-space:nowrap;text-shadow:0 0 3px #fffdf7,0 0 3px #fffdf7,0 0 6px #fffdf7,0 0 6px #fffdf7}
 #floats{left:62%;top:42%;font-size:26px}
-#msg{left:62%;top:22%;font-size:44px;color:#ff5a4f}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 #ui{pointer-events:none;position:fixed;left:12px;bottom:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;max-width:calc(100vw - 24px);font:600 13px system-ui,sans-serif;background:rgba(244,239,230,.88);padding:6px 8px;border-radius:12px}
 #ui button{font:700 13px system-ui,sans-serif;padding:7px 11px;border:3px solid #2b2a33;border-radius:10px;background:#fffdf7;color:#2b2a33;cursor:pointer}
@@ -32,13 +34,13 @@ canvas{display:block;width:100vw;height:100vh;cursor:ns-resize;user-select:none;
 </head>
 <body>
 <canvas id="c"></canvas>
-<div class="hud" id="stats"><div id="time"></div><div id="score"></div><div id="lives"></div><div id="combo"></div><div id="last"></div></div>
-<div class="hud" id="agit">NERVOUS COW<div id="agitBar"><div id="agitFill"></div></div></div>
+<div class="hud" id="stress"></div>
+<div class="hud" id="score">0</div>
+<div class="hud" id="juicy"></div>
 <div class="hud" id="zoneLabel" hidden></div>
 <div class="hud" id="tutorial" hidden></div>
 <div class="hud" id="paused" hidden>PAUSE · P to resume</div>
 <div class="hud" id="floats"></div>
-<div class="hud" id="msg"></div>
 <div id="ui"><button id="bConn">Connect the controller</button><button id="bInv" disabled>Reverse direction</button><label>Position <select id="selP" disabled></select></label><label>Pressure <select id="selQ" disabled></select></label><label>top <input id="cTop" type="number" step="any"></label><label>bottom <input id="cBot" type="number" step="any"></label><label>rest <input id="cRest" type="number" step="any"></label><label>max <input id="cFull" type="number" step="any"></label><span id="st"></span></div>
 <pre id="dbg" hidden></pre>
 <script type="module" src="/src/main.ts"></script>

@@ -33,7 +33,7 @@ describe('pressing outside the zones', () => {
         S.zone.center = 2
         S.pos = 1
         for (let i = 0; i < 60; i++) update(S, { pos: 1 - i / 60, press: 1, serial: false }, DT)
-        expect(S.agit).toBe(0)
+        expect(S.stress).toBe(0)
     })
 })
 
@@ -61,14 +61,14 @@ describe('click zone', () => {
         run(S, 10, 0.5, 0)
         expect(run(S, 10, 0.5, 1)).toEqual(['zoneHit'])
     })
-    it('loses the combo and raises agitation when it runs out', () => {
+    it('loses the combo and stresses the cow when it runs out', () => {
         const S = playing()
         S.combo = 3
         S.zone.center = 2
         S.zone.left = 0.01
         const ev = update(S, { pos: 0, press: 0, serial: false }, DT)
         expect(S.combo).toBe(0)
-        expect(S.agit).toBeCloseTo(0.12, 5)
+        expect(S.stress).toBe(20)
         expect(ev[0]).toEqual({ type: 'zoneMiss', lostCombo: true })
     })
 })
@@ -96,7 +96,7 @@ describe('slide zone', () => {
         S.zone.next = { type: 'click', center: 0.9, end: 0.9 } // away from where we let go
         run(S, 10, 0.2, 1)
         run(S, 10, 0.4, 1)
-        expect(run(S, 10, 0.4, 0)).toEqual(['zoneDirty', 'lifeLost'])
+        expect(run(S, 10, 0.4, 0)).toEqual(['zoneDirty', 'stressUp'])
         expect(S.combo).toBe(0)
     })
     it('does not start when the press began outside the start', () => {
@@ -129,7 +129,7 @@ describe('double zone', () => {
     it('fails when let go on the way down', () => {
         const S = double()
         run(S, 10, 0.2, 1)
-        expect(run(S, 10, 0.35, 0)).toEqual(['zoneDirty', 'lifeLost'])
+        expect(run(S, 10, 0.35, 0)).toEqual(['zoneDirty', 'stressUp'])
     })
     it('ignores the second half while the first is not done', () => {
         const S = double()
@@ -140,7 +140,7 @@ describe('double zone', () => {
         const S = double()
         S.combo = 1
         S.zone.left = 0.01
-        expect(run(S, 1, 0.5, 0)).toEqual(['zoneMiss', 'lifeLost'])
+        expect(run(S, 1, 0.5, 0)).toEqual(['zoneMiss', 'stressUp'])
         expect(S.combo).toBe(0)
     })
     it('has no time limit once the first point is done: the slide goes at your pace', () => {
@@ -156,33 +156,50 @@ describe('double zone', () => {
 })
 
 describe('endless mode', () => {
-    it('a missed zone costs a life, and the game goes on', () => {
+    it('a missed zone stresses the cow by 20, and the game goes on', () => {
         const S = playing()
         S.zone.center = 2
         S.zone.left = 0.01
         const ev = update(S, { pos: 0, press: 0, serial: false }, DT)
-        expect(S.lives).toBe(2)
+        expect(S.stress).toBe(20)
         expect(S.phase).toBe('play')
-        expect(ev[1]).toEqual({ type: 'lifeLost', lives: 2 })
+        expect(ev[1]).toEqual({ type: 'stressUp', stress: 20 })
     })
-    it('a failed zone costs a life too', () => {
+    it('a failed zone stresses it too', () => {
         const S = playing()
         Object.assign(S.zone, { type: 'slide', center: 0.3, end: 0.7 })
         run(S, 10, 0.3, 0)
         run(S, 10, 0.3, 1)
-        expect(run(S, 10, 0.5, 0)).toEqual(['zoneDirty', 'lifeLost'])
-        expect(S.lives).toBe(2)
+        expect(run(S, 10, 0.5, 0)).toEqual(['zoneDirty', 'stressUp'])
+        expect(S.stress).toBeGreaterThan(19.7)
+        expect(S.stress).toBeLessThanOrEqual(20)
     })
-    it('ends when the last life is lost, and keeps the best score and time', () => {
+    it('the cow calms down by 1.5 a second', () => {
         const S = playing()
-        S.lives = 1
+        S.zone.duration = S.zone.left = 1000
+        S.stress = 30
+        run(S, 60, 0.5, 0)
+        expect(S.stress).toBeCloseTo(28.5, 5)
+    })
+    it('at 60 the game goes on: you may miss as much as you like while the cow stays under it', () => {
+        const S = playing()
+        S.stress = 40.02
+        S.zone.center = 2
+        S.zone.left = 0.01
+        expect(update(S, { pos: 0, press: 0, serial: false }, DT).map((e) => e.type)).toEqual(['zoneMiss', 'stressUp'])
+        expect(S.stress).toBeCloseTo(59.995, 5)
+        expect(S.phase).toBe('play')
+    })
+    it('ends when the stress goes past 60, and keeps the best score and time', () => {
+        const S = playing()
+        S.stress = 50
         S.milk = 4.04
         S.elapsed = 42
         S.level = 2 // already the level of 42 s
         S.zone.center = 2
         S.zone.left = 0.01
         const ev = update(S, { pos: 0, press: 0, serial: false }, DT).map((e) => e.type)
-        expect(ev).toEqual(['zoneMiss', 'lifeLost', 'lose'])
+        expect(ev).toEqual(['zoneMiss', 'stressUp', 'lose'])
         expect(S.phase).toBe('over')
         expect(S.score).toBe(40)
         expect(S.best).toBe(40)
@@ -193,7 +210,7 @@ describe('endless mode', () => {
         S.zone.duration = S.zone.left = 1000
         run(S, 3600, 0.5, 0)
         expect(S.phase).toBe('play')
-        expect(S.lives).toBe(3)
+        expect(S.stress).toBe(0)
     })
     it('difficulty rises smoothly, one level every 20 s, up to 20, with no announcement', () => {
         expect(difficultyAt(10)).toBe(0.5)
@@ -215,11 +232,11 @@ describe('endless mode', () => {
         expect(variantWeights(45)).toMatchObject({ slideHold: 1.1875, clickHold: 0, holdHold: 0 })
         expect(variantWeights(1000)).toEqual({ click: 3, slideClick: 1, hold: 1, slideHold: 3, clickHold: 3, holdHold: 3 })
     })
-    it('a new game starts full: 3 lives, level 0, no milk', () => {
+    it('a new game starts with a calm cow, level 0, no milk', () => {
         const S = playing()
-        Object.assign(S, { lives: 0, level: 7, elapsed: 120, milk: 9, score: 90, phase: 'over' })
+        Object.assign(S, { stress: 70, level: 7, elapsed: 120, milk: 9, score: 90, phase: 'over' })
         expect(resetGame(S, () => 0.5).map((e) => e.type)).toEqual(['start'])
-        expect([S.lives, S.level, S.elapsed, S.milk, S.score, S.phase]).toEqual([3, 0, 0, 0, 0, 'intro'])
+        expect([S.stress, S.level, S.elapsed, S.milk, S.score, S.phase]).toEqual([0, 0, 0, 0, 0, 'intro'])
     })
 })
 
@@ -312,7 +329,7 @@ describe('hold points', () => {
         S.pos = 0.3
         run(S, 10, 0.3, 1)
         run(S, 20, 0.7, 1)
-        expect(run(S, 10, 0.7, 0)).toEqual(['zoneDirty', 'lifeLost'])
+        expect(run(S, 10, 0.7, 0)).toEqual(['zoneDirty', 'stressUp'])
     })
     it('the start only brings click, slide click and hold; after 2 min all six come', () => {
         let seed = 7
@@ -331,13 +348,13 @@ describe('hold points', () => {
 })
 
 describe('tutorial', () => {
-    it('shows the six moves in order, without time limit or lives', () => {
+    it('shows the six moves in order, without time limit or stress', () => {
         const S = createState()
         startTutorial(S)
         expect(S.phase).toBe('tutorial')
         expect(TUTORIAL.map((t) => t.name)).toEqual(['Click', 'Hold', 'Slide', 'Hold, then slide', 'Click, slide, hold', 'Hold, slide, hold'])
         expect(run(S, 600, 0.5, 0)).toEqual([]) // 10 s waiting: no miss
-        expect(S.lives).toBe(3)
+        expect(S.stress).toBe(0)
         expect(run(S, 1, 0.5, 1)).toEqual(['zoneHit'])
         expect(S.tutorial).toBe(1)
     })
@@ -350,7 +367,7 @@ describe('tutorial', () => {
         run(S, 5, 0.25, 0)
         run(S, 5, 0.25, 1)
         expect(run(S, 5, 0.4, 0)).toEqual(['zoneDirty']) // let go on the way
-        expect([S.tutorial, S.zone.stage, S.lives]).toEqual([2, 0, 3])
+        expect([S.tutorial, S.zone.stage, S.stress]).toEqual([2, 0, 0])
     })
     it('an expert bot gets through it, then it says so once', () => {
         const S = createState(), bot = new Bot(SKILLS.expert, seeded(5))

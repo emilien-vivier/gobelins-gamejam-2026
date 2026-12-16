@@ -35,6 +35,8 @@ SEARCH: dict[str, list] = {
     "variants.unlockEvery": [30, 20, 45],
     "variants.slideClick,variants.hold": [(1.5, 1.5), (1, 1), (0.6, 0.6)],
     "variants.growPerLevel": [0.25, 0.15, 0.4],
+    "stress.perMiss": [20, 15, 25, 30],
+    "stress.decay": [1.5, 1, 2.5, 4],
 }
 
 
@@ -144,7 +146,7 @@ def main() -> None:
         t = f" (target {clock(targets[p])})" if p in targets else ""
         lines.append(f"| **{p}** median survival{t} | " + " | ".join(clock(r[2][p]["median"]) for r in rows) + " |")
         lines.append(f"| {p}: level 1 success | " + " | ".join(f"{r[2][p]['l1']:.0%}" for r in rows) + " |")
-        lines.append(f"| {p}: lives lost letting go too early | " + " | ".join(f"{r[2][p]['fail']:.0%}" for r in rows) + " |")
+        lines.append(f"| {p}: misses that are letting go too early | " + " | ".join(f"{r[2][p]['fail']:.0%}" for r in rows) + " |")
     text = "\n".join(lines)
     print(text)
     if a.out:

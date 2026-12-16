@@ -7,7 +7,7 @@ export class UdderBounce {
     sway = 0.12 // sideways tilt, radians per unit
     hitKick = 2.2 // impulse when a box is validated
     perfectKick = 3.2
-    tantrumKick = 5 // impulse when the cow throws a tantrum
+    stressKick = 5 // impulse when a miss stresses the cow
     flowDrive = 14 // continuous shaking while milk flows
     flowFreq = 24 // rad/s of that shaking
     private s = 0

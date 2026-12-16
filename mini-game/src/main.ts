@@ -4,6 +4,7 @@ import { GameLog, type GameRecord } from './gameLog'
 import { CFG } from './config'
 import { Hud } from './hud'
 import { Input } from './input'
+import { JUICY } from './juicy'
 import { bucketFill, createState, resetGame, startTutorial, update, type GameEvent } from './logic'
 import Scene from './scene'
 
@@ -25,19 +26,17 @@ log.player = who.name || undefined
 const LOG_ROUTE = '/__game-log' // keep in sync with ROUTE in ../vite/gameLogPlugin.mjs
 const STORE = 'mini-game-logs'
 function saveGame(game: GameRecord) {
-    hud.lastGame = `Last game: ${clock(game.survived)}, score ${game.score} · best ${S.best}`
     const kept = JSON.parse(localStorage.getItem(STORE) ?? '[]') as GameRecord[]
     localStorage.setItem(STORE, JSON.stringify([...kept, game].slice(-50)))
     if (!import.meta.env.DEV) return
-    // Says where the log went, on the end screen and in the console, so it can be found.
+    // Says in the console where the log went, so it can be found.
     void fetch(LOG_ROUTE, { method: 'POST', body: JSON.stringify(game) })
         .then((r) => r.json() as Promise<{ file?: string; error?: string }>)
         .then((r) => {
             const note = r.file ? `log: ${r.file}` : `log not saved: ${r.error}`
-            hud.lastGame += ` · ${note}`
-            console.info(`[mini-game] ${note}`)
+            console.info(`[mini-game] game ${clock(game.survived)}, score ${game.score} · ${note}`)
         })
-        .catch((err) => { hud.lastGame += ` · log not saved: ${err}` })
+        .catch((err) => console.warn(`[mini-game] log not saved: ${err}`))
 }
 function downloadLogs() {
     const kept = JSON.parse(localStorage.getItem(STORE) ?? '[]') as GameRecord[]
@@ -54,16 +53,23 @@ const input = new Input(canvas, () => scene.tubeScreenRange(), () => {
 /** A new game, at once: no title or end screen (Émilien, 2026-12-15). */
 function newGame() {
     const ev = resetGame(S)
+    hud.reset()
     log.record(S, ev)
     for (const e of ev) audio.play(e)
 }
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 
 // Debug panel (rule C7): dev, or `#debug` in a production build. `H` toggles it.
+// The controller bar shows with it: it is a dev tool, not part of the game's screen.
 const gui = new GUI({ title: 'mini-game debug' })
-gui.domElement.style.display = import.meta.env.DEV || location.hash.includes('debug') ? '' : 'none'
+const controllerBar = document.getElementById('ui') as HTMLElement
+function showDebug(on: boolean) {
+    gui.domElement.style.display = on ? '' : 'none'
+    controllerBar.hidden = !on
+}
+showDebug(import.meta.env.DEV || location.hash.includes('debug'))
 addEventListener('keydown', (e) => {
-    if (e.key.toLowerCase() === 'h') gui.domElement.style.display = gui.domElement.style.display === 'none' ? '' : 'none'
+    if (e.key.toLowerCase() === 'h') showDebug(gui.domElement.style.display === 'none')
 })
 function bind(folder: GUI, obj: Record<string, number>) {
     for (const k of Object.keys(obj)) folder.add(obj, k, 0, Math.max(1, Math.abs(obj[k]) * 4), 0.001)
@@ -71,6 +77,7 @@ function bind(folder: GUI, obj: Record<string, number>) {
 for (const [name, group] of Object.entries(CFG)) bind(gui.addFolder('gameplay · ' + name).close(), group as Record<string, number>)
 audio.streamVolume = 0.05
 gui.addFolder('audio').add(audio, 'streamVolume', 0, 0.2, 0.001)
+bind(gui.addFolder('juicy (looks)').close(), JUICY)
 const logs = gui.addFolder('game logs').close()
 logs.add(who, 'name').name('player (for the logs)').onFinishChange((v: string) => {
     localStorage.setItem('mini-game-player', v)
@@ -118,7 +125,7 @@ function frame(now: number) {
     if (pause.on) {
         input.sample() // read and dropped: nothing the controller does while paused counts
         scene.update(S, 0, [])
-        hud.update(S, scene)
+        hud.update(S, scene, [], 0)
         requestAnimationFrame(frame)
         return
     }
@@ -136,11 +143,11 @@ function frame(now: number) {
         // A game with no zone done was nobody playing (it restarts on its own): not logged.
         const game = log.finish(S)
         if (game.zones.some((z) => z.result === 'hit')) saveGame(game)
-        newGame() // the last life is gone: log the game, start again straight away
+        newGame() // the cow is too stressed: log the game, start again straight away
     }
     audio.stream(S.flow > CFG.milk.flowVisible, bucketFill(S.milk))
     scene.update(S, dt, events)
-    hud.update(S, scene)
+    hud.update(S, scene, events, dt)
     requestAnimationFrame(frame)
 }
 

@@ -180,7 +180,7 @@ def describe(g: dict) -> str:
     level = max((z["level"] for z in g["zones"]), default=0)
     causes = ", ".join(f"{n} {c}" for c, n in lost.items() if n) or "none"
     return (f"survived {clock(g['survived'])}, level {level + 1}, score {g['score']}, "
-            f"{hits} zones done, lives lost: {causes}")
+            f"{hits} zones done, stress max {g.get('stressMax', '?')}, missed: {causes}")
 
 
 def summary(games: list[dict], name: str) -> None:
@@ -196,7 +196,7 @@ def summary(games: list[dict], name: str) -> None:
                 c = "too slow" if z["result"] == "miss" else "let go too early"
                 lost[c] = lost.get(c, 0) + 1
     n = sum(lost.values()) or 1
-    print("lives lost: " + ", ".join(f"{c} {100 * v // n}%" for c, v in sorted(lost.items(), key=lambda x: -x[1])))
+    print("missed: " + ", ".join(f"{c} {100 * v // n}%" for c, v in sorted(lost.items(), key=lambda x: -x[1])))
 
 
 # --- Fast mode: the TypeScript bot, no browser --------------------------------------------------
@@ -217,7 +217,7 @@ def fast(a: argparse.Namespace) -> None:
 STATE_JS = """() => {
     const m = window.__mg; if (!m) return null
     const S = m.S, Z = S.zone, r = m.scene.tubeScreenRange()
-    return { phase: S.phase, pos: S.pos, lives: S.lives, level: S.level, elapsed: S.elapsed,
+    return { phase: S.phase, pos: S.pos, stress: S.stress, level: S.level, elapsed: S.elapsed,
         zone: { type: Z.type, center: Z.center, end: Z.end, stage: Z.stage, half: Z.half, held: Z.held,
                 left: Z.left, first: Z.first ?? null, second: Z.second ?? null },
         y0: r[0], y1: r[1], w: innerWidth }
@@ -290,7 +290,7 @@ def browser(a: argparse.Namespace, skill: dict) -> None:
                 elif not press and down:
                     page.mouse.up()
                 down = bool(press)
-                if s["phase"] == "over" or s["lives"] <= 0:
+                if s["phase"] == "over":
                     player = Player(skill, rng)  # a new game starts by itself
                 page.wait_for_timeout(max(0, 1000 / 60 - (time.perf_counter() - now) * 1000))
             page.wait_for_timeout(300)  # let the last log request go out

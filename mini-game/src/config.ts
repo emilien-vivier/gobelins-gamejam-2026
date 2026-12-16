@@ -3,7 +3,6 @@
 export const CFG = {
     // Endless mode (Émilien, 2026-12-15): no rounds and no round timer, play as long as you can.
     endless: {
-        lives: 3, // a missed or failed zone costs one
         introTime: 0.6,
         levelTime: 20, // seconds survived per difficulty level
         levelMax: 20,
@@ -29,13 +28,13 @@ export const CFG = {
         jetFlow: 1,
         flowVisible: 0.15, // flow above which the jet and the drops show
     },
-    agitation: {
-        decay: 0.2,
-        missAdd: 0.12,
-        cap: 0.9,
-        tantrumAt: 1,
-        tantrumReset: 0.3,
-        tantrumMilkKept: 0.7,
+    // The cow's stress replaces the lives (Émilien, 2026-12-16): you may miss as many zones as you
+    // like, but each miss or failure stresses the cow, and past `limit` the game is lost. It calms
+    // down slowly on its own (Claude's choice, to confirm). Shown by the red blurred frame.
+    stress: {
+        perMiss: 20, // stress added by a missed or failed zone
+        decay: 1.5, // stress lost per second
+        limit: 60, // past this the game is lost (Émilien)
     },
     zone: {
         halfBase: 0.1, // half height of the target box
