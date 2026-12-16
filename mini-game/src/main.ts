@@ -5,7 +5,7 @@ import { CFG } from './config'
 import { Hud } from './hud'
 import { Input } from './input'
 import { JUICY } from './juicy'
-import { bucketFill, createState, resetGame, startTutorial, update, type GameEvent } from './logic'
+import { createState, resetGame, startTutorial, update, type GameEvent } from './logic'
 import Scene from './scene'
 
 const canvas = document.getElementById('c') as HTMLCanvasElement
@@ -77,9 +77,7 @@ function bind(folder: GUI, obj: Record<string, number>) {
     for (const k of Object.keys(obj)) folder.add(obj, k, 0, Math.max(1, Math.abs(obj[k]) * 4), 0.001)
 }
 for (const [name, group] of Object.entries(CFG)) bind(gui.addFolder('gameplay · ' + name).close(), group as Record<string, number>)
-audio.streamVolume = 0.05
 const audioGui = gui.addFolder('audio')
-audioGui.add(audio, 'streamVolume', 0, 0.2, 0.001)
 audioGui.add(audio.metal, 'set', { 'metal pipes': 'pipes', 'latex (test)': 'latex', 'his WAVs (press, hold)': 'wav' }).name('press & slide sounds').onChange((v: AudioSet) => audio.setSet(v))
 audioGui.add(audio.metal, 'wavSlide', { 'metal pipes': 'pipes', latex: 'latex' }).name('his WAVs: slide sound').onChange(() => audio.setSet(audio.metal.set))
 audioGui.add(audio.metal, 'pressPitch', -12, 12, 0.1).name('press pitch (semitones)')
@@ -107,7 +105,6 @@ const pausedTag = document.getElementById('paused') as HTMLElement
 function setPaused(on: boolean) {
     pause.on = on
     pausedTag.hidden = !on
-    audio.stream(false, 0)
     audio.slide(false, 0)
     audio.hold(false)
 }
@@ -158,7 +155,6 @@ function frame(now: number) {
         if (game.zones.some((z) => z.result === 'hit')) saveGame(game)
         newGame() // the cow is too stressed: log the game, start again straight away
     }
-    audio.stream(S.flow > CFG.milk.flowVisible, bucketFill(S.milk))
     // The metal slide sound while a slide or a double's run down is played, pressed.
     audio.slide((S.phase === 'play' || S.phase === 'tutorial') && S.zone.type !== 'click' && S.zone.stage === 1 && S.squeezed, S.vel)
     // His hold sound while a hold point fills (its progress went up this frame).

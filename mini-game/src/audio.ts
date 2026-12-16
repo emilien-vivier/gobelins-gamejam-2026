@@ -17,9 +17,6 @@ const WAV = { press: '/sounds/press.wav', hold: '/sounds/hold.wav' }
 // Small synth sounds, as in the 2D prototype. The audio context starts on the first click.
 export class Audio {
     private ac: AudioContext | null = null
-    private osc: OscillatorNode | null = null
-    private gain: GainNode | null = null
-    streamVolume = 0.05
     /**
      * Press and slide sounds (debug panel "audio"): a click on each press, the slide while sliding.
      * `set` switches live between Émilien's metal pipes and the latex test set; kept in this browser.
@@ -64,12 +61,6 @@ export class Audio {
         if (this.ac) return
         try {
             this.ac = new AudioContext()
-            this.osc = this.ac.createOscillator()
-            this.gain = this.ac.createGain()
-            this.osc.type = 'triangle'
-            this.gain.gain.value = 0
-            this.osc.connect(this.gain).connect(this.ac.destination)
-            this.osc.start()
             this.loadSet(this.metal.set)
         } catch {
             this.ac = null
@@ -171,12 +162,7 @@ export class Audio {
         o.stop(ac.currentTime + d)
     }
 
-    /** The milk jet hums higher as the bucket fills. */
-    stream(on: boolean, fill: number) {
-        if (!this.gain || !this.osc) return
-        this.gain.gain.value = on ? this.streamVolume : 0
-        this.osc.frequency.value = 180 + fill * 520
-    }
+    // No milk jet hum any more (Émilien, 2026-12-16): its note rose as the bucket filled.
 
     play(e: GameEvent) {
         switch (e.type) {
