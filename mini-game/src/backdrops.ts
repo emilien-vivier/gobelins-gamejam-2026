@@ -20,10 +20,12 @@ const IMAGE_ASPECT = 1536 / 1064
 
 /**
  * How the next background comes down, 0 -> 1 (where its bottom edge is). Claude's pick, to confirm:
- * outBack, fast then a small overshoot past the bottom and back. Pure, for tests.
+ * outBack, fast then a small overshoot past the bottom and back. Pure, for tests. `outBack` takes
+ * the overshoot strength as a second argument (`DifficultyBackdrops.overshoot`, debug panel); the
+ * others ignore a second argument.
  */
 export const EASINGS = {
-    outBack: (t: number) => 1 + 2.2 * (t - 1) ** 3 + 1.2 * (t - 1) ** 2,
+    outBack: (t: number, overshoot = 1.2) => 1 + (overshoot + 1) * (t - 1) ** 3 + overshoot * (t - 1) ** 2,
     outBounce: (t: number) => {
         const n = 7.5625, d = 2.75
         if (t < 1 / d) return n * t * t
@@ -37,8 +39,9 @@ export const EASINGS = {
 
 export class DifficultyBackdrops {
     on = true // off: the plain pink studio gradient
-    fade = 1.1 // seconds for the next background to come down
-    easing: keyof typeof EASINGS = 'outBack' // how it comes down (debug panel)
+    fade = 0.5 // seconds for the next background to come down (Émilien, 2026-12-16, to confirm)
+    easing: keyof typeof EASINGS = 'outExpo' // how it comes down (Émilien, 2026-12-16, to confirm; debug panel)
+    overshoot = 3 // outBack's overshoot strength, past the bottom before it settles (debug panel)
     force = 'auto' // or one of BACKDROPS' names, to look at one (debug)
 
     private textures: THREE.Texture[]
@@ -110,7 +113,7 @@ export class DifficultyBackdrops {
             this.progress = 0
         }
         this.progress = Math.min(1, this.progress + dt / Math.max(0.01, this.fade))
-        const e = EASINGS[this.easing](this.progress)
+        const e = this.easing === 'outBack' ? EASINGS.outBack(this.progress, this.overshoot) : EASINGS[this.easing](this.progress)
         this.edge.value = e
         this.isTo.forEach((u, i) => { u.value = i === this.to ? 1 : 0 })
         this.isFrom.forEach((u, i) => { u.value = i === this.from && this.progress < 1 ? 1 : 0 })
@@ -124,10 +127,11 @@ export class DifficultyBackdrops {
     }
 
     addGui(parent: GUI) {
-        const f = parent.addFolder('difficulty backgrounds').close()
+        const f = parent.addFolder('difficulty backgrounds') // open: Émilien is tuning the slide (fade, easing, overshoot)
         f.add(this, 'on').name('backgrounds by difficulty')
         f.add(this, 'force', ['auto', ...BACKDROPS.map((b) => b.name)]).name('show')
         f.add(this, 'fade', 0, 10, 0.05).name('slide down (s)')
         f.add(this, 'easing', Object.keys(EASINGS)).name('slide easing')
+        f.add(this, 'overshoot', 0, 3, 0.05).name('outBack overshoot')
     }
 }

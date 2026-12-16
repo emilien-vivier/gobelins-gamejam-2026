@@ -141,6 +141,19 @@ addEventListener('keydown', (e) => {
     if (e.key.toLowerCase() === 't' && !(e.target instanceof HTMLInputElement)) startTutorial(S)
 })
 
+// Test: jump straight to a mode's transition (its title card and background slide), without
+// playing up to it (Émilien, 2026-12-16, to test the backdrop easing).
+const sceneTest = gui.addFolder('scene test: jump to mode').close()
+function jumpToMode(mode: number) {
+    S.mode = mode
+    if (mode > 0) titles.show(mode)
+    else titles.reset()
+}
+sceneTest.add({ go: () => jumpToMode(0) }, 'go').name('easy')
+sceneTest.add({ go: () => jumpToMode(1) }, 'go').name('medium (le traiteur)')
+sceneTest.add({ go: () => jumpToMode(2) }, 'go').name('hard (la trayeuse)')
+sceneTest.add({ go: () => jumpToMode(3) }, 'go').name('milkmaid (la laitière)')
+
 let last = performance.now()
 function frame(now: number) {
     const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000))
