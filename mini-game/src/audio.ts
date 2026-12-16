@@ -178,8 +178,8 @@ export class Audio {
     play(e: GameEvent) {
         switch (e.type) {
             case 'start': this.blip(520, 0.12, 'square', 0.07); break
-            case 'zoneStep': this.blip(320, 0.06, 'square', 0.05); break
-            case 'zoneHit': this.blip(380 + e.combo * 70, 0.09, 'square', 0.07); break
+            // No 8-bit blip on a step or a validated zone (Émilien, 2026-12-16): the press and hold
+            // sounds of the chosen set (pipes, latex, his WAVs) already play there.
             case 'zoneDirty':
             case 'zoneMiss': if (e.lostCombo) this.blip(140, 0.15, 'sawtooth'); break
             case 'stressUp': this.blip(200, 0.25, 'sawtooth', 0.09); break
