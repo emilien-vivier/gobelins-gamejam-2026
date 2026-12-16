@@ -13,7 +13,9 @@ import presetFile from '@gob/post/game.post.json'
 import { UdderBounce } from './udder'
 import MilkedTeat from './milkedTeat'
 import StudioBackdrop from './studio'
-import { DifficultyBackdrops } from './backdrops'
+import { BACKDROPS, DifficultyBackdrops } from './backdrops'
+import { addMoodsGui, applyMood, mixMoods, MOODS } from './moods'
+import type { PlasticScene } from '@gob/plastic/types'
 import RiggedHand from './riggedHand'
 import ZoneIcons, { type Point } from './zoneIcons'
 import { CFG } from './config'
@@ -121,6 +123,12 @@ export default class Scene {
     private iconAt = { x: 0, y: 0, radius: 0 } // last drawn zone, for its label
     private pieces: Piece[] = []
     private lighting!: StudioLighting
+    private lightSettings!: PlasticScene // the lighting's settings, which the background moods drive
+    private baseLight!: PlasticScene // as tuned for the tractor, for when the moods are off
+    /** Lights and reflections follow the difficulty backgrounds (src/moods.ts). */
+    readonly moods = { on: true, envSteps: 6 }
+    private moodsWereOn = false
+    private moodEnvDirty = true
     private udderCenter = new THREE.Vector3() // world, at rest
     private probe = new THREE.Vector3()
     private travel = new THREE.Vector3()
@@ -175,7 +183,9 @@ export default class Scene {
         s.add(ground)
 
         // Lighting: the one the tractor's look was tuned under, like the game.
-        this.lighting = new StudioLighting(s, this.renderer, structuredClone(lookFor('VH_Tractor_A').scene), { width: 60, depth: 60 })
+        this.lightSettings = structuredClone(lookFor('VH_Tractor_A').scene)
+        this.baseLight = structuredClone(this.lightSettings)
+        this.lighting = new StudioLighting(s, this.renderer, this.lightSettings, { width: 60, depth: 60 })
 
         // The real cow, with its idle clip.
         this.cowGltf = await loader.loadAsync(cowUrl)
@@ -374,8 +384,38 @@ export default class Scene {
         return { x: p.x + this.iconAt.radius, y: p.y }
     }
 
+    /**
+     * Lights follow the backgrounds' crossfade every frame; the reflections (an environment map,
+     * costly to rebuild) in `moods.envSteps` steps per crossfade.
+     */
+    private updateMood() {
+        if (!this.lighting) return
+        if (!this.moods.on || !this.studioBackground || !this.backdrops.on) {
+            if (this.moodsWereOn) {
+                Object.assign(this.lightSettings, structuredClone(this.baseLight))
+                this.lighting.apply()
+                this.lighting.rebuildEnv()
+                this.moodsWereOn = false
+                this.moodEnvDirty = true
+            }
+            return
+        }
+        this.moodsWereOn = true
+        const moods = BACKDROPS.map((b) => MOODS[b.name]), w = this.backdrops.currentWeights()
+        const m = mixMoods(moods, w)
+        const steps = Math.max(1, Math.round(this.moods.envSteps))
+        const q = w.map((x) => Math.round(x * steps) / steps), total = q.reduce((a, b) => a + b, 0) || 1
+        m.env = mixMoods(moods, q.map((x) => x / total)).env
+        if (applyMood(this.lightSettings, m) || this.moodEnvDirty) {
+            this.lighting.rebuildEnv()
+            this.moodEnvDirty = false
+        }
+        this.lighting.apply()
+    }
+
     update(S: State, dt: number, events: GameEvent[]) {
         this.backdrops.update(S.phase === 'tutorial' ? 0 : S.diff, dt)
+        this.updateMood()
         for (const e of events) {
             if (e.type === 'zoneMiss' || e.type === 'zoneDirty') this.icons.fail()
             if (e.type === 'zoneHit') { this.udder.kick(e.perfect ? this.udder.perfectKick : this.udder.hitKick); this.punch = Math.max(this.punch, e.perfect ? 0.8 : 0.5) }
@@ -562,6 +602,7 @@ export default class Scene {
         u.add(this, 'studioBucket').name('bucket on pink background').onChange(() => this.layout())
         this.studio.addGui(u)
         this.backdrops.addGui(u)
+        addMoodsGui(u, this.moods, () => { this.moodEnvDirty = true })
         const studioCam = u.addFolder('studio camera').close()
         studioCam.add(this.studioCam, 'angle', -90, 90, 0.5); studioCam.add(this.studioCam, 'rise', -30, 60, 0.5)
         studioCam.add(this.studioCam, 'onTeat', 0, 1, 0.01).name('aim: udder / teat')

@@ -82,6 +82,11 @@ export class DifficultyBackdrops {
         this.weights.forEach((w, i) => { w.value = (i === this.to ? p : 0) + (i === this.from ? 1 - p : 0) })
     }
 
+    /** Each background's share of the screen now (they add up to 1). */
+    currentWeights(): number[] {
+        return this.weights.map((w) => w.value as number)
+    }
+
     addGui(parent: GUI) {
         const f = parent.addFolder('difficulty backgrounds').close()
         f.add(this, 'on').name('backgrounds by difficulty')
