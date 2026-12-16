@@ -8,50 +8,37 @@
 html,body{margin:0;height:100%;background:#f4efe6;overflow:hidden;touch-action:none;overscroll-behavior:none;font-family:system-ui,sans-serif;color:#2b2a33}
 canvas{display:block;width:100vw;height:100vh;cursor:ns-resize;user-select:none;-webkit-user-select:none}
 [hidden]{display:none!important}
+@font-face{font-family:Modulator;src:url(/fonts/Modulator.otf) format("opentype");font-display:block}
+/* Juicy (Émilien, 2026-12-16): the score, the +N flying to it, the stress frame. */
+#score{left:0;top:0;transform-origin:30% 45%}
+#score svg{width:300px;height:auto;display:block}
+#juicy{inset:0;overflow:hidden}
+#juicy .titleFront{position:absolute;pointer-events:none;height:auto}
+#juicy .flyer{position:absolute;left:0;top:0;font:400 64px/1 Modulator,system-ui,sans-serif;white-space:nowrap;background:linear-gradient(#AB0000,#FF4800);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(4px 7px 10px rgba(130,0,0,.25));will-change:transform}
+#stress{inset:0;opacity:0}
+#stress svg{width:100%;height:100%;display:block}
 .hud{position:fixed;pointer-events:none;font-weight:800}
-#timeBarWrap{position:fixed;left:0;top:0;width:100%;height:12px;background:#2b2a33}
-#timeBar{height:100%;width:100%;background:#ffc83d}
-#stats{left:16px;top:24px;font-size:18px;line-height:26px}
-#lives{color:#ff5a4f;font-size:20px}
-#agit{right:16px;top:20px;width:180px;text-align:center;font-size:12px;font-weight:700}
-#agitBar{height:14px;margin-top:6px;border-radius:7px;background:rgba(43,42,51,.15);overflow:hidden}
-#agitFill{height:100%;width:7%;border-radius:7px;background:#f2a7b4}
-#zoneLabel{left:0;top:0;font-size:22px;font-weight:900;white-space:nowrap}
+#tutorial{left:50%;top:56px;transform:translateX(-50%);font-size:22px;font-weight:900;color:#2b2a33;text-shadow:0 0 4px #fffdf7,0 0 8px #fffdf7;white-space:nowrap}
+#paused{left:50%;top:18px;transform:translateX(-50%);font-size:20px;font-weight:900;letter-spacing:.08em;background:rgba(43,42,51,.75);color:#fffdf7;padding:6px 14px;border-radius:10px}
 #floats{left:62%;top:42%;font-size:26px}
-#msg{left:62%;top:22%;font-size:44px;color:#ff5a4f}
-#warn{inset:0;border:14px solid rgba(255,90,79,.8);box-sizing:border-box;animation:blink .15s infinite alternate}
-#warn b{position:absolute;left:68%;top:35%;font-size:110px;color:#ff5a4f}
-@keyframes blink{to{opacity:.4}}
-#kick{inset:0;background:rgba(255,90,79,.28);display:flex;align-items:center;justify-content:center;font-size:min(96px,15vw);font-weight:900}
-#center{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;pointer-events:none}
-#center.idle,#center.over{background:rgba(244,239,230,.88)}
-#center h1{margin:0;font-size:min(80px,13vw);font-weight:900;letter-spacing:.02em}
-#center h1.pop{font-size:min(120px,20vw);color:#ff5a4f;animation:pop .2s}
-@keyframes pop{from{transform:scale(1.6)}}
-#center .big{font-size:24px;font-weight:800;margin:8px 0}
-#center .cta{font-size:24px;font-weight:800;color:#ff5a4f;margin:14px 0}
-#center .hint{font-size:16px;font-weight:600;color:#6b6a73;margin:4px 0}
-#center.rest .rest{background:rgba(244,239,230,.55);padding:10px 40px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
-#ui{position:fixed;left:12px;bottom:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;max-width:calc(100vw - 24px);font:600 13px system-ui,sans-serif;background:rgba(244,239,230,.88);padding:6px 8px;border-radius:12px}
+#ui{pointer-events:none;position:fixed;left:12px;bottom:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;max-width:calc(100vw - 24px);font:600 13px system-ui,sans-serif;background:rgba(244,239,230,.88);padding:6px 8px;border-radius:12px}
 #ui button{font:700 13px system-ui,sans-serif;padding:7px 11px;border:3px solid #2b2a33;border-radius:10px;background:#fffdf7;color:#2b2a33;cursor:pointer}
 #ui button:disabled{opacity:.4;cursor:default}
 #ui input{width:58px;font:700 13px system-ui,sans-serif;padding:4px;border:2px solid #2b2a33;border-radius:8px;background:#fffdf7}
 #ui select{font:700 13px system-ui,sans-serif;padding:4px;border:2px solid #2b2a33;border-radius:8px;background:#fffdf7}
 #dbg{position:fixed;right:12px;bottom:60px;width:300px;max-width:calc(100vw - 24px);margin:0;padding:8px 10px;font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;background:rgba(255,253,247,.9);border:2px solid #2b2a33;border-radius:10px;white-space:pre-wrap;word-break:break-all;pointer-events:none}
+#ui>*{pointer-events:auto} /* only the bar's controls take clicks; its background lets presses through */
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
-<div id="timeBarWrap"><div id="timeBar"></div></div>
-<div class="hud" id="stats"><div id="round"></div><div id="score"></div><div id="lives"></div><div id="combo"></div></div>
-<div class="hud" id="agit">NERVOUS COW<div id="agitBar"><div id="agitFill"></div></div></div>
-<div class="hud" id="zoneLabel" hidden></div>
+<div class="hud" id="stress"></div>
+<div class="hud" id="score"></div>
+<div class="hud" id="juicy"></div>
+<div class="hud" id="tutorial" hidden></div>
+<div class="hud" id="paused" hidden>PAUSE · P to resume</div>
 <div class="hud" id="floats"></div>
-<div class="hud" id="msg"></div>
-<div class="hud" id="warn" hidden><b>!</b></div>
-<div class="hud" id="kick" hidden>RELEASE!</div>
-<div id="center" class="idle"></div>
 <div id="ui"><button id="bConn">Connect the controller</button><button id="bInv" disabled>Reverse direction</button><label>Position <select id="selP" disabled></select></label><label>Pressure <select id="selQ" disabled></select></label><label>top <input id="cTop" type="number" step="any"></label><label>bottom <input id="cBot" type="number" step="any"></label><label>rest <input id="cRest" type="number" step="any"></label><label>max <input id="cFull" type="number" step="any"></label><span id="st"></span></div>
 <pre id="dbg" hidden></pre>
 <script type="module" src="/src/main.ts"></script>

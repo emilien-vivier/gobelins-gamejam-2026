@@ -33,6 +33,8 @@ interface SerialState {
 
 const clamp01 = (x: number) => Math.max(0, Math.min(1, x))
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
+/** Elements that keep their own clicks; a press anywhere else is the game's. */
+const CONTROLS = 'button, input, select, textarea, label, a, .lil-gui, #side'
 
 export class Input {
     private posTarget = 0
@@ -59,15 +61,21 @@ export class Input {
             const [y0, y1] = this.range()
             this.posTarget = clamp01((e.clientY - y0) / (y1 - y0))
         }
-        canvas.addEventListener('pointermove', set)
-        canvas.addEventListener('pointerdown', (e) => {
+        // Listened to on the whole window, not the canvas: whatever is drawn over it (texts, zone
+        // icons, the controller bar) can never swallow a press (Émilien felt texts blocked clicks).
+        // Only real controls (buttons, fields, the debug panel, the storybook's side panel) keep theirs.
+        const onControl = (e: Event) => e.target instanceof Element && e.target.closest(CONTROLS) !== null
+        addEventListener('pointermove', set)
+        addEventListener('pointerdown', (e) => {
             set(e)
+            if (onControl(e) || e.button > 0) return
+            e.preventDefault() // no text selection or focus change: the press is for the game
             this.down = true
-            try { canvas.setPointerCapture(e.pointerId) } catch { /* not capturable */ }
             this.onPress()
         })
-        canvas.addEventListener('pointerup', () => { this.down = false })
-        canvas.addEventListener('pointercancel', () => { this.down = false })
+        addEventListener('pointerup', () => { this.down = false })
+        addEventListener('pointercancel', () => { this.down = false })
+        addEventListener('blur', () => { this.down = false }) // let go outside the window
         canvas.addEventListener('contextmenu', (e) => e.preventDefault())
         addEventListener('keydown', (e) => {
             if (e.code === 'Space') { e.preventDefault(); this.down = true; this.onPress() }
@@ -109,8 +117,6 @@ export class Input {
             this.status('Reversed: ' + (s.inv ? 'yes' : 'no'))
             el.inv.blur()
         })
-        // clicks on the panel must not squeeze the ring
-        for (const t of ['pointerdown', 'pointerup', 'pointermove']) $('ui').addEventListener(t, (e) => e.stopPropagation())
         setInterval(() => this.refreshDebug(), 100)
     }
 
