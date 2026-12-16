@@ -30,8 +30,13 @@ export class Hud {
     private el = {
         tutorial: $('tutorial'), floats: $('floats'),
     }
-    private flyers = new PointsFlyers($('juicy'), $('score'))
+    private flyers: PointsFlyers
     private stress = new StressFrame($('stress'))
+
+    /** `onPointsLand`: a +N reaches the score (the score pop sound), with its combo. */
+    constructor(onPointsLand?: (combo: number) => void) {
+        this.flyers = new PointsFlyers($('juicy'), $('score'), onPointsLand)
+    }
 
     /** A new game: nothing left flying, the score back to 0. */
     reset() {
@@ -43,7 +48,7 @@ export class Hud {
         for (const ev of events) {
             if (ev.type === 'zoneHit' && ev.points > 0) {
                 const p = scene.pointScreen(ev.at)
-                this.flyers.add(ev.points, p.x, p.y)
+                this.flyers.add(ev.points, p.x, p.y, ev.combo)
             }
         }
         this.flyers.update(dt, S.score)

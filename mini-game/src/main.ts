@@ -1,5 +1,6 @@
 import GUI from 'lil-gui'
 import { Audio, type AudioSet, type SquirtChoice } from './audio'
+import { FX_NAMES, FX_VARIANTS, LOOP_NAMES, LOOP_VARIANTS, type FxName, type LoopName } from './gameSounds'
 import { GameLog, type GameRecord } from './gameLog'
 import { CFG } from './config'
 import { Hud } from './hud'
@@ -11,7 +12,7 @@ import Scene from './scene'
 const canvas = document.getElementById('c') as HTMLCanvasElement
 const scene = new Scene(canvas)
 const audio = new Audio()
-const hud = new Hud()
+const hud = new Hud((combo) => audio.pop(combo)) // a pop as each +N lands in the score
 const S = createState()
 const log = new GameLog('player')
 let wasFlowing = false // milk coming out last frame, for the squirt
@@ -91,6 +92,36 @@ audioGui.add(audio.metal, 'holdFade', 0, 0.5, 0.01).name('his WAVs: hold fade ou
 audioGui.add(audio.metal, 'volume', 0, 1, 0.01).name('press & slide volume')
 audioGui.add(audio.metal, 'mute').name('mute press & slide')
 audioGui.add(audio.metal, 'slideSpeedFull', 0.2, 5, 0.05).name('slide: full sound at speed')
+// The game's other sounds (Claude's synth variants, to pick by ear): one folder each, its variant
+// kept in this browser; picking a variant plays it once.
+const FX_LABELS: Record<FxName, string> = {
+    pop: 'score pop (+N lands)', miss: 'miss', heart: 'heartbeat (stress)', lose: 'defeat',
+    start: 'game start', milestone: 'combo bell', clap: 'slide release clap',
+}
+for (const name of FX_NAMES) {
+    const f = audioGui.addFolder('sound · ' + FX_LABELS[name]).close(), s = audio.fx[name]
+    f.add(s, 'variant', [...FX_VARIANTS[name]]).name('variant').onChange((v: string) => audio.setFx(name, v))
+    f.add(s, 'volume', 0, 1, 0.01)
+    f.add(s, 'mute')
+    f.add(s, 'pitchRandom', 0, 6, 0.1).name('pitch random ± (semitones)')
+    f.add({ play: () => audio.playFx(name) }, 'play').name('▶ play')
+    if (name === 'pop') f.add(audio.rules, 'comboPitchSteps', 0, 7, 1).name('combo pitch: max scale steps')
+    if (name === 'milestone') f.add(audio.rules, 'milestoneEvery', 0, 20, 1).name('every N combos (0 = off)')
+    if (name === 'heart') {
+        f.add(audio.rules, 'heartFrom', 0, 100, 1).name('beats above stress')
+        f.add(audio.rules, 'heartSlow', 0.2, 2, 0.01).name('s between beats (low)')
+        f.add(audio.rules, 'heartFast', 0.2, 2, 0.01).name('s between beats (limit)')
+    }
+    if (name === 'lose') f.add(audio.rules, 'silenceAfterLose', 0, 4, 0.05).name('silence after (s)')
+}
+const LOOP_LABELS: Record<LoopName, string> = { stress: 'stress loop (volume follows stress)', ambience: 'ambience' }
+for (const name of LOOP_NAMES) {
+    const f = audioGui.addFolder('sound · ' + LOOP_LABELS[name]).close(), s = audio.loops[name]
+    f.add(s, 'variant', [...LOOP_VARIANTS[name]]).name('variant').onChange((v: string) => audio.setLoop(name, v))
+    f.add(s, 'volume', 0, 1, 0.01)
+    f.add(s, 'mute')
+    if (name === 'stress') f.add(audio.rules, 'stressPreview').name('preview as at the limit')
+}
 bind(gui.addFolder('juicy (looks)').close(), JUICY)
 const logs = gui.addFolder('game logs').close()
 logs.add(who, 'name').name('player (for the logs)').onFinishChange((v: string) => {
@@ -112,6 +143,7 @@ function setPaused(on: boolean) {
     pausedTag.hidden = !on
     audio.slide(false, 0)
     audio.hold(false)
+    audio.tick(0, CFG.stress.limit, false) // no stress loop or heartbeat while paused
 }
 gui.add(pause, 'on').name('pause (P)').listen().onChange((v: boolean) => setPaused(v))
 addEventListener('keydown', (e) => {
@@ -170,6 +202,8 @@ function frame(now: number) {
     // His hold sound while a hold point fills (its progress went up this frame).
     audio.hold(S.zone.held > prevHeld)
     prevHeld = S.zone.held
+    // Stress loop, heartbeat and ambience.
+    audio.tick(S.stress, CFG.stress.limit, S.phase === 'play')
     scene.update(S, dt, events)
     hud.update(S, scene, events, dt)
     requestAnimationFrame(frame)

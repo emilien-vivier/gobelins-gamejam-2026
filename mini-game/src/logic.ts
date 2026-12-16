@@ -25,7 +25,7 @@ export type PointKind = 'click' | 'hold'
 export type GameEvent =
     | { type: 'start' }
     | { type: 'zoneStep' } // a slide has started, or the first half of a double is validated
-    | { type: 'zoneHit'; perfect: boolean; combo: number; points: number; at: number } // points scored, at this teat height
+    | { type: 'zoneHit'; perfect: boolean; combo: number; points: number; at: number; zoneType: ZoneType } // points scored, at this teat height; the zone's type (a slide's release clap)
     | { type: 'zoneDirty'; lostCombo: boolean }
     | { type: 'zoneMiss'; lostCombo: boolean }
     | { type: 'stressUp'; stress: number }
@@ -355,7 +355,7 @@ export function update(S: State, c: Controls, dt: number, rng: Rng = Math.random
             addFloat(S, 'TRY AGAIN', false)
             tutorialZone(S)
         } else if (result === 'done') {
-            ev.push({ type: 'zoneHit', perfect: false, combo: 0, points: 0, at: zoneAim(S.zone) })
+            ev.push({ type: 'zoneHit', perfect: false, combo: 0, points: 0, at: zoneAim(S.zone), zoneType: S.zone.type })
             addFloat(S, 'WELL DONE', true)
             S.jet = M.jetTime
             if (++S.tutorial >= TUTORIAL.length) ev.push({ type: 'tutorialDone' })
@@ -398,7 +398,7 @@ export function update(S: State, c: Controls, dt: number, rng: Rng = Math.random
             const perfect = frac > Z.perfectFrac
             // The points it scores fly from the zone to the score (the HUD's juicy +N).
             const score = Math.round(S.milk * CFG.endless.pointsPerMilk)
-            ev.push({ type: 'zoneHit', perfect, combo: S.combo, points: score - S.score, at: zoneAim(Zo) })
+            ev.push({ type: 'zoneHit', perfect, combo: S.combo, points: score - S.score, at: zoneAim(Zo), zoneType: Zo.type })
             S.score = score
             S.jet = M.jetTime
             advanceZone(S, rng)

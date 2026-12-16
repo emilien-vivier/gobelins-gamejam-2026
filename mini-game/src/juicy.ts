@@ -67,7 +67,7 @@ export const JUICY = {
 const easeOutBack = (t: number) => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2
 const easeIn = (t: number) => t * t * t
 
-interface Flyer { el: HTMLElement; points: number; x: number; y: number; t: number }
+interface Flyer { el: HTMLElement; points: number; combo: number; x: number; y: number; t: number }
 
 /** The +N that pop where points were scored and fly to the score, which counts them on arrival. */
 export class PointsFlyers {
@@ -78,18 +78,22 @@ export class PointsFlyers {
     private bump = 0
     private bumpVel = 0
 
-    constructor(layer: HTMLElement, score: HTMLElement) {
+    /** `onLand`: a +N reaches the score (its pop sound), with the combo it was scored at. */
+    private onLand: (combo: number) => void
+
+    constructor(layer: HTMLElement, score: HTMLElement, onLand: (combo: number) => void = () => {}) {
         this.layer = layer
         this.score = score
+        this.onLand = onLand
     }
 
-    /** Points scored at (x, y) on screen. */
-    add(points: number, x: number, y: number) {
+    /** Points scored at (x, y) on screen, at this combo. */
+    add(points: number, x: number, y: number, combo = 0) {
         const el = document.createElement('div')
         el.className = 'flyer'
         el.textContent = '+' + points
         this.layer.append(el)
-        this.flyers.push({ el, points, x: x + JUICY.sideOffset, y, t: 0 })
+        this.flyers.push({ el, points, combo, x: x + JUICY.sideOffset, y, t: 0 })
     }
 
     reset() {
@@ -111,6 +115,7 @@ export class PointsFlyers {
                 f.el.remove()
                 this.flyers.splice(i, 1)
                 this.bumpVel += JUICY.scoreBounce * JUICY.bounceStiffness / 10 // every +N that lands kicks the bounce again
+                this.onLand(f.combo)
                 continue
             }
             flying += f.points

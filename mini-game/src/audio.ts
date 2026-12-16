@@ -1,6 +1,7 @@
 import type { GameEvent } from './logic'
 import { renderSquirt, SQUIRT_KINDS, type SquirtKind } from './squirtSound'
 import { nextVariation, renderSound, SOUND_SETS, SR, type SoundSet } from './metalSound'
+import { comboSemitones, FX_NAMES, FX_VARIANTS, heartInterval, isMilestone, LOOP_NAMES, LOOP_VARIANTS, renderFx, renderLoop, type FxName, type LoopName } from './gameSounds'
 
 /** 'wav': Émilien's own recordings (public/sounds/) for the press and the hold, with a synth slide. */
 export type AudioSet = SoundSet | 'wav'
@@ -24,6 +25,33 @@ const savedSquirt = (): SquirtChoice => {
         return 'wet' // Émilien's pick (2026-12-16): wet, bubbles
     }
 }
+/** A variant picked in the debug panel, kept in this browser (the first one by default). */
+const savedVariant = (key: string, variants: readonly string[]): string => {
+    try {
+        const v = localStorage.getItem('mini-game.' + key)
+        return v && variants.includes(v) ? v : variants[0]
+    } catch {
+        return variants[0]
+    }
+}
+const saveVariant = (key: string, v: string) => {
+    try { localStorage.setItem('mini-game.' + key, v) } catch { /* private mode: not remembered */ }
+}
+/** Each one-shot's settings (debug panel "audio · <sound>"): variant, volume, mute, random pitch (± semitones). */
+export interface FxSettings { variant: string; volume: number; mute: boolean; pitchRandom: number }
+// Claude's starting volumes and random pitches, to tune by ear: the pop and the bell stay light, the
+// heartbeat keeps its pitch (a heart does not change note), the ambience is barely there.
+const FX_DEFAULTS: Record<FxName, { volume: number; pitchRandom: number }> = {
+    pop: { volume: 0.5, pitchRandom: 0.3 },
+    miss: { volume: 0.6, pitchRandom: 1.5 },
+    heart: { volume: 0.7, pitchRandom: 0 },
+    lose: { volume: 0.8, pitchRandom: 0.5 },
+    start: { volume: 0.5, pitchRandom: 0 },
+    milestone: { volume: 0.35, pitchRandom: 0 },
+    clap: { volume: 0.4, pitchRandom: 2 },
+}
+const LOOP_DEFAULTS: Record<LoopName, number> = { stress: 0.5, ambience: 0.12 }
+
 const WAV = { press: '/sounds/press.wav', hold: '/sounds/hold.wav', slide: '/sounds/slide.wav', squirt: '/sounds/squirt.wav' }
 // The part of his slide.wav that loops (s): after its swell, before it dies away; the end is
 // crossfaded into the start so the loop has no click.
@@ -41,6 +69,26 @@ export class Audio {
     private lastClick = -1
     private slides: Partial<Record<AudioSet, { src: AudioBufferSourceNode; gain: GainNode }>> = {}
     private holdBuf: AudioBuffer | null = null
+    /** The game's other one-shots (gameSounds.ts): score pop, miss, heartbeat, defeat, start, combo bell, slide clap. */
+    fx = Object.fromEntries(FX_NAMES.map((n) => [n, { variant: savedVariant('fx.' + n, FX_VARIANTS[n]), mute: false, ...FX_DEFAULTS[n] }])) as Record<FxName, FxSettings>
+    /** The stress loop (volume follows the stress) and the ambience (always on, very quiet). */
+    loops = Object.fromEntries(LOOP_NAMES.map((n) => [n, { variant: savedVariant('loop.' + n, LOOP_VARIANTS[n]), volume: LOOP_DEFAULTS[n], mute: false }])) as Record<LoopName, { variant: string; volume: number; mute: boolean }>
+    /** When they play (Émilien's asks, 2026-12-16; numbers are Claude's, to tune). */
+    rules = {
+        comboPitchSteps: 4, // the pop goes up one scale step per combo, at most this many (4 = a fifth)
+        milestoneEvery: 5, // the combo bell rings every this many combos
+        heartFrom: 40, // stress above which the heart beats (Émilien)
+        heartSlow: 0.9, // s between beats just above that ...
+        heartFast: 0.45, // ... and at the stress limit
+        silenceAfterLose: 1.2, // s of silence after the defeat sound, before the start sound and the ambience come back
+        stressPreview: false, // plays the stress loop and heart as at the limit, to hear them
+    }
+    private fxBufs = new Map<string, AudioBuffer[]>()
+    private loopVoices: Partial<Record<LoopName, { src: AudioBufferSourceNode; gain: GainNode; variant: string }>> = {}
+    private nextBeat = 0
+    /** Until then (audio clock), only the press sounds play: the silence after a defeat. */
+    private quietUntil = 0
+
     /** Émilien's squirt.wav when milk comes out (every sound set). */
     squirtFx = { kind: savedSquirt(), volume: 0.8, mute: false, pitchRandom: 2 }
     private squirtBuf: { buf: AudioBuffer; offset: number } | null = null
@@ -101,6 +149,8 @@ export class Audio {
             this.ac = new AudioContext()
             this.loadSet(this.metal.set)
             void this.loadSquirt()
+            // The loops a moment later, so the first press is not held up by their render.
+            setTimeout(() => LOOP_NAMES.forEach((n) => this.ensureLoop(n)), 100)
         } catch {
             this.ac = null
         }
@@ -231,30 +281,120 @@ export class Audio {
         this.squirtVoice = { src, gain }
     }
 
-    private blip(f: number, d: number, type: OscillatorType = 'square', vol = 0.08) {
-        const ac = this.ac
-        if (!ac) return
-        const o = ac.createOscillator(), g = ac.createGain()
-        o.type = type
-        o.frequency.value = f
-        g.gain.setValueAtTime(vol, ac.currentTime)
-        g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + d)
-        o.connect(g).connect(ac.destination)
-        o.start()
-        o.stop(ac.currentTime + d)
+    /** Picks a one-shot's variant, remembers it in this browser and plays it once to hear it. */
+    setFx(name: FxName, variant: string) {
+        this.fx[name].variant = variant
+        saveVariant('fx.' + name, variant)
+        this.playFx(name)
     }
 
-    // No milk jet hum any more (Émilien, 2026-12-16): its note rose as the bucket filled.
+    /** Picks a loop's variant and remembers it; the loop switches at once. */
+    setLoop(name: LoopName, variant: string) {
+        this.loops[name].variant = variant
+        saveVariant('loop.' + name, variant)
+        this.ensureLoop(name)
+    }
 
+    /** A one-shot's buffers: three noise variations, rendered the first time they are needed. */
+    private fxBuffers(name: FxName, variant: string): AudioBuffer[] {
+        const key = name + '/' + variant
+        let bufs = this.fxBufs.get(key)
+        if (!bufs && this.ac) {
+            const ac = this.ac
+            bufs = [1, 2, 3].map((seed) => {
+                const data = renderFx(name, variant, seed), b = ac.createBuffer(1, data.length, SR)
+                b.copyToChannel(data as Float32Array<ArrayBuffer>, 0)
+                return b
+            })
+            this.fxBufs.set(key, bufs)
+        }
+        return bufs ?? []
+    }
+
+    /** Plays a one-shot `semitones` up (plus its random pitch), at `when` on the audio clock (0 = now). Returns its length (s). */
+    playFx(name: FxName, semitones = 0, when = 0): number {
+        const ac = this.ac, s = this.fx[name]
+        if (!ac || s.mute) return 0
+        const bufs = this.fxBuffers(name, s.variant)
+        if (!bufs.length) return 0
+        const src = ac.createBufferSource(), gain = ac.createGain()
+        src.buffer = bufs[Math.floor(Math.random() * bufs.length)]
+        src.playbackRate.value = pressRate(semitones, s.pitchRandom, Math.random)
+        gain.gain.value = s.volume
+        src.connect(gain).connect(ac.destination)
+        src.start(when)
+        return src.buffer.duration / src.playbackRate.value
+    }
+
+    /** Starts a loop silent (its volume is set every frame by `tick`), or switches it to the picked variant. */
+    private ensureLoop(name: LoopName) {
+        const ac = this.ac, variant = this.loops[name].variant, old = this.loopVoices[name]
+        if (!ac || old?.variant === variant) return
+        const data = renderLoop(name, variant, 1), b = ac.createBuffer(1, data.length, SR)
+        b.copyToChannel(data as Float32Array<ArrayBuffer>, 0)
+        const src = ac.createBufferSource(), gain = ac.createGain()
+        src.buffer = b
+        src.loop = true
+        gain.gain.value = 0
+        src.connect(gain).connect(ac.destination)
+        src.start()
+        if (old) {
+            old.gain.gain.setTargetAtTime(0, ac.currentTime, 0.05)
+            old.src.stop(ac.currentTime + 0.3)
+        }
+        this.loopVoices[name] = { src, gain, variant }
+    }
+
+    /** A +N lands in the score: a pop, a scale step higher for each combo, capped. */
+    pop(combo: number) {
+        this.playFx('pop', comboSemitones(combo, this.rules.comboPitchSteps))
+    }
+
+    /**
+     * Every frame: the stress loop's volume follows the stress (0 to `limit`), the heart beats past
+     * `rules.heartFrom`, faster as stress grows, and the ambience plays, except in the silence after
+     * a defeat. `playing`: a game is on (not the tutorial or the pause).
+     */
+    tick(stress: number, limit: number, playing: boolean) {
+        const ac = this.ac
+        if (!ac) return
+        const now = ac.currentTime, quiet = now < this.quietUntil, R = this.rules
+        if (R.stressPreview) { stress = limit; playing = true }
+        const level = playing && !quiet ? Math.max(0, Math.min(1, stress / limit)) : 0
+        const set = (name: LoopName, v: number, tc: number) => {
+            const voice = this.loopVoices[name], L = this.loops[name]
+            voice?.gain.gain.setTargetAtTime(L.mute ? 0 : v * L.volume, now, tc)
+        }
+        set('stress', level, 0.15)
+        set('ambience', quiet ? 0 : 1, quiet ? 0.03 : 0.4)
+        const every = playing && !quiet ? heartInterval(stress, R.heartFrom, limit, R.heartSlow, R.heartFast) : Infinity
+        if (!Number.isFinite(every)) this.nextBeat = 0
+        else if (now >= this.nextBeat) {
+            this.playFx('heart')
+            this.nextBeat = now + every
+        }
+    }
+
+    // No milk jet hum any more (Émilien, 2026-12-16): its note rose as the bucket filled. No 8-bit
+    // blips any more either (start, miss, stress, defeat): replaced by the sounds of gameSounds.ts.
     play(e: GameEvent) {
+        const now = this.ac?.currentTime ?? 0
         switch (e.type) {
-            case 'start': this.blip(520, 0.12, 'square', 0.07); break
-            // No 8-bit blip on a step or a validated zone (Émilien, 2026-12-16): the press and hold
-            // sounds of the chosen set (pipes, latex, his WAVs) already play there.
+            // After a defeat, the start sound waits for the end of the silence.
+            case 'start': this.playFx('start', 0, Math.max(now, this.quietUntil)); break
+            // The press and hold sounds of the chosen set already play on a step or a validated zone.
+            case 'zoneHit':
+                if (e.zoneType === 'slide') this.playFx('clap')
+                if (isMilestone(e.combo, this.rules.milestoneEvery)) this.playFx('milestone')
+                break
             case 'zoneDirty':
-            case 'zoneMiss': if (e.lostCombo) this.blip(140, 0.15, 'sawtooth'); break
-            case 'stressUp': this.blip(200, 0.25, 'sawtooth', 0.09); break
-            case 'lose': this.blip(150, 0.4, 'sawtooth', 0.1); break
+            case 'zoneMiss': this.playFx('miss'); break
+            // A stress rise is heard through the stress loop and the heart (tick), not a sound of its own.
+            case 'lose': {
+                const d = this.playFx('lose')
+                this.quietUntil = now + d + this.rules.silenceAfterLose
+                break
+            }
         }
     }
 }
