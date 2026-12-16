@@ -5,7 +5,7 @@ import type Scene from './scene'
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
 
-/** What to do now, next to the target zone. */
+/** What to do now, next to the target zone: in the storybook only (not in the game, Émilien 2026-12-16). */
 export function zoneLabel(S: State): [string, string] {
     const press = '#b8860b', release = '#2b9a5b', Z = S.zone
     const kind = pointKind(Z)
@@ -23,12 +23,12 @@ export function zoneLabel(S: State): [string, string] {
     return ['● PRESS', press]
 }
 
-// DOM overlay: the score (top left), the juicy +N, the stress frame, the zone's label and
-// short messages. No title or end screen (Émilien, 2026-12-15), and none of the earlier counters
+// DOM overlay: the score (top left), the juicy +N, the stress frame and short messages. No action
+// word by the zone ("PRESS", "PRESS AND HOLD"...: removed, Émilien 2026-12-16; the storybook keeps it). No title or end screen (Émilien, 2026-12-15), and none of the earlier counters
 // (time, lives, nervous cow bar, last game line: removed, Émilien 2026-12-16). Nothing here takes clicks.
 export class Hud {
     private el = {
-        tutorial: $('tutorial'), label: $('zoneLabel'), floats: $('floats'),
+        tutorial: $('tutorial'), floats: $('floats'),
     }
     private flyers = new PointsFlyers($('juicy'), $('score'))
     private stress = new StressFrame($('stress'))
@@ -48,17 +48,6 @@ export class Hud {
         }
         this.flyers.update(dt, S.score)
         this.stress.update(dt, S.phase === 'play' ? S.stress / CFG.stress.limit : 0)
-
-        // label of the target box
-        const showZone = S.phase === 'play' || S.phase === 'intro' || S.phase === 'tutorial'
-        e.label.hidden = !showZone
-        if (showZone) {
-            const p = scene.zoneScreen(S)
-            e.label.style.transform = `translate(${p.x - 14}px, ${p.y}px) translate(-100%, -50%)`
-            const [text, color] = zoneLabel(S)
-            e.label.textContent = text
-            e.label.style.color = color
-        }
 
         // short messages (a failure's reason, the tutorial's TRY AGAIN / WELL DONE)
         e.floats.innerHTML = S.floats
