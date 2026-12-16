@@ -19,9 +19,9 @@ const SQUIRT_KEY = 'mini-game.squirt'
 const savedSquirt = (): SquirtChoice => {
     try {
         const v = localStorage.getItem(SQUIRT_KEY)
-        return v && (v === 'wav' || (SQUIRT_KINDS as string[]).includes(v)) ? (v as SquirtChoice) : 'wav'
+        return v && (v === 'wav' || (SQUIRT_KINDS as string[]).includes(v)) ? (v as SquirtChoice) : 'wet'
     } catch {
-        return 'wav'
+        return 'wet' // Émilien's pick (2026-12-16): wet, bubbles
     }
 }
 const WAV = { press: '/sounds/press.wav', hold: '/sounds/hold.wav', slide: '/sounds/slide.wav', squirt: '/sounds/squirt.wav' }
