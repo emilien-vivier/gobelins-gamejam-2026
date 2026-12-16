@@ -24,7 +24,7 @@ const savedSquirt = (): SquirtChoice => {
         return 'wet' // Émilien's pick (2026-12-16): wet, bubbles
     }
 }
-const WAV = { press: '/sounds/press.wav', hold: '/sounds/hold.wav', slide: '/sounds/slide.wav', squirt: '/sounds/squirt.wav' }
+const WAV = { press: '/sounds/press.wav', hold: '/sounds/hold.wav', slide: '/sounds/slide.wav', squirt: '/sounds/squirt.wav', moo: '/sounds/moo.wav' }
 // The part of his slide.wav that loops (s): after its swell, before it dies away; the end is
 // crossfaded into the start so the loop has no click.
 const SLIDE_LOOP = { start: 0.4, end: 5, crossfade: 0.3 }
@@ -41,6 +41,10 @@ export class Audio {
     private lastClick = -1
     private slides: Partial<Record<AudioSet, { src: AudioBufferSourceNode; gain: GainNode }>> = {}
     private holdBuf: AudioBuffer | null = null
+    /** Émilien's moo.wav when a zone is missed or failed (every sound set). */
+    mooFx = { volume: 0.8, mute: false, pitchRandom: 1 }
+    private mooBuf: { buf: AudioBuffer; offset: number } | null = null
+    private mooVoice: { src: AudioBufferSourceNode; gain: GainNode } | null = null
     /** Émilien's squirt.wav when milk comes out (every sound set). */
     squirtFx = { kind: savedSquirt(), volume: 0.8, mute: false, pitchRandom: 2 }
     private squirtBuf: { buf: AudioBuffer; offset: number } | null = null
@@ -101,6 +105,7 @@ export class Audio {
             this.ac = new AudioContext()
             this.loadSet(this.metal.set)
             void this.loadSquirt()
+            void this.loadMoo()
         } catch {
             this.ac = null
         }
@@ -189,6 +194,36 @@ export class Audio {
         }
     }
 
+    private async loadMoo() {
+        const ac = this.ac
+        if (!ac) return
+        try {
+            const buf = await ac.decodeAudioData(await (await fetch(WAV.moo)).arrayBuffer())
+            this.mooBuf = { buf, offset: soundStart(buf) }
+        } catch (e) {
+            console.warn('mini-game: could not load moo.wav', e)
+        }
+    }
+
+    /** A missed zone: his moo, leading silence skipped, a random pitch; a new one cuts the last short (no pile-up). */
+    moo() {
+        const ac = this.ac, m = this.mooBuf
+        if (!ac || !m || this.mooFx.mute) return
+        const t = ac.currentTime
+        if (this.mooVoice) {
+            this.mooVoice.gain.gain.setTargetAtTime(0, t, 0.013)
+            this.mooVoice.src.stop(t + 0.04)
+        }
+        const src = ac.createBufferSource(), gain = ac.createGain()
+        src.buffer = m.buf
+        src.playbackRate.value = pressRate(0, this.mooFx.pitchRandom, Math.random)
+        gain.gain.value = this.mooFx.volume
+        src.connect(gain).connect(ac.destination)
+        src.start(0, m.offset)
+        src.onended = () => { if (this.mooVoice?.src === src) this.mooVoice = null }
+        this.mooVoice = { src, gain }
+    }
+
     private async loadSquirt() {
         const ac = this.ac
         if (!ac) return
@@ -251,8 +286,9 @@ export class Audio {
             case 'start': this.blip(520, 0.12, 'square', 0.07); break
             // No 8-bit blip on a step or a validated zone (Émilien, 2026-12-16): the press and hold
             // sounds of the chosen set (pipes, latex, his WAVs) already play there.
+            // His moo on every missed or failed zone (Émilien, 2026-12-16), in place of the old buzz.
             case 'zoneDirty':
-            case 'zoneMiss': if (e.lostCombo) this.blip(140, 0.15, 'sawtooth'); break
+            case 'zoneMiss': this.moo(); break
             case 'stressUp': this.blip(200, 0.25, 'sawtooth', 0.09); break
             case 'lose': this.blip(150, 0.4, 'sawtooth', 0.1); break
         }
