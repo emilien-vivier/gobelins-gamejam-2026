@@ -13,6 +13,7 @@ pnpm --filter @gob/mini-game build
 
 - **Ring position** = mouse height (the screen height of the teat is mapped onto 0..1). **Pressure** = held click or Space.
 - A round target zone appears on the teat. Move the ring into it, then **press**, before it fills up. Pressing is only needed inside a zone, whatever the direction; arriving already pressed does not count. Each validated zone builds the combo (x0.25 per step, up to 6).
+- **Slide length** (Émilien, 2026-12-16: longer and random): the two ends of a slide or a double are 0.45 to 0.75 of the teat apart, a fresh random length each time, then placed where it fits on the teat (`zoneTypes.linkMin`/`linkMax`, were 0.3 to 0.5; Claude's values, to confirm).
 - Milk comes from validated zones (and from going down during a slide). A missed zone loses the combo and stresses the cow.
 - Only the udder is played: there are no hoofs (removed, Émilien, 2026-12-15).
 - **Endless** (Émilien, 2026-12-15): no rounds and no round timer, you milk as long as you can. There are no title, intro or end screens: the game starts when the page has loaded and starts again at once when it is lost.

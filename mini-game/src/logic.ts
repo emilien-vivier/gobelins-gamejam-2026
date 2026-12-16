@@ -174,10 +174,13 @@ export function pickZone(from: number, rng: Rng, elapsed = 0): ZoneSpec {
     }
     const { type, first, second } = VARIANTS[variant]
     if (type !== 'click') {
+        // The length first, at random between linkMin and linkMax (Émilien, 2026-12-16: longer, random
+        // slides), then a place on the teat that fits it, so long slides are as likely as short ones.
         for (let i = 0; i < 40; i++) {
-            const center = rnd(rng, z.centerMin, z.centerMax - T.linkMin)
+            const length = rnd(rng, T.linkMin, Math.min(T.linkMax, z.centerMax - z.centerMin))
+            const center = rnd(rng, z.centerMin, z.centerMax - length)
             if (Math.abs(center - from) < z.minGap) continue
-            return { type, center, end: rnd(rng, center + T.linkMin, Math.min(z.centerMax, center + T.linkMax)), first, second }
+            return { type, center, end: center + length, first, second }
         }
     }
     return { ...click(pickCenter(from, rng)), first, second }

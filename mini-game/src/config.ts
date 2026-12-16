@@ -70,8 +70,10 @@ export const CFG = {
     },
     // The rules of the linked zones (slide and double).
     zoneTypes: {
-        linkMin: 0.3, // distance between the two ends of a slide or a double
-        linkMax: 0.5,
+        // Distance between the two ends of a slide or a double, random between these (teat lengths).
+        // Longer since Émilien asked (2026-12-16), was 0.3-0.5; Claude's values, to confirm.
+        linkMin: 0.45,
+        linkMax: 0.75,
         slideReward: 1.5, // milk, times the reward of a click zone
         doubleReward: 2,
         pressOn: 0.55, // pressure that counts as pressing ...
