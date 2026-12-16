@@ -1,4 +1,4 @@
-// Émilien's metal pipe sounds ("Atelier tuyaux" artifact, 2026-12-16), ported as is: a small modal
+// Émilien's metal pipe sounds, and a latex set to compare ("Atelier tuyaux" artifact, 2026-12-16), ported as is: a small modal
 // synth (six partials of a struck or rubbed metal tube) that renders each sound into a buffer once,
 // on the first press. No audio files. The parameters are the artifact's defaults; his own tweaks
 // stay in his browser until he copies them ("Copier les réglages") into METAL_SOUNDS below.
@@ -30,9 +30,39 @@ export const METAL_SOUNDS: Record<'click' | 'swoosh' | 'slide' | 'hold', { loop:
     hold: { loop: true, p: { ...BASE, att: 0.08, rel: 0.15, vol: 0.6, f0: 540, decay: 0.6, bright: 0.8, beat: 0.004, dur: 2, rate: 70, jit: 18, hiss: 0.004 } },
 }
 
+/** A sound: which of the artifact's four recipes, whether it loops, and its settings. */
+export interface SoundDef { algo: keyof typeof METAL_SOUNDS; loop: boolean; p: Params }
+
+// Latex set (Émilien asked 2026-12-16 for latex sounds to compare with the pipes; he has no latex
+// preset, so these are Claude's interpretation, to replace with his settings): the same recipes,
+// tuned so they sound like rubber, not metal: few, dull, very damped partials (a stretched membrane's
+// ratios), a soft hit, a fast pitch drop for the elastic snap; the slide is a stick-slip squeak
+// (the "hold" recipe: an irregular train of tiny catches), muffled by a low-pass.
+const MEMBRANE_RATIOS = [1, 1.59, 2.14, 2.3, 2.65, 2.92]
+const LATEX_GAINS = [1, 0.5, 0.25, 0.15, 0.08, 0.04]
+const LATEX_BASE: Params = { ...BASE, metal: 'latex' }
+MEMBRANE_RATIOS.forEach((r, i) => { LATEX_BASE['r' + i] = r; LATEX_BASE['g' + i] = LATEX_GAINS[i] })
+
+export const LATEX_SOUNDS: Record<'click' | 'slide', SoundDef> = {
+    // A dull elastic snap: soft 5 ms hit, short ring, pitch falling 7 semitones fast, a touch of drive for the "pop".
+    click: { algo: 'click', loop: false, p: { ...LATEX_BASE, att: 0.001, rel: 0.08, vol: 0.8, f0: 190, decay: 0.07, bright: 0.35, beat: 0.02, dur: 0.35, hit: 5, p0: 5, p1: -7, csweep: 'out', lp: 3500, hp: 60, drive: 0.35 } },
+    // A rubber squeak: stick-slip catches about 220 per second, quite irregular, muffled.
+    slide: { algo: 'hold', loop: true, p: { ...LATEX_BASE, att: 0.08, rel: 0.15, vol: 0.6, f0: 620, decay: 0.05, bright: 0.5, beat: 0.01, dur: 2, rate: 220, jit: 70, hiss: 0.02, lp: 4500, hp: 150 } },
+}
+
+/** The sets the debug panel switches between: Émilien's metal pipes, or Claude's latex. */
+export const SOUND_SETS = {
+    pipes: { click: { algo: 'click', ...METAL_SOUNDS.click }, slide: { algo: 'slide', ...METAL_SOUNDS.slide } },
+    latex: LATEX_SOUNDS,
+} satisfies Record<string, Record<'click' | 'slide', SoundDef>>
+export type SoundSet = keyof typeof SOUND_SETS
+
+/** Renders one of the artifact's metal sounds with its default settings. */
+export const renderMetal = (key: keyof typeof METAL_SOUNDS, seed: number) => renderSound({ algo: key, ...METAL_SOUNDS[key] }, seed)
+
 /** Renders one sound (the artifact's `render`): `seed` picks the variation. */
-export function renderMetal(key: keyof typeof METAL_SOUNDS, seed: number): Float32Array {
-    const { loop, p: q } = METAL_SOUNDS[key]
+export function renderSound(def: SoundDef, seed: number): Float32Array {
+    const { algo: key, loop, p: q } = def
     const p = q as Record<string, number> & Params
     const num = (k: string) => Number(p[k])
     let a = (seed * 2654435761) >>> 0

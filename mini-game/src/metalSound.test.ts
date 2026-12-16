@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { nextVariation, renderMetal, SR } from './metalSound'
+import { nextVariation, renderMetal, renderSound, SOUND_SETS, SR } from './metalSound'
 
 describe('metal sounds', () => {
     it('a click lasts 1.2 s and peaks at its volume (0.8)', () => {
@@ -27,5 +27,22 @@ describe('metal sounds', () => {
             last = v
         }
         expect(nextVariation(1, 0, rng)).toBe(0)
+    })
+})
+
+describe('latex sounds (test set)', () => {
+    it('a latex click is a short 0.35 s snap peaking at its volume (0.8)', () => {
+        const x = renderSound(SOUND_SETS.latex.click, 7)
+        expect(x.length).toBe(15435) // 0.35 s at 44.1 kHz
+        expect(Math.max(...x.map(Math.abs))).toBeCloseTo(0.8, 2)
+        expect(x.every(Number.isFinite)).toBe(true)
+    })
+    it('the latex slide loop is 2 s long and starts and ends without a click', () => {
+        const x = renderSound(SOUND_SETS.latex.slide, 7)
+        expect(x.length).toBe(2 * SR)
+        expect(Math.abs(x[0] - x[x.length - 1])).toBeLessThan(0.2)
+    })
+    it('the pipes set renders exactly the metal sounds', () => {
+        expect(renderSound(SOUND_SETS.pipes.click, 7)).toEqual(renderMetal('click', 7))
     })
 })

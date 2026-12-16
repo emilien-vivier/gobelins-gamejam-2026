@@ -1,5 +1,6 @@
 import GUI from 'lil-gui'
 import { Audio } from './audio'
+import type { SoundSet } from './metalSound'
 import { GameLog, type GameRecord } from './gameLog'
 import { CFG } from './config'
 import { Hud } from './hud'
@@ -79,8 +80,9 @@ for (const [name, group] of Object.entries(CFG)) bind(gui.addFolder('gameplay ·
 audio.streamVolume = 0.05
 const audioGui = gui.addFolder('audio')
 audioGui.add(audio, 'streamVolume', 0, 0.2, 0.001)
-audioGui.add(audio.metal, 'volume', 0, 1, 0.01).name('metal sounds volume')
-audioGui.add(audio.metal, 'mute').name('mute metal sounds')
+audioGui.add(audio.metal, 'set', { 'metal pipes': 'pipes', 'latex (test)': 'latex' }).name('press & slide sounds').onChange((v: SoundSet) => audio.setSet(v))
+audioGui.add(audio.metal, 'volume', 0, 1, 0.01).name('press & slide volume')
+audioGui.add(audio.metal, 'mute').name('mute press & slide')
 audioGui.add(audio.metal, 'slideSpeedFull', 0.2, 5, 0.05).name('slide: full sound at speed')
 bind(gui.addFolder('juicy (looks)').close(), JUICY)
 const logs = gui.addFolder('game logs').close()
