@@ -1,0 +1,31 @@
+import { describe, expect, it } from 'vitest'
+import { nextVariation, renderMetal, SR } from './metalSound'
+
+describe('metal sounds', () => {
+    it('a click lasts 1.2 s and peaks at its volume (0.8)', () => {
+        const x = renderMetal('click', 7)
+        expect(x.length).toBe(1.2 * SR)
+        expect(Math.max(...x.map(Math.abs))).toBeCloseTo(0.8, 2)
+    })
+    it('the same variation renders the same; another one differs', () => {
+        expect(renderMetal('click', 7)).toEqual(renderMetal('click', 7))
+        expect(renderMetal('click', 8)).not.toEqual(renderMetal('click', 7))
+    })
+    it('the slide loop is 2 s long and starts and ends without a click', () => {
+        const x = renderMetal('slide', 7)
+        expect(x.length).toBe(2 * SR)
+        expect(Math.abs(x[0] - x[x.length - 1])).toBeLessThan(0.2)
+    })
+    it('never plays the same click twice in a row', () => {
+        let last = -1, seed = 1
+        const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
+        for (let i = 0; i < 200; i++) {
+            const v = nextVariation(6, last, rng)
+            expect(v).not.toBe(last)
+            expect(v).toBeGreaterThanOrEqual(0)
+            expect(v).toBeLessThan(6)
+            last = v
+        }
+        expect(nextVariation(1, 0, rng)).toBe(0)
+    })
+})

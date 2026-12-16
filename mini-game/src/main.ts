@@ -48,6 +48,7 @@ function downloadLogs() {
 
 const input = new Input(canvas, () => scene.tubeScreenRange(), () => {
     audio.init() // the browser only allows sound after a press
+    if (!pause.on) audio.click() // a metal click on each press (Émilien's sounds)
 })
 
 /** A new game, at once: no title or end screen (Émilien, 2026-12-15). */
@@ -76,7 +77,11 @@ function bind(folder: GUI, obj: Record<string, number>) {
 }
 for (const [name, group] of Object.entries(CFG)) bind(gui.addFolder('gameplay · ' + name).close(), group as Record<string, number>)
 audio.streamVolume = 0.05
-gui.addFolder('audio').add(audio, 'streamVolume', 0, 0.2, 0.001)
+const audioGui = gui.addFolder('audio')
+audioGui.add(audio, 'streamVolume', 0, 0.2, 0.001)
+audioGui.add(audio.metal, 'volume', 0, 1, 0.01).name('metal sounds volume')
+audioGui.add(audio.metal, 'mute').name('mute metal sounds')
+audioGui.add(audio.metal, 'slideSpeedFull', 0.2, 5, 0.05).name('slide: full sound at speed')
 bind(gui.addFolder('juicy (looks)').close(), JUICY)
 const logs = gui.addFolder('game logs').close()
 logs.add(who, 'name').name('player (for the logs)').onFinishChange((v: string) => {
@@ -97,6 +102,7 @@ function setPaused(on: boolean) {
     pause.on = on
     pausedTag.hidden = !on
     audio.stream(false, 0)
+    audio.slide(false, 0)
 }
 gui.add(pause, 'on').name('pause (P)').listen().onChange((v: boolean) => setPaused(v))
 addEventListener('keydown', (e) => {
@@ -146,6 +152,8 @@ function frame(now: number) {
         newGame() // the cow is too stressed: log the game, start again straight away
     }
     audio.stream(S.flow > CFG.milk.flowVisible, bucketFill(S.milk))
+    // The metal slide sound while a slide or a double's run down is played, pressed.
+    audio.slide((S.phase === 'play' || S.phase === 'tutorial') && S.zone.type !== 'click' && S.zone.stage === 1 && S.squeezed, S.vel)
     scene.update(S, dt, events)
     hud.update(S, scene, events, dt)
     requestAnimationFrame(frame)
