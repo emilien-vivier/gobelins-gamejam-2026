@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { GAME_CONFIG } from '../common/gameConfig'
 import { createState, speedTier, streakMultiplier, tierBonus, update, type GameEvent, type State } from '../game/logic'
 import { splitPoints, springPop } from '../game/rewards'
+import { streakGrowth } from '../ui/StreakBadge'
 
 // Thresholds of these tests: ÇA CHAUFFE from 35% of the time left, INFATIGABLE from 65%.
 GAME_CONFIG.tiers.chauffeAt = 0.35
@@ -99,4 +100,11 @@ describe('springPop', () => {
     it('starts at 0', () => expect(springPop(0, 17, 6.5)).toBe(0))
     it('overshoots past 1 half a swing in', () => expect(springPop(Math.PI / 17, 17, 6.5)).toBeCloseTo(1 + Math.exp((-6.5 * Math.PI) / 17), 6))
     it('settles on 1', () => expect(springPop(3, 17, 6.5)).toBeCloseTo(1, 6))
+})
+
+describe('streakGrowth (the multiplier badge grows x1.05 per +0.1)', () => {
+    it('its first size at x1.3', () => expect(streakGrowth(1.3, 1.3, 0.1, 1.05, 2)).toBe(1))
+    it('x1.05 at x1.4', () => expect(streakGrowth(1.4, 1.3, 0.1, 1.05, 2)).toBeCloseTo(1.05, 9))
+    it('x1.1025 at x1.5', () => expect(streakGrowth(1.5, 1.3, 0.1, 1.05, 2)).toBeCloseTo(1.1025, 9))
+    it('capped at 2 at x10', () => expect(streakGrowth(10, 1.3, 0.1, 1.05, 2)).toBe(2))
 })

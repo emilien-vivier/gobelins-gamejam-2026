@@ -1,5 +1,6 @@
 import { BADGES } from './juicy'
 import { springPop } from '../game/rewards'
+import { GAME_CONFIG } from '../common/gameConfig'
 
 // The INFATIGABLE streak's multiplier (Émilien, 2026-12-17): his purple badge (public/rewards/
 // MultiplicateurBG.svg, unchanged) with "x 1.5" in cream on top. It pops like the tier badges (same
@@ -7,10 +8,19 @@ import { springPop } from '../game/rewards'
 // and stays there as long as the streak lasts (Émilien): it bounces each time the multiplier grows,
 // and shrinks away when the streak ends (another tier, a miss or a failure).
 
-const ART = { src: '/rewards/MultiplicateurBG.svg', w: 206, h: 166, cx: 0.47, cy: 0.5 }
+const ART = { src: '/rewards/MultiplicateurBG.svg', w: 206, h: 166 }
 
 /** "1.3" for 1.3, "2.0" for 2: one decimal, as in his "x 1.5". */
 export const streakText = (multiplier: number) => multiplier.toFixed(1)
+
+/**
+ * The badge's growth at this multiplier (Émilien: x`grow` for each +step since the streak's start),
+ * at most `max` so it never fills the screen. Pure, for tests.
+ */
+export function streakGrowth(multiplier: number, start: number, step: number, grow: number, max: number): number {
+    const steps = step > 0 ? Math.max(0, Math.round((multiplier - start) / step)) : 0
+    return Math.min(max, grow ** steps)
+}
 
 /** Where the tier badge of the last hit popped: the streak's badge appears beside the one that starts it. */
 export interface Anchor { x: number; y: number; w: number; h: number }
@@ -27,13 +37,16 @@ export default class StreakBadge {
     private out = 1 // 0 while the streak lasts, then 0 to 1 as it shrinks away
     private bump = 0 // the bounce when it grows: a small spring on top of the pop
     private bumpVel = 0
+    private word: HTMLElement
+    private last = 1
 
     constructor(layer: HTMLElement) {
         this.el = document.createElement('div')
         this.el.className = 'badge art multiplier'
         this.el.innerHTML = `<img class="bg" src="${ART.src}" alt="" width="${ART.w}" height="${ART.h}">
-<span class="word" style="left:${ART.cx * 100}%;top:${ART.cy * 100}%"><small>x</small> <b>1.3</b></span>`
+<span class="word"><small>x</small> <b>1.3</b></span>`
         this.value = this.el.querySelector('b')!
+        this.word = this.el.querySelector('.word')!
         this.el.style.transform = 'scale(0)'
         layer.append(this.el)
     }
@@ -60,9 +73,13 @@ export default class StreakBadge {
                 this.t = -B.streakDelay
                 this.out = 0
                 this.bump = this.bumpVel = 0
+                // The text's place in his violet blob (Émilien: a bit left and lower than its centre).
+                this.word.style.left = B.streakTextX * 100 + '%'
+                this.word.style.top = B.streakTextY * 100 + '%'
             } else if (multiplier > this.shown) this.bumpVel += B.streakBump // it grew: a small bounce
             this.value.textContent = streakText(multiplier)
         }
+        if (multiplier > 1) this.last = multiplier // keeps its size while it shrinks away
         this.shown = multiplier
         if (multiplier <= 1 && this.out < 1) this.out = Math.min(1, this.out + dt / Math.max(0.01, B.outTime))
         if (this.out >= 1) {
@@ -75,7 +92,8 @@ export default class StreakBadge {
         this.bump += this.bumpVel * h
         const t = Math.max(0, this.t)
         // The tier badges' pop: a spring with overshoot and a swing around its tilt; then it stays.
-        const s = springPop(t, B.popFreq, B.popDamp) * (1 + this.bump) * (1 - this.out ** 3) * B.size * B.streakSize
+        const T = GAME_CONFIG.tiers, grow = streakGrowth(this.shown > 1 ? this.shown : this.last, T.streakStart, T.streakStep, B.streakGrow, B.streakGrowMax)
+        const s = springPop(t, B.popFreq, B.popDamp) * (1 + this.bump) * (1 - this.out ** 3) * B.size * B.streakSize * grow
         const rot = this.tilt + B.wobble * this.spin * Math.exp(-B.popDamp * t) * Math.sin(B.popFreq * t)
         this.el.style.transform = `translate(${this.x}px, ${this.y}px) translate(-50%, -50%) rotate(${rot}deg) scale(${Math.max(0, s)})`
     }
