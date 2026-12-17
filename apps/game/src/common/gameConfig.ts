@@ -160,3 +160,39 @@ export const REWARDS_CONFIG = {
 }
 
 export type RewardsCfg = typeof REWARDS_CONFIG
+
+// Bonuses (Émilien, 2026-12-17): two bonuses of 10 s each. "x10": every validated zone scores ten
+// times its points and squirts a maximum of milk; the zone icons turn gold with light sparkles.
+// "slow-mo": time slows down (port of the storybook prototype); the icons turn blue with the same
+// sparkles. Behind the game, a slowly turning spiral with few arms, tinted by the bonus.
+// How a bonus is earned, the order, the stacking and the slow-mo speeds are Claude's choices, to
+// confirm. Debug panel folder "bonuses", with a button to start each one.
+export const BONUS_CONFIG = {
+    on: true,
+    duration: 10, // s of real time (Émilien); the bonus waits during a title card and the dev pause
+    // Earned: every `earnEvery` hits of a combo (a missed zone resets the combo), the next bonus in
+    // turn (x10, then slow-mo, then x10...). Never two at once: a bonus earned while one runs is lost.
+    earnEvery: 15, // 0 = never earned, only from the debug buttons
+    order: 'alternate' as 'alternate' | 'random',
+    fadeIn: 0.25, // s: icons, sparkles and spiral come in ...
+    fadeOut: 0.8, // ... and go out at the end of the bonus
+    // x10: the points of each validated zone, times this. It multiplies the combo's multiplier.
+    multiplier: 10,
+    milkBurst: 70, // drops thrown from the teat on each validated zone ("un max de lait")
+    milkSpeed: 2.2, // times the jet's speed
+    milkSize: 1.8, // times a jet drop's size
+    milkJet: 0.9, // s of milk jet after each validated zone (a normal one: milk.jetTime)
+    // Slow-mo, from the storybook prototype (Émilien 2026-12-15: zone timers and holds slow down,
+    // the hand stays at full speed). Speeds: 1 = normal.
+    slowRules: 0.25, // zone timers, holds, difficulty clock and stress calming
+    slowWorld: 0.25, // milk, drops, cow
+    slowUdder: 0.7, // the udder's bounce
+    slowEnter: 0.15, // s (real time) to reach full slow-mo: lands like a hit ...
+    slowExit: 0.9, // ... and to come back to normal speed, at the end of the 10 s
+    slowZoom: 6, // degrees of field of view taken off at full slow-mo
+    slowPunch: 1.2, // field-of-view punch on entry
+    slowStreak: 0.12, // milk drops stretch along their speed (motion blur on the milk only)
+    slowMuffle: 500, // Hz: every sound goes through a low-pass this low at full slow-mo (0 = off)
+}
+
+export type BonusCfg = typeof BONUS_CONFIG

@@ -78,6 +78,7 @@ export interface State {
     floats: Float[]
     zone: Zone
     tutorial: number // the tutorial's step: the variant shown now
+    scoreBoost: number // a validated zone's milk (so its points), times this: 10 during the x10 bonus (game/bonuses.ts), else 1
     // smoothed controller
     pos: number
     press: number
@@ -97,7 +98,7 @@ export function createState(): State {
     return {
         phase: 'idle', t: 0, level: 0, diff: 0, mode: 0, elapsed: 0, score: 0, best: 0, bestTime: 0,
         milk: 0, stress: 0, shake: 0, flow: 0, jet: 0, combo: 0,
-        squeezed: false, floats: [], tutorial: 0,
+        squeezed: false, floats: [], tutorial: 0, scoreBoost: 1,
         zone: { type: 'click', center: 0.7, end: 0.7, stage: 0, prev: 0, next: { type: 'click', center: 0.3, end: 0.3 }, half: 0.1, duration: 1.2, left: 1.2, held: 0, first: 'click', second: 'click' },
         pos: 0, press: 0, vel: 0,
     }
@@ -348,15 +349,19 @@ function stressCow(S: State, ev: GameEvent[]) {
     ev.push({ type: 'lose' })
 }
 
-/** Advances the game by `dt` seconds and returns what happened (for sound and effects). */
-export function update(S: State, c: Controls, dt: number, rng: Rng = Math.random): GameEvent[] {
+/**
+ * Advances the game by `dt` seconds and returns what happened (for sound and effects).
+ * `inputDt` (real time, defaults to `dt`) drives the hand's smoothing, so the slow-mo bonus, which
+ * slows the rules (`dt`), leaves the hand as quick as ever (Émilien, 2026-12-15).
+ */
+export function update(S: State, c: Controls, dt: number, rng: Rng = Math.random, inputDt = dt): GameEvent[] {
     const ev: GameEvent[] = []
     const I = GAME_CONFIG.input, M = GAME_CONFIG.milk, Z = GAME_CONFIG.zone
     const prev = S.pos
-    S.pos += (c.pos - S.pos) * Math.min(1, dt * I.posRate)
+    S.pos += (c.pos - S.pos) * Math.min(1, inputDt * I.posRate)
     const rate = c.serial ? I.pressRateSerial : c.press > 0 ? I.pressRateDown : I.pressRateUp
-    S.press += (c.press - S.press) * Math.min(1, dt * rate)
-    S.vel += ((S.pos - prev) / dt - S.vel) * Math.min(1, dt * I.velRate)
+    S.press += (c.press - S.press) * Math.min(1, inputDt * rate)
+    S.vel += ((S.pos - prev) / inputDt - S.vel) * Math.min(1, inputDt * I.velRate)
     const q = S.press, vs = S.vel
     const wasSqueezed = S.squeezed
     // Pressed or not follows the controller itself, not the smoothed pressure: the smoothing made a
@@ -417,7 +422,7 @@ export function update(S: State, c: Controls, dt: number, rng: Rng = Math.random
             // The big hold that ends a mode: done, it pays like a bigger zone; missed, it costs no stress
             // and keeps the combo (Claude's choice, to confirm). Either way the next mode's title comes.
             if (result === 'done') {
-                S.milk += (Z.okMilk + Z.perfectBonus) * mult * GAME_CONFIG.modes.bigReward
+                S.milk += (Z.okMilk + Z.perfectBonus) * mult * GAME_CONFIG.modes.bigReward * S.scoreBoost
                 S.combo++
                 const score = Math.round(S.milk * GAME_CONFIG.endless.pointsPerMilk)
                 ev.push({ type: 'zoneHit', perfect: true, combo: S.combo, points: score - S.score, at: zoneAim(Zo) })
@@ -437,7 +442,7 @@ export function update(S: State, c: Controls, dt: number, rng: Rng = Math.random
         } else if (result === 'done') {
             const reward = Zo.type === 'slide' ? GAME_CONFIG.zoneTypes.slideReward : Zo.type === 'double' ? GAME_CONFIG.zoneTypes.doubleReward : 1
             const frac = Math.max(0, Zo.left / Zo.duration)
-            S.milk += (Z.okMilk + Z.perfectBonus * frac) * mult * reward
+            S.milk += (Z.okMilk + Z.perfectBonus * frac) * mult * reward * S.scoreBoost
             S.combo++
             S.shake = Math.max(S.shake, 0.25)
             const perfect = frac > Z.perfectFrac

@@ -9,6 +9,7 @@ import Hud from '../ui/Hud'
 import TitleCards, { TITLE_LOOK } from '../ui/TitleCards'
 import { JUICY } from '../ui/juicy'
 import Rewards from '../objects/rewards/Rewards'
+import Bonuses from '../objects/bonuses/Bonuses'
 
 // Every finished game is logged for the balance analysis (tests/mini-game/analyze.py, rule T2):
 // the dev server writes it to tests/mini-game/logs/; a build keeps the last ones in the browser
@@ -35,6 +36,8 @@ export default class GameWorld extends MilkingWorld {
     public titles: TitleCards
     /** The further you go, the more rewarded it feels (Émilien, 2026-12-17). */
     public rewards = new Rewards(document.getElementById('flash'))
+    /** The x10 and slow-mo bonuses, 10 s each (Émilien, 2026-12-17). */
+    public bonuses: Bonuses
 
     private hud = new Hud()
     private log = new GameLog('player')
@@ -61,6 +64,7 @@ export default class GameWorld extends MilkingWorld {
         super(experience)
         // Émilien's title cards between modes: back layer behind the udder, front layer in the HUD.
         this.titles = new TitleCards(this.backdrops, document.getElementById('juicy') as HTMLElement)
+        this.bonuses = new Bonuses({ station: this.station, spiral: this.spiral, camera: experience.camera, audio: this.audio })
         localStorage.setItem(PLAYER, this.who.name)
         this.log.player = this.who.name || undefined
 
@@ -80,7 +84,7 @@ export default class GameWorld extends MilkingWorld {
         if (this.tutorialOptions.firstLaunch && !localStorage.getItem(TUTORIAL_SEEN)) startTutorial(this.S)
         else this.newGame()
 
-        if (import.meta.env.DEV) Object.assign(window, { __mg: { world: this, S: this.S, audio: this.audio, titles: this.titles, rewards: this.rewards } })
+        if (import.meta.env.DEV) Object.assign(window, { __mg: { world: this, S: this.S, audio: this.audio, titles: this.titles, rewards: this.rewards, bonuses: this.bonuses } })
     }
 
     protected onPress() {
@@ -94,6 +98,7 @@ export default class GameWorld extends MilkingWorld {
         this.hud.reset()
         this.titles.reset()
         this.rewards.reset()
+        this.bonuses.reset()
         this.log.record(this.S, events)
         for (const e of events) this.audio.play(e)
     }
@@ -146,7 +151,8 @@ export default class GameWorld extends MilkingWorld {
         const tutorial = S.phase === 'tutorial'
         // The zone being played before the rules run: a hit's reward depends on what it asked.
         const zone = { type: S.zone.type, first: S.zone.first, big: S.zone.big }
-        const events: GameEvent[] = update(S, this.input.sample(), dt)
+        // The slow-mo bonus slows the rules (zone timers, holds, difficulty clock); the hand keeps real time.
+        const events: GameEvent[] = update(S, this.input.sample(), this.bonuses.rulesDt(S, dt), Math.random, dt)
         for (const e of events) this.audio.play(e)
         for (const e of events) if (e.type === 'modeUp') this.titles.show(e.mode)
         this.titles.update(dt)
@@ -173,6 +179,8 @@ export default class GameWorld extends MilkingWorld {
         // His hold sound while a hold point fills (its progress went up this frame).
         this.audio.hold(S.zone.held > this.prevHeld)
         this.prevHeld = S.zone.held
+        // The bonuses: earned from the combo, x10 points or slow-mo for 10 s, with their looks.
+        this.bonuses.update(S, events, dt)
         // The rewards: effects that grow with the combo and the time survived. During a hit-stop
         // the picture freezes (seen = 0) while the rules above keep running.
         const seen = this.rewards.update(S, events, zone, dt, { burst: (n, speed, size) => this.station.burst(n, speed, size), flyers: this.hud.flyers })
@@ -204,6 +212,7 @@ export default class GameWorld extends MilkingWorld {
         audioGui.add(audio.metal, 'slideSpeedFull', 0.2, 5, 0.05).name('slide: full sound at speed')
 
         this.rewards.addGui(gui)
+        this.bonuses.addGui(gui)
         bind(gui.addFolder('juicy (looks)'), JUICY)
         bind(gui.addFolder('title cards (looks)'), TITLE_LOOK)
 
