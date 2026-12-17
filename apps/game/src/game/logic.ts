@@ -486,7 +486,7 @@ export function update(S: State, c: Controls, dt: number, rng: Rng = Math.random
             ev.push({ type: 'zoneDirty', lostCombo: S.combo > 0 })
             S.combo = 0
             S.streak = 0
-            addFloat(S, pointKind(Zo) === 'hold' ? 'HOLD UNTIL FULL' : 'LET GO AT THE END', false)
+            // No text on a failure or a miss (Émilien, 2026-12-17): the shake, the moo and the stress frame say it.
             advanceZone(S, rng)
             stressCow(S, ev)
         } else if (result === 'done') {
@@ -498,7 +498,6 @@ export function update(S: State, c: Controls, dt: number, rng: Rng = Math.random
             ev.push({ type: 'zoneMiss', lostCombo: S.combo > 0 })
             S.combo = 0
             S.streak = 0
-            addFloat(S, 'MISSED', false)
             advanceZone(S, rng)
             stressCow(S, ev)
         }
