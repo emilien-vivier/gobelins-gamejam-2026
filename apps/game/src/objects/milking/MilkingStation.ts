@@ -60,7 +60,7 @@ export default class MilkingStation {
         ringBottom: -0.84, // ... and at position 1 (just above the tip)
         // Design units the click point (the ring, the zone icons, where the pointer aims) sits above the
         // hand's middle, so it meets the thumb at the top of the fist (Émilien, 2026-12-17).
-        pointLift: 0.04,
+        pointLift: 0.1,
         pinch: 0.32, // how much the teat narrows under the ring when pressed
         pinchLength: 0.25, // length of the pinch, as a share of the teat run
         ringShrink: 0.12,
