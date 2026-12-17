@@ -3,7 +3,8 @@ import EventEmitter from './EventEmitter'
 export default class Sizes extends EventEmitter {
     public width = window.innerWidth
     public height = window.innerHeight
-    public pixelRatio = Math.min(window.devicePixelRatio, 2)
+    /** The screen's own pixel ratio; the renderer caps it (Renderer.params.maxPixelRatio). */
+    public pixelRatio = window.devicePixelRatio
 
     constructor() {
         super()
@@ -11,7 +12,7 @@ export default class Sizes extends EventEmitter {
         window.addEventListener('resize', () => {
             this.width = window.innerWidth
             this.height = window.innerHeight
-            this.pixelRatio = Math.min(window.devicePixelRatio, 2)
+            this.pixelRatio = window.devicePixelRatio
             this.trigger('resize')
         })
     }

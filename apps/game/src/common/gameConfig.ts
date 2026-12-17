@@ -200,3 +200,21 @@ export const REWARDS_CONFIG = {
 }
 
 export type RewardsCfg = typeof REWARDS_CONFIG
+
+// Render quality (performance audit, 2026-12-17): what each level keeps, from the costliest
+// (high, the look as tuned) to the cheapest. The adaptive quality steps down one level when the
+// frames are too slow, never back up during a session (no flicker between levels). Claude's values,
+// to confirm on the cabinet and a weak PC. `?quality=high|medium|low` in the URL forces a level.
+export const QUALITY_CONFIG = {
+    levels: {
+        high: { maxPixelRatio: 1.5, grain: true, clearcoat: true },
+        medium: { maxPixelRatio: 1.25, grain: false, clearcoat: true },
+        low: { maxPixelRatio: 1, grain: false, clearcoat: false },
+    },
+    adaptive: true,
+    targetMs: 18, // average frame time above which it steps down (60 fps is 16.7 ms)
+    windowS: 2, // seconds of frames averaged before deciding
+    warmupS: 3, // seconds ignored at start (shaders compiling, textures uploading)
+}
+
+export type QualityLevel = keyof typeof QUALITY_CONFIG.levels

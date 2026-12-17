@@ -1,7 +1,7 @@
 // Émilien's juicy visuals (2026-12-16): the score beside his milk splash (top right), the "+N" that pops
 // where points are scored and flies into the score, and the red blurred frame that shows the cow's
 // stress. The splash and the frame are his SVGs (Figma exports); numbers are live text in his font
-// (Modulator Var, public/fonts/ModulatorVar.otf, 2026-12-17).
+// (Modulator Var, public/fonts/ModulatorVar.woff2, 2026-12-17).
 
 /** Tuning of the juicy effects (looks only), in the debug panel. */
 export const JUICY = {
