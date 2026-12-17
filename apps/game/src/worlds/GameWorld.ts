@@ -64,7 +64,7 @@ export default class GameWorld extends MilkingWorld {
         super(experience)
         // Émilien's title cards between modes: back layer behind the udder, front layer in the HUD.
         this.titles = new TitleCards(this.backdrops, document.getElementById('juicy') as HTMLElement)
-        this.bonuses = new Bonuses({ station: this.station, spiral: this.spiral, camera: experience.camera, audio: this.audio })
+        this.bonuses = new Bonuses({ station: this.station, spiral: this.spiral, backdrops: this.backdrops, camera: experience.camera, audio: this.audio })
         localStorage.setItem(PLAYER, this.who.name)
         this.log.player = this.who.name || undefined
 

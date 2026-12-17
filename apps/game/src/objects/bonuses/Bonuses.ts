@@ -4,6 +4,7 @@ import type { GameEvent, State } from '../../game/logic'
 import { bonusFade, bonusLeft, createBonus, layerSpeed, resetBonus, scoreMultiplier, slowAmount, startBonus, stopBonus, updateBonus, type BonusEvent, type BonusKind } from '../../game/bonuses'
 import type MilkingStation from '../milking/MilkingStation'
 import type BonusSpiral from '../backdrop/BonusSpiral'
+import type DifficultyBackdrops from '../backdrop/DifficultyBackdrops'
 import type Camera from '../../utils/Camera'
 import type GameAudio from '../../audio/GameAudio'
 
@@ -11,6 +12,7 @@ import type GameAudio from '../../audio/GameAudio'
 export interface BonusTargets {
     station: MilkingStation
     spiral: BonusSpiral
+    backdrops: DifficultyBackdrops
     camera: Camera
     audio: GameAudio
 }
@@ -27,10 +29,13 @@ export interface BonusTargets {
  */
 export default class Bonuses {
     public B = createBonus()
-    /** Colours per bonus: the zone icon, and the spiral's light and dark arms. */
-    public looks: Record<BonusKind, { icon: string; light: string; dark: string }> = {
-        x10: { icon: '#ffc83d', light: '#fff3c4', dark: '#e0a21c' },
-        slowmo: { icon: '#7cc4ff', light: '#dff1ff', dark: '#3a7fd0' },
+    /**
+     * Per bonus: the zone icon's colour, whether the spiral shows and its light and dark arms. The x10
+     * bonus has Émilien's own background instead (public/backgrounds/x10.jpg, 2026-12-17), so no spiral.
+     */
+    public looks: Record<BonusKind, { icon: string; spiral: boolean; light: string; dark: string }> = {
+        x10: { icon: '#ffc83d', spiral: false, light: '#fff3c4', dark: '#e0a21c' },
+        slowmo: { icon: '#7cc4ff', spiral: true, light: '#dff1ff', dark: '#3a7fd0' },
     }
     private last: BonusKind = 'x10' // the colours stay on the bonus that just ended while it fades out
     private to: BonusTargets
@@ -89,12 +94,14 @@ export default class Bonuses {
 
     /** Pushes the bonus's looks to the icons, the spiral, the scene speeds, the camera and the sound. */
     private show(dt: number) {
-        const C = BONUS_CONFIG, B = this.B, { station, spiral, camera, audio } = this.to
+        const C = BONUS_CONFIG, B = this.B, { station, spiral, camera, audio, backdrops } = this.to
         if (B.kind) this.last = B.kind
         const look = this.looks[this.last], fade = bonusFade(B), slow = slowAmount(B)
         station.icons.bonus.amount = fade
         station.icons.bonus.color = look.icon
-        spiral.update(fade, look.light, look.dark, dt)
+        spiral.update(look.spiral ? fade : 0, look.light, look.dark, dt)
+        // His x10 background comes down over the mode's, as a mode change does; after it, the mode's comes down again.
+        backdrops.bonus = B.kind === 'x10' ? 'x10' : null
         station.speeds.world = layerSpeed(slow, C.slowWorld)
         station.speeds.udder = layerSpeed(slow, C.slowUdder)
         station.dropStreak = C.slowStreak * slow
@@ -153,6 +160,7 @@ export default class Bonuses {
     private colorGui(folder: GUI, kind: BonusKind) {
         const look = this.looks[kind]
         folder.addColor(look, 'icon').name('zone icon colour')
+        folder.add(look, 'spiral').name('spiral background')
         folder.addColor(look, 'light').name('spiral light arms')
         folder.addColor(look, 'dark').name('spiral dark arms')
     }

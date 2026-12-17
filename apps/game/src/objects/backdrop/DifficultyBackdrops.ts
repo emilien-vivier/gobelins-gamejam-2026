@@ -15,7 +15,11 @@ export const BACKDROPS = [
     { name: 'medium', url: '/backgrounds/medium.jpg' },
     { name: 'hard', url: '/backgrounds/hard.jpg' },
     { name: 'milkmaid', url: '/backgrounds/milkmaid.jpg' },
+    // Not a mode: the x10 bonus's background (Émilien, 2026-12-17), shown while the bonus runs.
+    { name: 'x10', url: '/backgrounds/x10.jpg' },
 ] as const
+/** The backgrounds that follow the modes (the first four); the others belong to a bonus. */
+const MODE_BACKDROPS = 4
 const IMAGE_ASPECT = 1536 / 1064
 
 /**
@@ -43,6 +47,8 @@ export default class DifficultyBackdrops {
     easing: keyof typeof EASINGS = 'outExpo' // how it comes down (Émilien, 2026-12-16, to confirm; debug panel)
     overshoot = 3 // outBack's overshoot strength, past the bottom before it settles (debug panel)
     force = 'auto' // or one of BACKDROPS' names, to look at one (debug)
+    /** A bonus's background that replaces the mode's while it runs ('x10'), set by the bonuses; null: the mode's. */
+    bonus: (typeof BACKDROPS)[number]['name'] | null = null
 
     private textures: THREE.Texture[]
     // One fixed texture node per image and a weight each: swapping a texture node's texture at run
@@ -108,8 +114,9 @@ export default class DifficultyBackdrops {
     update(mode: number, dt: number) {
         this.u.images.value = this.on ? 1 : 0
         this.u.screenAspect.value = innerWidth / innerHeight
-        const forced = BACKDROPS.findIndex((b) => b.name === this.force)
-        const target = forced >= 0 ? forced : Math.max(0, Math.min(BACKDROPS.length - 1, mode))
+        const forced = BACKDROPS.findIndex((b) => b.name === (this.force !== 'auto' ? this.force : this.bonus))
+        // A bonus's background comes down over the mode's like a mode change, and the mode's comes back after it.
+        const target = forced >= 0 ? forced : Math.max(0, Math.min(MODE_BACKDROPS - 1, mode))
         if (this.progress >= 1 && target !== this.to) {
             this.from = this.to
             this.to = target

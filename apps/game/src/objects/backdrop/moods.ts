@@ -17,7 +17,7 @@ export interface Mood {
     bounce: { color: string; intensity: number }
 }
 
-export const MOODS: Record<'easy' | 'medium' | 'hard' | 'milkmaid', Mood> = {
+export const MOODS: Record<'easy' | 'medium' | 'hard' | 'milkmaid' | 'x10', Mood> = {
     // Pale pink with black spots: soft, almost neutral, a pink sheen.
     easy: {
         envIntensity: 1,
@@ -49,6 +49,15 @@ export const MOODS: Record<'easy' | 'medium' | 'hard' | 'milkmaid', Mood> = {
         sun: { color: '#ffcaf0', intensity: 2.7 },
         rim: { color: '#ff20f0', intensity: 1.4 },
         bounce: { color: '#7a10b0', intensity: 0.7 },
+    },
+    // The x10 bonus (Émilien, 2026-12-17): dark red with blurred golden milk bottles: a gold rim,
+    // deep red reflections, a warm golden key. Claude's values, to confirm.
+    x10: {
+        envIntensity: 0.9,
+        env: { horizon: '#a8201a', sky: '#5a0606', ground: '#2a0202' },
+        sun: { color: '#ffd9a0', intensity: 3.1 },
+        rim: { color: '#ffb02a', intensity: 1.5 },
+        bounce: { color: '#8a1410', intensity: 0.6 },
     },
 }
 
