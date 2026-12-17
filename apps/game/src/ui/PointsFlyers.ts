@@ -2,6 +2,7 @@ import { BADGES, JUICY } from './juicy'
 import { rollScore } from '../game/rewards'
 import type { Tier } from '../game/logic'
 import TierBadge from './TierBadge'
+import StreakBadge from './StreakBadge'
 
 /** The score on its milk splash (his SVG, top gradient of each shape; the digits are live text). */
 export function scoreSvg(text: string): string {
@@ -59,25 +60,18 @@ export default class PointsFlyers {
     /** Set by the rewards each frame: +N size and score bounce (times), and the score's count-up time (s). */
     public boost = { scale: 1, bounce: 1, rollTime: 0 }
 
+    private streak: StreakBadge
+
     constructor(layer: HTMLElement, score: HTMLElement) {
         this.layer = layer
         this.score = score
+        this.streak = new StreakBadge(layer)
     }
 
-    /**
-     * Points scored at (x, y) on screen, at this speed tier (none: the +N alone), with the INFATIGABLE
-     * streak's multiplier (above 1: its badge pops beside the tier's).
-     */
-    add(points: number, x: number, y: number, tier?: Tier, streak = 1) {
+    /** Points scored at (x, y) on screen, at this speed tier (none: the +N alone). */
+    add(points: number, x: number, y: number, tier?: Tier) {
         const badge = !!tier && BADGES.on
-        if (badge) {
-            const B = BADGES, main = new TierBadge(this.layer, TierBadge.forTier(tier, points, this.boost.scale), x + B.sideOffset, y)
-            this.badges.push(main)
-            if (streak > 1) {
-                const at = main.size
-                this.badges.push(new TierBadge(this.layer, TierBadge.forStreak(streak, this.boost.scale), main.x + at.w * B.streakOffsetX, y + at.h * B.streakOffsetY))
-            }
-        }
+        if (badge) this.badges.push(new TierBadge(this.layer, TierBadge.forTier(tier, points, this.boost.scale), x + BADGES.sideOffset, y))
         if (badge && !BADGES.showPoints) return
         const el = document.createElement('div')
         el.className = 'flyer'
@@ -92,12 +86,14 @@ export default class PointsFlyers {
         for (const b of this.badges) b.remove()
         this.flyers = []
         this.badges = []
+        this.streak.reset()
         this.bump = this.bumpVel = this.rolled = 0
         this.shown = -1
     }
 
-    /** `total`: the game's score; the score shown leaves out what is still flying. */
-    update(dt: number, total: number) {
+    /** `total`: the game's score; the score shown leaves out what is still flying. `streak`: the INFATIGABLE streak's multiplier now (1 = none). */
+    update(dt: number, total: number, streak = 1) {
+        this.streak.update(dt, BADGES.on ? streak : 1)
         const r = this.score.getBoundingClientRect()
         const tx = r.left + r.width * 0.62, ty = r.top + r.height * 0.45 // the score's digits on the splash
         let flying = 0

@@ -4,7 +4,7 @@ import { TIER_LABEL, type Tier } from '../game/logic'
 
 // Émilien's speed tier badges (2026-12-17): the tier's word in his font (Modulator) with a left-to-right
 // gradient, on his background SVG for that tier (public/rewards/<Name>BG.svg, unchanged), with milk
-// drops that dive into the score. The streak's "x 1.3" has no SVG of his yet: a cloud traced from his mock-up.
+// drops that dive into the score. The streak's multiplier has its own badge, which stays (StreakBadge.ts).
 
 /** His background SVG for each tier, its own size (px, from its viewBox) and where the word's centre goes on it (share of its size: the cloud's body, not its small drops). */
 export const TIER_ART: Record<Tier, { src: string; w: number; h: number; cx: number; cy: number }> = {
@@ -20,52 +20,12 @@ export const TIER_COLORS: Record<Tier, [string, string, string]> = {
     infatigable: ['#6c0f8f', '#9b2db0', '#f2b2f8'], // purple to pink
 }
 
-/** The INFATIGABLE streak's multiplier lettering, top left to bottom right (his "x 1.5" mock-up): red to orange. */
-export const STREAK_COLORS: [string, string, string] = ['#e8302c', '#ec4636', '#f29a60']
-
-// The cloud of his mock-ups, traced from his "x 1.5" badge in a 100 x 100 box (clockwise from the top
-// left): round lobes, a dent on the right and a notch underneath. Each tier flips it its own way.
-const CLOUD: [number, number][] = [
-    [8, 14], [33, 1], [44, 5], [61, 9], [83, 14], [91, 34], [92, 44], [99, 62], [98, 81], [85, 100],
-    [68, 94], [62, 78], [54, 75], [46, 83], [29, 92], [8, 83], [0, 55], [3, 31],
-]
-const FLIP: Record<Tier | 'streak', [boolean, boolean]> = { timide: [false, false], chauffe: [true, false], infatigable: [false, true], streak: [false, false] }
-
-/** The cloud as a smooth closed path (Catmull-Rom through its points, as cubic Béziers: no corner), flipped if asked. */
-export function blobPath(flipX = false, flipY = false): string {
-    const p = CLOUD.map(([x, y]) => [flipX ? 100 - x : x, flipY ? 100 - y : y])
-    const n = p.length, at = (i: number) => p[(i + n) % n]
-    let d = `M${at(0)[0]} ${at(0)[1]}`
-    for (let i = 0; i < n; i++) {
-        const [p0, p1, p2, p3] = [at(i - 1), at(i), at(i + 1), at(i + 2)]
-        const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6]
-        const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6]
-        d += `C${c1[0].toFixed(2)} ${c1[1].toFixed(2)} ${c2[0].toFixed(2)} ${c2[1].toFixed(2)} ${p2[0]} ${p2[1]}`
-    }
-    return d + 'Z'
-}
-
-/** A badge's inner HTML: the cream cloud (stretched to the words) and the words in a gradient. */
-function cloudHtml(kind: Tier | 'streak', words: string, gradient: string): string {
-    const id = 'tb' + kind
-    return `<svg class="blob" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-<defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fbe6cf"/><stop offset="0.48" stop-color="#ffffff"/><stop offset="1" stop-color="#fbe4d0"/></linearGradient></defs>
-<path fill="url(#${id})" d="${blobPath(...FLIP[kind])}"/></svg>
-<span class="word" style="background-image:${gradient}">${words}</span>`
-}
-
 /** A tier badge's HTML: his background SVG, and his word for it on top, left to right in its colours, in its weight. */
 export function badgeHtml(tier: Tier): string {
     const [a, b, c] = TIER_COLORS[tier], art = TIER_ART[tier], B = BADGES
     const weight = tier === 'infatigable' ? B.weightInfatigable : tier === 'chauffe' ? B.weightChauffe : B.weightTimide
     return `<img class="bg" src="${art.src}" alt="" width="${art.w}" height="${art.h}">
 <span class="word" style="left:${art.cx * 100}%;top:${art.cy * 100}%;font-weight:${weight};font-variation-settings:'wdth' ${B.fontWidth};background-image:linear-gradient(90deg,${a},${b} 45%,${c})">${TIER_LABEL[tier]}</span>`
-}
-
-/** The streak badge's HTML: a small "x", then the multiplier (one decimal, as in his "x 1.5"). */
-export function streakHtml(multiplier: number): string {
-    const [a, b, c] = STREAK_COLORS
-    return cloudHtml('streak', `<small>x</small> ${multiplier.toFixed(1)}`, `linear-gradient(135deg,${a},${b} 40%,${c})`)
 }
 
 const easeIn = (t: number) => t * t * t
@@ -79,7 +39,7 @@ export interface BadgeSpec {
     points: number // shared between its drops
     drops: number
     scale: number
-    delay: number // s before it pops (the streak badge comes just after the tier's)
+    delay: number // s before it pops
     fit?: number // on his background SVGs: the word's width (px, before scaling)
 }
 
@@ -105,12 +65,6 @@ export default class TierBadge {
         const scale = B.size * boost * (tier === 'infatigable' ? B.sizeInfatigable : tier === 'chauffe' ? B.sizeChauffe : B.sizeTimide)
         const drops = tier === 'infatigable' ? B.dropsInfatigable : tier === 'chauffe' ? B.dropsChauffe : B.dropsTimide
         return { html: badgeHtml(tier), className: 'art ' + tier, points, drops, scale, delay: 0, fit: B.wordFit * TIER_ART[tier].w }
-    }
-
-    /** The INFATIGABLE streak's multiplier badge: looks only, its drops carry no points (the tier's carry them, multiplied). */
-    static forStreak(multiplier: number, boost: number): BadgeSpec {
-        const B = BADGES
-        return { html: streakHtml(multiplier), className: 'streak', points: 0, drops: B.streakDrops, scale: B.size * boost * B.streakSize, delay: B.streakDelay }
     }
 
     private delay: number
