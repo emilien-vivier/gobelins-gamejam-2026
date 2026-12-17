@@ -7,11 +7,13 @@ import type DifficultyBackdrops from '../objects/backdrop/DifficultyBackdrops'
  * background (backdrops.ts), the front one (outline, faint fill) in front of everything, so the
  * udder and the hand pass between the two. Which title follows which mode change is Claude's
  * choice, to confirm: the title names the mode that starts, its background coming in with it.
+ * Émilien replaced the three titles on 2026-12-17 ("Lait gendaire", "La crème", "Orgasmilk"), in the
+ * order he gave them, with the outline layer still in front.
  */
 export const TITLES: Record<number, { name: string; width: number; height: number }> = {
-    1: { name: 'traiteur', width: 900, height: 200 }, // "Le traiteur": medium (hearts)
-    2: { name: 'trayeuse', width: 944, height: 200 }, // "La trayeuse": hard (flames)
-    3: { name: 'laitiere', width: 812, height: 289 }, // "La laitière ultime": the milkmaid background
+    1: { name: 'lait-gendaire', width: 896, height: 200 }, // "Lait gendaire": medium (hearts)
+    2: { name: 'la-creme', width: 944, height: 201 }, // "La crème": hard (flames)
+    3: { name: 'orgasmilk', width: 1006, height: 112 }, // "Orgasmilk": the milkmaid background
 }
 
 /** Looks of the title cards (debug panel). Claude's values, to confirm. */

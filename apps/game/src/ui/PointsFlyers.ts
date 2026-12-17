@@ -4,23 +4,30 @@ import type { Tier } from '../game/logic'
 import TierBadge from './TierBadge'
 import StreakBadge, { type Anchor } from './StreakBadge'
 
-/** The score on its milk splash (his SVG, top gradient of each shape; the digits are live text). */
+/**
+ * The score (Émilien's mock-up, 2026-12-17): his milk splash on the left, the digits on its right in
+ * his font, cream, both in a soft red glow. Sizes in px at `JUICY.scoreSize` 1, measured on his
+ * mock-up: splash 111 x 96, digits 83 px tall, 43 px right of the splash, centred on it.
+ */
 export function scoreSvg(text: string): string {
+    const J = JUICY, k = J.scoreSize, splash = 111 / 56.1 // the splash path is 56.1 units wide
     const g = (id: string, x1: number, y1: number, x2: number, y2: number) =>
-        `<linearGradient id="${id}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" gradientUnits="userSpaceOnUse"><stop stop-color="#FFECD1"/><stop offset="0.5" stop-color="#FFF6EE"/><stop offset="1" stop-color="#FFB377"/></linearGradient>`
-    return `<svg width="213" height="144" viewBox="0 0 213 144" fill="none" overflow="visible" xmlns="http://www.w3.org/2000/svg">
-<defs>
-<filter id="jPtsShadow" x="-20%" y="-20%" width="160%" height="160%" color-interpolation-filters="sRGB">
-<feGaussianBlur in="SourceAlpha" stdDeviation="20"/><feOffset dx="4" dy="7"/>
-<feColorMatrix type="matrix" values="0 0 0 0 0.507794 0 0 0 0 0 0 0 0 0 0 0 0 0 0.25 0"/>
+        `<linearGradient id="${id}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" gradientUnits="userSpaceOnUse"><stop stop-color="#FFF1E2"/><stop offset="0.5" stop-color="#FFFCF8"/><stop offset="1" stop-color="#FFD3B2"/></linearGradient>`
+    // The glow: the shape's alpha, blurred and tinted (orange round the splash, red round the digits, as on his mock-up).
+    const glow = (id: string, color: string) =>
+        `<filter id="${id}" filterUnits="userSpaceOnUse" x="-300" y="-300" width="1400" height="700" color-interpolation-filters="sRGB">
+<feGaussianBlur in="SourceAlpha" stdDeviation="${J.scoreGlowBlur}" result="b"/><feFlood flood-color="${color}" flood-opacity="${J.scoreGlow}"/><feComposite in2="b" operator="in"/>
 <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
-</filter>
+</filter>`
+    return `<svg width="${111 * k}" height="${96 * k}" viewBox="0 0 111 96" fill="none" overflow="visible" xmlns="http://www.w3.org/2000/svg">
+<defs>
 ${g('jP0', 54.6363, 42.717, 83.4191, 77.9206)}${g('jP2', 41.1305, 79.5527, 44.7517, 84.0061)}${g('jP3', 49.894, 40.5824, 53.1644, 44.6043)}
 ${g('jP4', 86.1846, 48.2468, 89.2277, 51.5229)}${g('jP5', 75.9673, 82.3049, 78.0738, 85.6893)}${g('jP6', 90.2296, 54.5557, 91.767, 56.4037)}
 ${g('jP7', 44.8816, 42.4253, 46.353, 44.2349)}${g('jP8', 44.5816, 86.9701, 45.8647, 88.536)}${g('jP9', 37.1244, 62.0071, 39.7495, 65.2213)}
-<linearGradient id="jPtxt" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#AB0000"/><stop offset="1" stop-color="#FF4800"/></linearGradient>
+<linearGradient id="jPtxt" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#FFEAD0"/><stop offset="0.5" stop-color="#FFFDFB"/><stop offset="1" stop-color="#FCE4D2"/></linearGradient>
+${glow('jPglowS', '#FF5A00')}${glow('jPglowT', '#FF1414')}
 </defs>
-<g filter="url(#jPtsShadow)">
+<g filter="url(#jPglowS)"><g transform="scale(${splash}) translate(-36 -40.4)">
 <path fill="url(#jP0)" fill-rule="evenodd" clip-rule="evenodd" d="${SPLASH}"/>
 <path fill="url(#jP2)" d="M42.2304 79.3568C43.8277 79.2125 45.2427 80.3825 45.401 81.9783C45.5594 83.5742 44.4018 84.9994 42.8074 85.1718C41.193 85.3463 39.7461 84.1711 39.5858 82.5553C39.4255 80.9395 40.6133 79.5029 42.2304 79.3568Z"/>
 <path fill="url(#jP3)" d="M50.9201 40.4026C52.3738 40.2895 53.6437 41.3766 53.756 42.8303C53.8682 44.284 52.7803 45.5533 51.3266 45.6647C49.874 45.7761 48.606 44.6893 48.4938 43.2368C48.3816 41.7843 49.4677 40.5157 50.9201 40.4026Z"/>
@@ -30,9 +37,21 @@ ${g('jP7', 44.8816, 42.4253, 46.353, 44.2349)}${g('jP8', 44.5816, 86.9701, 45.86
 <path fill="url(#jP7)" d="M45.2885 42.3501C45.941 42.2687 46.5354 42.7332 46.6141 43.3861C46.6929 44.0389 46.226 44.6314 45.5728 44.7076C45.2426 44.7461 44.9114 44.6443 44.6597 44.4271C44.408 44.2099 44.2589 43.8971 44.2486 43.5648C44.2297 42.9522 44.6803 42.4259 45.2885 42.3501Z"/>
 <path fill="url(#jP8)" d="M44.7706 86.9107C45.3576 86.8504 45.592 86.9752 45.9792 87.4208C46.0314 87.6581 46.056 87.8645 46.0861 88.1036C45.9034 88.5159 45.6832 88.7457 45.3027 88.9615C44.1376 89.0345 43.4116 87.5865 44.7706 86.9107Z"/>
 <path fill="url(#jP9)" d="M36 63.6915C36.2486 63.1531 36.4076 62.65 36.9214 62.2973C37.5557 61.8619 38.2377 61.6953 38.9583 62.0453C39.5042 62.3149 39.9201 62.791 40.1141 63.3681C40.2918 63.8985 40.2268 64.4871 39.9708 64.9806C39.7196 65.4622 39.286 65.8232 38.7669 65.983C37.6383 66.3387 36.7825 65.7682 36.2693 64.7765C36.1853 64.6143 36.0979 64.3808 36 64.2359V63.6915Z"/>
-<text x="104" y="96" font-family="Modulator, system-ui, sans-serif" font-size="78" fill="url(#jPtxt)">${text}</text>
-</g>
+</g></g>
+<text x="154" y="90" filter="url(#jPglowT)" font-family="Modulator, system-ui, sans-serif" font-weight="${J.scoreWeight}" font-size="95" fill="url(#jPtxt)">${text}</text>
 </svg>`
+}
+
+/**
+ * The digits overflow the splash-sized SVG: widen it to its digits, so the score's right edge is the
+ * last digit's and it can sit 32 px from the screen's right (Émilien, 2026-12-17).
+ */
+function fitScoreWidth(score: HTMLElement) {
+    const svg = score.querySelector('svg'), text = score.querySelector('text')
+    if (!svg || !text) return
+    const w = Math.max(111, text.getBBox().x + text.getBBox().width)
+    svg.setAttribute('viewBox', `0 0 ${w} 96`)
+    svg.setAttribute('width', String(w * JUICY.scoreSize))
 }
 
 /** The splash's main shape, from Émilien's SVG (stroke0). */
@@ -53,7 +72,7 @@ export default class PointsFlyers {
     private badges: TierBadge[] = []
     private layer: HTMLElement
     private score: HTMLElement
-    private shown = -1
+    private shown = '' // the score drawn, with its looks: redrawn when either changes (debug panel)
     private bump = 0
     private bumpVel = 0
     private rolled = 0 // the score shown while it counts up
@@ -67,6 +86,8 @@ export default class PointsFlyers {
         this.layer = layer
         this.score = score
         this.streak = new StreakBadge(layer)
+        // Its width is measured on the digits: measure again once his font has loaded.
+        document.fonts?.ready.then(() => { this.shown = '' })
     }
 
     /** Points scored at (x, y) on screen, at this speed tier (none: the +N alone). */
@@ -93,14 +114,14 @@ export default class PointsFlyers {
         this.badges = []
         this.streak.reset()
         this.bump = this.bumpVel = this.rolled = 0
-        this.shown = -1
+        this.shown = ''
     }
 
     /** `total`: the game's score; the score shown leaves out what is still flying. `streak`: the INFATIGABLE streak's multiplier now (1 = none). */
     update(dt: number, total: number, streak = 1) {
         this.streak.update(dt, BADGES.on ? streak : 1, this.anchor)
-        const r = this.score.getBoundingClientRect()
-        const tx = r.left + r.width * 0.62, ty = r.top + r.height * 0.45 // the score's digits on the splash
+        const r = (this.score.querySelector('text') ?? this.score).getBoundingClientRect()
+        const tx = r.left + r.width * 0.5, ty = r.top + r.height * 0.5 // the score's digits
         let flying = 0
         for (let i = this.flyers.length - 1; i >= 0; i--) {
             const f = this.flyers[i]
@@ -134,15 +155,19 @@ export default class PointsFlyers {
         // The score counts up to what has landed (the rewards' roll-up) instead of jumping.
         const landed = Math.max(0, total - flying)
         this.rolled = rollScore(this.rolled, landed, this.boost.rollTime, dt)
-        const shown = Math.floor(this.rolled)
+        const J0 = JUICY, value = String(Math.floor(this.rolled))
+        const shown = [value, J0.scoreSize, J0.scoreWeight, J0.scoreGlow, J0.scoreGlowBlur].join('|')
         if (shown !== this.shown) {
             this.shown = shown
-            this.score.innerHTML = scoreSvg(String(shown))
+            this.score.innerHTML = scoreSvg(value)
+            fitScoreWidth(this.score)
         }
         // The bounce: a spring, so several +N in a row keep it going.
         const J = JUICY, h = Math.min(dt, 1 / 30)
         this.bumpVel += (-J.bounceStiffness * this.bump - J.bounceDamping * this.bumpVel) * h
         this.bump += this.bumpVel * h
+        this.score.style.right = JUICY.scoreRight + 'px'
+        this.score.style.top = JUICY.scoreTop + 'px'
         this.score.style.transform = `scale(${Math.max(0.6, 1 + this.bump)})`
     }
 

@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { float, mix, screenUV, texture, uniform, vec2, vec3 } from 'three/tsl'
+import { Fn, If, float, mix, screenUV, texture, uniform, vec2, vec3 } from 'three/tsl'
 import type { Node } from 'three/webgpu'
 import type GUI from 'lil-gui'
 
@@ -73,25 +73,38 @@ export default class DifficultyBackdrops {
 
     /** The background node: the images (the next one sliding down over the last), or `fallback` (the studio gradient) when off. */
     node(fallback: Node<'vec3'>) {
-        // "cover": keep the image's proportions, crop what sticks out of the window.
-        const r = this.u.screenAspect
-        const scale = vec2(r.div(IMAGE_ASPECT).min(1), float(IMAGE_ASPECT).div(r).min(1))
-        const uv = screenUV.sub(0.5).mul(scale).add(0.5)
-        // The newcomer slides down: it is drawn above `edge`, shifted so its bottom sits on the edge.
-        const covered = screenUV.y.lessThan(this.edge).select(float(1), float(0))
-        const slid = vec2(uv.x, uv.y.sub(this.edge).add(1))
-        let images: Node<'vec3'> = vec3(0)
-        for (let i = 0; i < this.textures.length; i++) {
-            const t = texture(this.textures[i])
-            images = images.add(t.sample(slid).rgb.mul(this.isTo[i]).mul(covered)).add(t.sample(uv).rgb.mul(this.isFrom[i]).mul(covered.oneMinus()))
-        }
-        const back = mix(fallback, images, this.u.images)
-        // The title's back layer, in its rectangle of the screen (x, y, width, height in screen UV).
-        const rect = this.u.titleRect, tuv = screenUV.sub(rect.xy).div(rect.zw)
-        const title = texture(this.titleTexture).sample(tuv)
-        const inside = tuv.x.greaterThanEqual(0).and(tuv.x.lessThanEqual(1)).and(tuv.y.greaterThanEqual(0)).and(tuv.y.lessThanEqual(1))
-        const a = title.a.mul(this.u.titleAlpha).mul(inside.select(float(1), float(0)))
-        return mix(back, title.rgb, a)
+        // Only the images on screen are read (performance audit, 2026-12-17): each read sits in a branch
+        // on its uniform, so a pixel reads one image (two during a slide) instead of eight, and the title
+        // card only while it shows. The branches depend on uniforms only, so every pixel takes the same
+        // one (no cost from divergence, mipmaps unaffected) and the result is the same as summing them all.
+        return Fn(() => {
+            const back = vec3(fallback).toVar()
+            If(this.u.images.greaterThan(0), () => {
+                // "cover": keep the image's proportions, crop what sticks out of the window.
+                const r = this.u.screenAspect
+                const scale = vec2(r.div(IMAGE_ASPECT).min(1), float(IMAGE_ASPECT).div(r).min(1))
+                const uv = screenUV.sub(0.5).mul(scale).add(0.5)
+                // The newcomer slides down: it is drawn above `edge`, shifted so its bottom sits on the edge.
+                const covered = screenUV.y.lessThan(this.edge).select(float(1), float(0))
+                const slid = vec2(uv.x, uv.y.sub(this.edge).add(1))
+                const images = vec3(0).toVar()
+                for (let i = 0; i < this.textures.length; i++) {
+                    const t = texture(this.textures[i])
+                    If(this.isTo[i].greaterThan(0), () => { images.addAssign(t.sample(slid).rgb.mul(this.isTo[i]).mul(covered)) })
+                    If(this.isFrom[i].greaterThan(0), () => { images.addAssign(t.sample(uv).rgb.mul(this.isFrom[i]).mul(covered.oneMinus())) })
+                }
+                back.assign(mix(fallback, images, this.u.images))
+            })
+            // The title's back layer, in its rectangle of the screen (x, y, width, height in screen UV).
+            If(this.u.titleAlpha.greaterThan(0), () => {
+                const rect = this.u.titleRect, tuv = screenUV.sub(rect.xy).div(rect.zw)
+                const title = texture(this.titleTexture).sample(tuv)
+                const inside = tuv.x.greaterThanEqual(0).and(tuv.x.lessThanEqual(1)).and(tuv.y.greaterThanEqual(0)).and(tuv.y.lessThanEqual(1))
+                const a = title.a.mul(this.u.titleAlpha).mul(inside.select(float(1), float(0)))
+                back.assign(mix(back, title.rgb, a))
+            })
+            return back
+        })()
     }
 
     /** The title's back layer: where it is on screen (pixels) and how visible; call after drawing into titleCanvas. */

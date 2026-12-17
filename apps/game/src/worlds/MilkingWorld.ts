@@ -13,6 +13,7 @@ import StudioBackdrop from '../objects/backdrop/StudioBackdrop'
 import DifficultyBackdrops from '../objects/backdrop/DifficultyBackdrops'
 import MoodLighting from '../objects/backdrop/MoodLighting'
 import Input from '../utils/Input'
+import Quality from '../utils/Quality'
 import { NO_FX, type StageFx } from '../objects/rewards/Rewards'
 
 /**
@@ -28,6 +29,7 @@ export default class MilkingWorld extends World {
     public station: MilkingStation
     public backdrops = new DifficultyBackdrops() // Émilien's backgrounds by difficulty, over the studio gradient
     public input: Input
+    public quality: Quality
 
     // Visual values (dev rule C6), each with a GUI control (C7).
     public params = {
@@ -50,6 +52,9 @@ export default class MilkingWorld extends World {
         this.backgroundNode = this.backdrops.node(this.studio.node)
 
         this.lighting = new MoodLighting(scene, experience.renderer.instance)
+        // No shadows (Émilien, 2026-12-17): the sun casts none and its shadow catcher stays hidden.
+        this.lighting.studio.sun.castShadow = false
+        this.lighting.studio.catcher.visible = false
         this.cow = new Cow(items.CH_Cow_A)
         scene.add(this.cow.model)
 
@@ -65,6 +70,10 @@ export default class MilkingWorld extends World {
         this.scenery = new Scenery(fence, house)
         scene.add(this.scenery.group)
 
+        // Render quality: the look as tuned, lowered by steps if the machine is slow.
+        const looks = this.pieces.flatMap((p) => (p.look ? [p.look] : []))
+        this.quality = new Quality(experience.renderer, this.station.grain, looks)
+
         this.input = new Input(experience.canvas, () => this.tubeScreenRange(), () => this.onPress())
         this.layout()
     }
@@ -77,7 +86,7 @@ export default class MilkingWorld extends World {
         const studio = this.params.studioBackground
         this.station.layout(studio)
         this.lighting.studio.setTarget(this.station.rig.position)
-        for (const object of [this.cow.model, this.scenery.group, this.lighting.studio.catcher]) object.visible = !studio
+        for (const object of [this.cow.model, this.scenery.group]) object.visible = !studio
         this.experience.scene.backgroundNode = studio ? this.backgroundNode : null
         this.cow.hideUdder(this.params.hideCowUdder && this.station.hidesCowUdder)
     }
@@ -91,6 +100,7 @@ export default class MilkingWorld extends World {
     /** Shows the game's state: backgrounds, lights, camera, cow and milking station. `fx`: the rewards' boosts (the game only). */
     protected stage(S: State, dt: number, events: GameEvent[], fx: StageFx = NO_FX) {
         const camera = this.experience.camera, studio = this.params.studioBackground
+        this.quality.update(this.experience.time.delta)
         this.backdrops.update(S.phase === 'tutorial' ? 0 : S.mode, dt)
         this.lighting.update(studio && this.backdrops.on ? this.backdrops.currentWeights() : null)
         for (const e of events) {
@@ -108,6 +118,7 @@ export default class MilkingWorld extends World {
     /** The scene's GUI folders, after the subclass's own. */
     protected addSceneGui(parent: GUI) {
         const layout = () => this.layout()
+        this.quality.addGui(parent)
         const background = parent.addFolder('background')
         background.add(this.params, 'studioBackground').name('pink studio background').onChange(layout)
         this.studio.addGui(background)

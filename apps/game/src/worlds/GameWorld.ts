@@ -9,6 +9,9 @@ import Hud from '../ui/Hud'
 import TitleCards, { TITLE_LOOK } from '../ui/TitleCards'
 import { BADGES, JUICY } from '../ui/juicy'
 import Rewards from '../objects/rewards/Rewards'
+import CabinetInput from '../utils/CabinetInput'
+import Menu, { MENU } from '../ui/Menu'
+import type { Direction } from '../game/menu'
 
 // Every finished game is logged for the balance analysis (tests/mini-game/analyze.py, rule T2):
 // the dev server writes it to tests/mini-game/logs/; a build keeps the last ones in the browser
@@ -25,9 +28,9 @@ const typing = (event: KeyboardEvent) => event.target instanceof HTMLInputElemen
 
 /**
  * The game: endless milking (Émilien, 2026-12-15). The rules (game/logic.ts) run each frame on the
- * controller's input, then the scene, the sounds and the HUD show the result. A lost game is
- * logged and a new one starts at once: no title or end screen. Before the first game in a
- * browser, the tutorial plays each move once.
+ * controller's input, then the scene, the sounds and the HUD show the result. It opens on his title,
+ * then his menu (Émilien, 2026-12-17); A1 in game opens his pause screen. A lost game is logged and
+ * a new one starts at once. Before the first game in a browser, the tutorial plays each move once.
  */
 export default class GameWorld extends MilkingWorld {
     public S: State = createState()
@@ -41,7 +44,7 @@ export default class GameWorld extends MilkingWorld {
     // Who is playing, so each tester's games can be analysed apart: ?player=name in the URL, or the
     // debug panel's "game logs" folder; kept in the browser between games.
     private who = { name: new URLSearchParams(location.search).get('player') ?? localStorage.getItem(PLAYER) ?? '' }
-    // Dev pause (Émilien, 2026-12-15): P or the debug panel freezes the whole game where it is.
+    // Dev freeze (Émilien, 2026-12-15): the debug panel freezes the whole game where it is (P was its key until 2026-12-17, now the pause screen's).
     private pause = { on: false }
     private pausedTag = document.getElementById('paused') as HTMLElement
     private controllerBar = document.getElementById('ui') as HTMLElement
@@ -54,6 +57,9 @@ export default class GameWorld extends MilkingWorld {
             this.newGame()
         },
     }
+    /** His title, menu and pause screens: the game holds still while one is open. */
+    private cabinet = new CabinetInput()
+    private menu = new Menu(document.getElementById('juicy') as HTMLElement)
     private wasFlowing = false // milk coming out last frame, for the squirt
     private prevHeld = 0 // the hold point's progress last frame, for the hold sound
 
@@ -72,20 +78,27 @@ export default class GameWorld extends MilkingWorld {
         window.addEventListener('keydown', (event) => {
             if (typing(event)) return
             const key = event.key.toLowerCase()
-            if (key === 'p') this.setPaused(!this.pause.on)
-            else if (key === 't') startTutorial(this.S)
+            // P is the pause screen, as A1 (Émilien, 2026-12-17); the debug freeze stays in the panel.
+            if (key === 'p') this.pressPause()
+            else if (key === 't' && !this.menu.screen) startTutorial(this.S)
         })
 
+        // The cabinet (Émilien, 2026-12-17): joystick 1 moves through the buttons, A1 validates, and
+        // in game A1 opens the pause screen. Every cabinet control has a key on a computer (CABINET_KEYS).
+        this.cabinet.on('button', (key: string, id: number) => { if (key === 'a' && id === 1) this.pressA1() })
+        this.cabinet.on('move', (id: number, direction: Direction) => { if (id === 1) this.menu.move(direction) })
+
         this.addGui(helpers.GUI)
-        if (this.tutorialOptions.firstLaunch && !localStorage.getItem(TUTORIAL_SEEN)) startTutorial(this.S)
-        else this.newGame()
+        // The game behind the title and the menu is a fresh one, held still until START.
+        this.newGame()
+        this.menu.open('title')
 
         if (import.meta.env.DEV) Object.assign(window, { __mg: { world: this, S: this.S, audio: this.audio, titles: this.titles, rewards: this.rewards } })
     }
 
     protected onPress() {
         this.audio.init() // the browser only allows sound after a press
-        if (!this.pause.on) this.audio.click(this.rewards.pressPitch(this.S)) // a click on each press (Émilien's sounds), one note up per combo hit
+        if (!this.pause.on && !this.menu.screen) this.audio.click(this.rewards.pressPitch(this.S)) // a click on each press (Émilien's sounds), one note up per combo hit
     }
 
     /** A new game, at once: no title or end screen (Émilien, 2026-12-15). */
@@ -98,11 +111,53 @@ export default class GameWorld extends MilkingWorld {
         for (const e of events) this.audio.play(e)
     }
 
+    /** A1: validates the selected button on a screen; in game, opens the pause screen. */
+    private pressA1() {
+        this.audio.init()
+        const menu = this.menu
+        if (menu.screen === 'title') return menu.open('menu')
+        if (!menu.screen) {
+            if (this.pause.on) return
+            this.quiet()
+            return menu.open('pause')
+        }
+        switch (menu.choice) {
+            case 'START': return this.start()
+            case 'RESUME': return menu.close()
+            case 'BACK TO MENU':
+                // The game left is not logged (Claude's choice): only lost games are.
+                this.newGame()
+                return menu.open('menu')
+            case 'LEADERBOARD': return // to do: what it shows is Émilien's call
+        }
+    }
+
+    /** P: opens the pause screen in game, and resumes from it. */
+    private pressPause() {
+        if (this.menu.screen === 'pause') return this.menu.close()
+        if (!this.menu.screen && !this.pause.on) {
+            this.quiet()
+            this.menu.open('pause')
+        }
+    }
+
+    /** START: the tutorial before the first game in a browser, else a game. */
+    private start() {
+        this.menu.close()
+        if (this.tutorialOptions.firstLaunch && !localStorage.getItem(TUTORIAL_SEEN)) startTutorial(this.S)
+        else this.newGame()
+    }
+
+    /** Stops the sounds that follow the hand. */
+    private quiet() {
+        this.audio.slide(false, 0)
+        this.audio.hold(false)
+    }
+
     private setPaused(on: boolean) {
         this.pause.on = on
         this.pausedTag.hidden = !on
-        this.audio.slide(false, 0)
-        this.audio.hold(false)
+        this.quiet()
     }
 
     /** Jumps straight to a mode's transition (its title card and background slide), without playing up to it. */
@@ -136,7 +191,9 @@ export default class GameWorld extends MilkingWorld {
 
     public update() {
         const S = this.S, dt = Math.min(0.05, Math.max(0.001, this.experience.time.delta / 1000))
-        if (this.pause.on) {
+        if (!this.pause.on) this.menu.update(dt) // also while closed: its overlay fades out
+        if (this.menu.screen === 'title' && this.menu.elapsed > MENU.titleTime) this.menu.open('menu')
+        if (this.pause.on || this.menu.screen) {
             // Frozen: what the controller does is read and dropped; the frame is still drawn, so the debug panel's changes show.
             this.input.sample()
             this.stage(S, 0, [])
@@ -212,6 +269,7 @@ export default class GameWorld extends MilkingWorld {
             badges.add(BADGES, key, BADGES[key] < 0 ? -v : 0, v, 0.001)
         }
         bind(gui.addFolder('title cards (looks)'), TITLE_LOOK)
+        bind(gui.addFolder('menu (looks)'), MENU)
 
         const logs = gui.addFolder('game logs')
         logs.add(this.who, 'name').name('player (for the logs)').onFinishChange((name: string) => {
@@ -221,7 +279,7 @@ export default class GameWorld extends MilkingWorld {
         logs.add({ download: () => this.downloadLogs() }, 'download').name('Download kept logs (.jsonl)')
         logs.add({ clear: () => localStorage.removeItem(STORE) }, 'clear').name('Clear kept logs')
 
-        gui.add(this.pause, 'on').name('pause (P)').listen().onChange((on: boolean) => this.setPaused(on))
+        gui.add(this.pause, 'on').name('freeze (debug)').listen().onChange((on: boolean) => this.setPaused(on))
 
         const tutorial = gui.addFolder('tutorial'), options = this.tutorialOptions
         tutorial.add(options, 'firstLaunch').name('on first launch').onChange((on: boolean) => localStorage.setItem(TUTORIAL_OFF, on ? '0' : '1'))
@@ -231,9 +289,9 @@ export default class GameWorld extends MilkingWorld {
         // Test (Émilien, 2026-12-16): a mode's title card and background slide, without playing up to it.
         const jump = gui.addFolder('scene test: jump to mode')
         jump.add({ go: () => this.jumpToMode(0) }, 'go').name('easy')
-        jump.add({ go: () => this.jumpToMode(1) }, 'go').name('medium (le traiteur)')
-        jump.add({ go: () => this.jumpToMode(2) }, 'go').name('hard (la trayeuse)')
-        jump.add({ go: () => this.jumpToMode(3) }, 'go').name('milkmaid (la laitière)')
+        jump.add({ go: () => this.jumpToMode(1) }, 'go').name('medium (lait gendaire)')
+        jump.add({ go: () => this.jumpToMode(2) }, 'go').name('hard (la crème)')
+        jump.add({ go: () => this.jumpToMode(3) }, 'go').name('milkmaid (orgasmilk)')
 
         this.addSceneGui(gui)
     }
