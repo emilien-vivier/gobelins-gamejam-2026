@@ -1,5 +1,5 @@
 import { GAME_CONFIG } from '../common/gameConfig'
-import { endHalf, pointKind, TUTORIAL, type GameEvent, type State } from '../game/logic'
+import { endHalf, near, pointKind, TUTORIAL, type GameEvent, type State } from '../game/logic'
 import PointsFlyers from './PointsFlyers'
 import StressFrame from './StressFrame'
 import type MilkingStation from '../objects/milking/MilkingStation'
@@ -10,9 +10,9 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 export function zoneLabel(S: State): [string, string] {
     const press = '#b8860b', release = '#2b9a5b', Z = S.zone
     const kind = pointKind(Z)
-    if (!kind) return Math.abs(S.pos - Z.end) < endHalf(Z) ? ['LET GO', release] : ['↓ SLIDE, STAY PRESSED', press]
+    if (!kind) return near(S, Z.end, endHalf(Z)) ? ['LET GO', release] : ['↓ SLIDE, STAY PRESSED', press]
     if (kind === 'click' && Z.stage === 1 && S.squeezed) {
-        return Math.abs(S.pos - Z.end) < Z.half ? ['LET GO, CLICK AGAIN', release] : ['↓ SLIDE, STAY PRESSED', press]
+        return near(S, Z.end, Z.half) ? ['LET GO, CLICK AGAIN', release] : ['↓ SLIDE, STAY PRESSED', press]
     }
     if (kind === 'hold') {
         if (Z.held > 0) return ['STAY PRESSED', press]

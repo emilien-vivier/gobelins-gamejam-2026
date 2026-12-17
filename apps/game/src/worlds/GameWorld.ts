@@ -157,6 +157,7 @@ export default class GameWorld extends MilkingWorld {
         const tutorial = S.phase === 'tutorial'
         // The zone being played before the rules run: a hit's reward depends on what it asked.
         const zone = { type: S.zone.type, first: S.zone.first, big: S.zone.big }
+        S.grace = this.station.ringGrace()
         const events: GameEvent[] = update(S, this.input.sample(), dt)
         for (const e of events) this.audio.play(e)
         for (const e of events) if (e.type === 'modeUp') this.titles.show(e.mode)
