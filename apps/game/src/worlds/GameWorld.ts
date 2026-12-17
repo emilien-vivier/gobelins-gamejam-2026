@@ -4,7 +4,7 @@ import MilkingWorld from './MilkingWorld'
 import { GAME_CONFIG } from '../common/gameConfig'
 import { createState, resetGame, startTutorial, update, type GameEvent, type State } from '../game/logic'
 import GameLog, { type GameRecord } from '../game/GameLog'
-import GameAudio, { type AudioSet, type SquirtChoice } from '../audio/GameAudio'
+import GameAudio from '../audio/GameAudio'
 import Hud from '../ui/Hud'
 import TitleCards, { TITLE_LOOK } from '../ui/TitleCards'
 import { JUICY } from '../ui/juicy'
@@ -188,21 +188,18 @@ export default class GameWorld extends MilkingWorld {
         for (const [name, group] of Object.entries(GAME_CONFIG)) bind(gui.addFolder('gameplay · ' + name), group as Record<string, number>)
 
         const audio = this.audio, audioGui = gui.addFolder('audio')
-        audioGui.add(audio.metal, 'set', { 'metal pipes': 'pipes', 'latex (test)': 'latex', 'his WAVs (press, hold)': 'wav' }).name('press & slide sounds').onChange((set: AudioSet) => audio.setSet(set))
-        audioGui.add(audio.metal, 'wavSlide', { 'his slide.wav': 'wav', 'metal pipes': 'pipes', latex: 'latex' }).name('his WAVs: slide sound').onChange(() => audio.setSet(audio.metal.set))
-        audioGui.add(audio.metal, 'pressPitch', -12, 12, 0.1).name('press pitch (semitones)')
-        audioGui.add(audio.metal, 'pressPitchRandom', 0, 6, 0.1).name('press pitch random ± (semitones)')
-        audioGui.add(audio.squirtFx, 'kind', { 'his squirt.wav': 'wav', '1 short and dry': 'dry', '2 wet, bubbles': 'wet', '3 low and thick': 'fat', '4 two steps': 'twoStep' }).name('squirt sound').onChange((kind: SquirtChoice) => { audio.setSquirt(kind); audio.squirt() })
+        audioGui.add(audio.press, 'pressPitch', -12, 12, 0.1).name('press pitch (semitones)')
+        audioGui.add(audio.press, 'pressPitchRandom', 0, 6, 0.1).name('press pitch random ± (semitones)')
         audioGui.add(audio.mooFx, 'volume', 0, 1, 0.01).name('moo (missed zone) volume')
         audioGui.add(audio.mooFx, 'mute').name('mute moo')
         audioGui.add(audio.mooFx, 'pitchRandom', 0, 6, 0.1).name('moo pitch random ± (semitones)')
         audioGui.add(audio.squirtFx, 'volume', 0, 1, 0.01).name('squirt volume')
         audioGui.add(audio.squirtFx, 'mute').name('mute squirt')
         audioGui.add(audio.squirtFx, 'pitchRandom', 0, 6, 0.1).name('squirt pitch random ± (semitones)')
-        audioGui.add(audio.metal, 'holdFade', 0, 0.5, 0.01).name('his WAVs: hold fade out (s)')
-        audioGui.add(audio.metal, 'volume', 0, 1, 0.01).name('press & slide volume')
-        audioGui.add(audio.metal, 'mute').name('mute press & slide')
-        audioGui.add(audio.metal, 'slideSpeedFull', 0.2, 5, 0.05).name('slide: full sound at speed')
+        audioGui.add(audio.press, 'holdFade', 0, 0.5, 0.01).name('hold fade out (s)')
+        audioGui.add(audio.press, 'volume', 0, 1, 0.01).name('press & slide volume')
+        audioGui.add(audio.press, 'mute').name('mute press & slide')
+        audioGui.add(audio.press, 'slideSpeedFull', 0.2, 5, 0.05).name('slide: full sound at speed')
 
         this.rewards.addGui(gui)
         bind(gui.addFolder('juicy (looks)'), JUICY)

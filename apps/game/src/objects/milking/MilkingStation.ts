@@ -9,6 +9,8 @@ import ZoneIcons, { type Point } from '../../ui/ZoneIcons'
 import UdderBounce from '../udder/UdderBounce'
 import MilkedTeat from '../udder/MilkedTeat'
 import RiggedHand from '../hand/RiggedHand'
+import { MilkDropsCpu, type MilkDrops } from './MilkDrops'
+import { MilkDropsGpu } from './MilkDropsGpu'
 
 export type UdderModel = 'PR_Udder_A' | 'PR_Udder_B' // A: the first udder, B: the rigged one (default)
 
@@ -68,6 +70,14 @@ export default class MilkingStation {
         ringIsTolerance: true, // the ring's height, hidden or not, widens every zone: the thumb only has to be in it
         flowShown: 0.15, // milk flow above which the jet and drops show
     }
+    // The milk drops (Émilien, 2026-12-17: "GPGPU ?"). On the GPU: moved by a compute shader and drawn
+    // in one call, so their number costs almost nothing; off: the CPU pool they had before (same look).
+    // Pools: the CPU one is full at `cpuPool` (new drops skipped); the GPU ring recycles its oldest.
+    public dropParams = {
+        gpu: true,
+        cpuPool: 240, // the rewards' bursts need more than the jet
+        gpuPool: 1024, // Claude's value, to confirm: a few hundred drops live at most today
+    }
 
     // Debug preview of where the player aims: a see-through box over the zone's tolerance (green when
     // inside, red outside) and a thin plate at the aimed point, to line the thumb up with it.
@@ -88,7 +98,8 @@ export default class MilkingStation {
     private tip = new THREE.Vector3() // tip of the milked teat, in the rig: the milk leaves from there
     private milk: THREE.Mesh
     private stream: THREE.Mesh<THREE.CylinderGeometry, THREE.MeshBasicMaterial>
-    private drops: { mesh: THREE.Mesh; vx: number; vy: number; live: boolean }[] = []
+    private drops!: MilkDrops
+    private renderer: THREE.WebGPURenderer
     private iconAt = { x: 0, y: 0, radius: 0 } // last drawn zone, for the storybook's label
     private udderCenter = new THREE.Vector3() // world, at rest
     private teatMiddle = new THREE.Vector3() // world: the middle of the hand's run
@@ -103,8 +114,9 @@ export default class MilkingStation {
     private udderHeight: number
     private bucketInner = { bottom: 0.02, top: 0.29, radius: 0.215 }
 
-    constructor(pieces: MilkingPieces, camera: Camera, canvas: HTMLCanvasElement) {
+    constructor(pieces: MilkingPieces, camera: Camera, canvas: HTMLCanvasElement, renderer: THREE.WebGPURenderer) {
         this.pieces = pieces
+        this.renderer = renderer
         this.camera = camera
         this.icons = new ZoneIcons(canvas)
         const { udder, udderRigged, teat, ring, bucket, hand } = pieces
@@ -155,13 +167,15 @@ export default class MilkingStation {
         // Milk jet and drops, in the rig.
         this.stream = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1, 8), new THREE.MeshBasicMaterial({ color: '#fffdf7', transparent: true }))
         this.rig.add(this.stream)
-        const dropGeometry = new THREE.SphereGeometry(0.025, 8, 6), dropMaterial = new THREE.MeshBasicMaterial({ color: '#fffdf7' })
-        for (let i = 0; i < 240; i++) { // the rewards' bursts need more than the jet
-            const mesh = new THREE.Mesh(dropGeometry, dropMaterial)
-            mesh.visible = false
-            this.rig.add(mesh)
-            this.drops.push({ mesh, vx: 0, vy: 0, live: false })
-        }
+        this.buildDrops()
+    }
+
+    /** (Re)builds the drops, on the GPU or the CPU (`dropParams`); the live ones are dropped. */
+    public buildDrops() {
+        this.drops?.dispose()
+        const d = this.dropParams
+        this.drops = d.gpu ? new MilkDropsGpu(this.renderer, d.gpuPool) : new MilkDropsCpu(d.cpuPool)
+        this.rig.add(this.drops.object)
     }
 
     private get rigged() { return this.layoutParams.udderModel === 'PR_Udder_B' }
@@ -371,17 +385,7 @@ export default class MilkingStation {
 
     /** A burst of `count` milk drops thrown from the teat's tip, `speed` times as fast as the jet's, `size` times as big (the rewards). */
     public burst(count: number, speed: number, size = 1) {
-        for (let n = 0; n < count; n++) {
-            const drop = this.drops.find((d) => !d.live)
-            if (!drop) break
-            const angle = Math.random() * Math.PI * 2
-            drop.live = true
-            drop.mesh.visible = true
-            drop.mesh.position.set(this.tip.x, this.tip.y, 0)
-            drop.mesh.scale.setScalar(size * (0.6 + Math.random() * 0.8))
-            drop.vx = Math.cos(angle) * (0.4 + Math.random() * 0.8) * speed
-            drop.vy = (0.6 + Math.random() * 1.2) * speed // upwards first, a fountain, then falls
-        }
+        this.drops.burst(this.tip, count, speed, size)
     }
 
     private updateStream(S: State, dt: number, surface: number) {
@@ -395,27 +399,15 @@ export default class MilkingStation {
             this.stream.position.set(tipX, tip - length / 2, 0)
             this.stream.material.opacity = this.streamAlpha
         }
-        if (S.flow > shown) {
-            for (let n = 0; n < 2; n++) {
-                const drop = this.drops.find((d) => !d.live)
-                if (!drop) break
-                drop.live = true
-                drop.mesh.visible = true
-                drop.mesh.position.set(tipX + (Math.random() - 0.5) * 0.06, tip, (Math.random() - 0.5) * 0.06)
-                drop.mesh.scale.setScalar(1)
-                drop.vx = (Math.random() - 0.5) * 0.6
-                drop.vy = -(0.6 + Math.random() * 1)
-            }
-        }
-        for (const drop of this.drops) {
-            if (!drop.live) continue
-            drop.vy -= 8 * dt
-            drop.mesh.position.x += drop.vx * dt
-            drop.mesh.position.y += drop.vy * dt
-            if (drop.mesh.position.y < surface) {
-                drop.live = false
-                drop.mesh.visible = false
-            }
+        if (S.flow > shown) this.drops.jet(this.tip)
+        try {
+            this.drops.update(dt, surface)
+        } catch (error) {
+            // A GPU without compute support: back to the CPU drops, same look.
+            if (!this.dropParams.gpu) throw error
+            console.warn('[milk drops] GPU compute failed, using the CPU drops', error)
+            this.dropParams.gpu = false
+            this.buildDrops()
         }
     }
 
@@ -433,6 +425,10 @@ export default class MilkingStation {
         folder.add(p, 'pinchLength', 0.03, 0.4, 0.005)
         folder.add(p, 'ringShrink', 0, 0.4, 0.01)
         folder.add(p, 'flowShown', 0, 1, 0.01).name('milk shows from flow')
+        const drops = folder.addFolder('milk drops'), d = this.dropParams, rebuild = () => this.buildDrops()
+        drops.add(d, 'gpu').name('on the GPU (compute)').onChange(rebuild)
+        drops.add(d, 'cpuPool', 20, 2000, 10).name('CPU pool').onFinishChange(rebuild)
+        drops.add(d, 'gpuPool', 256, 65536, 256).name('GPU pool').onFinishChange(rebuild)
         this.icons.addGui(folder)
 
         const udder = parent.addFolder('udder')
