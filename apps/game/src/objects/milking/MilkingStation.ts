@@ -64,6 +64,7 @@ export default class MilkingStation {
         pinch: 0.32, // how much the teat narrows under the ring when pressed
         pinchLength: 0.25, // length of the pinch, as a share of the teat run
         ringShrink: 0.12,
+        ringHeight: 1, // the milking ring's height, times its modelled one (only how it looks)
         flowShown: 0.15, // milk flow above which the jet and drops show
     }
 
@@ -257,7 +258,7 @@ export default class MilkingStation {
         const tilt = this.rigged ? udder.tilt : 0, ringScale = this.rigged ? this.riggedUdder.ringScale : 1
         this.ringGroup.position.set(-Math.sin(tilt) * this.ringY, this.ringY, 0)
         this.ringGroup.rotation.z = tilt
-        this.ringGroup.scale.set(1 - p.ringShrink * press, 1, 1 - p.ringShrink * press).multiplyScalar(ringScale)
+        this.ringGroup.scale.set(1 - p.ringShrink * press, p.ringHeight, 1 - p.ringShrink * press).multiplyScalar(ringScale)
         for (const material of this.ringMaterials) material.color.setRGB(1, 1 - 0.7 * press, 1 - 0.75 * press)
 
         // The arm's frame stays at the middle of the run; the hand travels from there.
@@ -434,6 +435,7 @@ export default class MilkingStation {
         udder.add(r, 'teatWidth', 0.4, 1.5, 0.01).name('milked teat width')
         udder.add(r, 'teatEven', 0, 1, 0.01).name('milked teat evenness')
         udder.add(r, 'ringScale', 0.5, 2, 0.01).name('ring size')
+        udder.add(p, 'ringHeight', 0.1, 5, 0.01).name('ring height')
         const bounce = udder.addFolder('bounce')
         const ranges = { stiffness: [20, 400], damping: [0.5, 30], squash: [0, 0.6], sway: [0, 0.4], hitKick: [0, 12], perfectKick: [0, 12], stressKick: [0, 18], flowDrive: [0, 40], flowFreq: [5, 60] } as const
         for (const key of Object.keys(ranges) as (keyof typeof ranges)[]) bounce.add(u, key, ranges[key][0], ranges[key][1], 0.01)
