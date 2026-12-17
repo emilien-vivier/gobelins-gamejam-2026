@@ -26,6 +26,10 @@ export const MENU = {
     glow: 0.8, // the selected button's soft cream halo (0: none)
     ease: 0.12, // s: how fast a button eases to its new state when the selection moves
     wordFit: 0.62, // the word's width, share of its cloud's
+    // The overlay under every screen (Émilien, 2026-12-17): a warm dark veil and a light blur of the game.
+    overlay: 0.35, // the veil's opacity (0: none)
+    overlayBlur: 4, // px of blur on the game behind (0: none, cheaper)
+    overlayFade: 0.3, // s it takes to fade in and out
 }
 
 /** Which of his clouds and colours each button wears: the first as TIMIDE (gold), the second as ÇA CHAUFFE (red), as on his mock-ups. */
@@ -38,11 +42,16 @@ export default class Menu {
     public selected = 0
     private layer: HTMLElement
     private title: HTMLElement
+    private veil: HTMLElement
+    private veilOn = 0 // 0..1: the overlay's fade
     private buttons: Button[] = []
     private t = 0
 
     constructor(layer: HTMLElement) {
         this.layer = layer
+        this.veil = document.createElement('div')
+        this.veil.className = 'menuVeil'
+        layer.append(this.veil)
         this.title = document.createElement('div')
         this.title.className = 'menuTitle'
         this.title.innerHTML = 'BRANLE-BAS<br>DE COMBAT'
@@ -89,6 +98,14 @@ export default class Menu {
     }
 
     update(dt: number) {
+        // The overlay fades in with any screen and out once it closes.
+        const M0 = MENU
+        this.veilOn = Math.max(0, Math.min(1, this.veilOn + (this.screen ? 1 : -1) * dt / Math.max(0.01, M0.overlayFade)))
+        this.veil.style.opacity = String(this.veilOn)
+        this.veil.style.background = `rgba(40, 18, 30, ${M0.overlay})`
+        const blur = M0.overlayBlur * this.veilOn
+        this.veil.style.backdropFilter = blur > 0.05 ? `blur(${blur}px)` : 'none'
+        this.veil.hidden = this.veilOn <= 0
         if (!this.screen) return
         this.t += dt
         const M = MENU, W = innerWidth, H = innerHeight
