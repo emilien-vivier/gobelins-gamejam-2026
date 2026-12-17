@@ -116,6 +116,7 @@ export default class MilkingWorld extends World {
         this.cow.addGui(parent).add(this.params, 'hideCowUdder').name('hide cow udder (rigged)').onChange(layout)
         this.scenery.addGui(parent)
         this.lighting.addGui(parent, background)
+        this.input.addGui(parent)
         const looks = parent.addFolder('plastic looks')
         for (const p of this.pieces) if (p.look) addPlasticLookGui(looks.addFolder(p.name), p.look)
     }
