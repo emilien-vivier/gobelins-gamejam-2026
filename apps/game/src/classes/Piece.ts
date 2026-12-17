@@ -19,11 +19,6 @@ export default class Piece {
     constructor(name: string, gltf: GLTF, withLook = true) {
         this.name = name
         this.object = gltf.scene as unknown as THREE.Object3D
-        this.object.traverse((object) => {
-            if (!(object instanceof THREE.Mesh)) return
-            object.castShadow = true
-            object.receiveShadow = true
-        })
         if (withLook && lookNames.includes(name)) {
             this.look = new PlasticLook(structuredClone(lookFor(name)))
             this.look.apply(this.object)

@@ -161,7 +161,6 @@ export default class MilkingStation {
         const milkMaterial = new THREE.MeshPhysicalMaterial({ color: '#fffdf7', roughness: 0.25, clearcoat: 0.6, clearcoatRoughness: 0.1 })
         this.milk = new THREE.Mesh(new THREE.CylinderGeometry(this.bucketInner.radius, this.bucketInner.radius, 1, 32), milkMaterial)
         this.milk.geometry.translate(0, 0.5, 0)
-        this.milk.castShadow = true
         this.bucketGroup.add(this.milk)
 
         // Milk jet and drops, in the rig.

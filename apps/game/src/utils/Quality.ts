@@ -1,4 +1,3 @@
-import type * as THREE from 'three/webgpu'
 import type GUI from 'lil-gui'
 import type PlasticGrain from '@gob/plastic/PlasticGrain'
 import type PlasticLook from '@gob/plastic/PlasticLook'
@@ -10,8 +9,8 @@ const ORDER: QualityLevel[] = ['high', 'medium', 'low']
 
 /**
  * Render quality, so the game runs on weaker machines (performance audit, 2026-12-17). Each level
- * (QUALITY_CONFIG.levels) sets four things, the costliest first: the pixel ratio cap, the plastic
- * grain, the clearcoat of the looks that have one, the sun's shadow map size. The adaptive mode
+ * (QUALITY_CONFIG.levels) sets three things, the costliest first: the pixel ratio cap, the plastic
+ * grain, the clearcoat of the looks that have one. The adaptive mode
  * steps down a level when the frames are slow (FrameWatch) and never back up. Each switch can also
  * be flipped by hand in the debug panel ("quality"), to compare.
  */
@@ -24,12 +23,10 @@ export default class Quality {
     private coatLooks: PlasticLook[]
     private gui?: GUI
     private renderer: Renderer
-    private sun: THREE.DirectionalLight
     private grain: PlasticGrain
 
-    constructor(renderer: Renderer, sun: THREE.DirectionalLight, grain: PlasticGrain, looks: PlasticLook[]) {
+    constructor(renderer: Renderer, grain: PlasticGrain, looks: PlasticLook[]) {
         this.renderer = renderer
-        this.sun = sun
         this.grain = grain
         // Only the looks tuned with a clearcoat (not "cheap") can drop it.
         this.coatLooks = looks.filter((look) => !look.config.global.cheap)
@@ -47,7 +44,7 @@ export default class Quality {
         console.info(`[quality] ${level}`)
     }
 
-    /** Pushes `current` to the renderer, the grain, the looks and the shadow. */
+    /** Pushes `current` to the renderer, the grain and the looks. */
     public apply() {
         const c = this.current
         if (this.renderer.params.maxPixelRatio !== c.maxPixelRatio) {
@@ -63,7 +60,6 @@ export default class Quality {
             look.config.global.cheap = !c.clearcoat
             look.update()
         }
-        this.sun.shadow.mapSize.set(c.shadowMapSize, c.shadowMapSize) // the shadow map follows on the next frame
         this.gui?.controllersRecursive().forEach((controller) => controller.updateDisplay())
     }
 
@@ -84,7 +80,6 @@ export default class Quality {
         f.add(this.current, 'maxPixelRatio', 0.5, 3, 0.25).name('max pixel ratio').onChange(apply)
         f.add(this.current, 'grain').name('plastic grain').onChange(apply)
         f.add(this.current, 'clearcoat').name('clearcoat (hand, rigged udder)').onChange(apply)
-        f.add(this.current, 'shadowMapSize', [512, 1024, 2048, 4096]).name('shadow map size').onChange(apply)
         return f
     }
 }

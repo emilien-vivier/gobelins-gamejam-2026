@@ -37,8 +37,8 @@ export default class Renderer {
         })
         this.instance.toneMapping = THREE.NoToneMapping
         this.instance.outputColorSpace = THREE.SRGBColorSpace
-        this.instance.shadowMap.enabled = true
-        this.instance.shadowMap.type = THREE.PCFSoftShadowMap
+        // No shadows at all (Émilien, 2026-12-17: not needed); the studio lighting's sun casts none either (MilkingWorld).
+        this.instance.shadowMap.enabled = false
         this.instance.setClearColor(this.params.clearColor, 1)
         this.resize()
 

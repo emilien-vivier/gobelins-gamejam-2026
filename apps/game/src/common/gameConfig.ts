@@ -207,9 +207,9 @@ export type RewardsCfg = typeof REWARDS_CONFIG
 // to confirm on the cabinet and a weak PC. `?quality=high|medium|low` in the URL forces a level.
 export const QUALITY_CONFIG = {
     levels: {
-        high: { maxPixelRatio: 1.5, grain: true, clearcoat: true, shadowMapSize: 2048 },
-        medium: { maxPixelRatio: 1.25, grain: false, clearcoat: true, shadowMapSize: 1024 },
-        low: { maxPixelRatio: 1, grain: false, clearcoat: false, shadowMapSize: 1024 },
+        high: { maxPixelRatio: 1.5, grain: true, clearcoat: true },
+        medium: { maxPixelRatio: 1.25, grain: false, clearcoat: true },
+        low: { maxPixelRatio: 1, grain: false, clearcoat: false },
     },
     adaptive: true,
     targetMs: 18, // average frame time above which it steps down (60 fps is 16.7 ms)
