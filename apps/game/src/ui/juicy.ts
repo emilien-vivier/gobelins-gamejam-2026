@@ -28,8 +28,8 @@ export const JUICY = {
 export const BADGES = {
     on: true, // off: the +N alone, as before the tiers
     showPoints: false, // also show the +N (looks only: the drops still carry the points)
-    sideOffset: -150, // px: the badge's centre from the zone; negative = on the left (Émilien, 2026-12-17)
-    size: 0.85, // size of every badge (Émilien: 0.85 of the first version) ...
+    sideOffset: -220, // px: the badge's centre from the zone; negative = on the left (Émilien, 2026-12-17: left, then a bit more; was -150)
+    size: 0.782, // size of every badge (Émilien: x0.85, then x0.92 of that: 0.85 x 0.92 of the first version) ...
     sizeTimide: 0.85, // ... times this for each tier: the faster, the bigger
     sizeChauffe: 1,
     sizeInfatigable: 1.15,

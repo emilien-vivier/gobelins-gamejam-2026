@@ -70,10 +70,11 @@ export const GAME_CONFIG = {
     // the combo and the move's reward multiply it. Shown by his badges "TIMIDE", "ÇA CHAUFFE",
     // "INFATIGABLE". Thresholds and bonuses: Claude's values, to confirm.
     tiers: {
-        // Lowered from 0.65 / 0.35 (Émilien, 2026-12-17: "a bit easier to get an INFATIGABLE"); bots:
-        // the average one goes from 2% to 16% of its hits INFATIGABLE.
-        chauffeAt: 0.3, // time left at least this: ÇA CHAUFFE ...
-        infatigableAt: 0.55, // ... at least this: INFATIGABLE; below chauffeAt: TIMIDE
+        // Lowered twice from 0.65 / 0.35 (Émilien, 2026-12-17: "a bit easier to get an INFATIGABLE",
+        // then "a bit easier again"); the average bot's hits INFATIGABLE: 2% at 0.65, 16% at 0.55,
+        // 42% at 0.5, 72% at 0.45.
+        chauffeAt: 0.25, // time left at least this: ÇA CHAUFFE ...
+        infatigableAt: 0.5, // ... at least this: INFATIGABLE; below chauffeAt: TIMIDE
         timideBonus: 0, // milk added: a TIMIDE click scores 5 points with no combo ...
         chauffeBonus: 0.3, // ... ÇA CHAUFFE 8 ...
         infatigableBonus: 0.6, // ... INFATIGABLE 11
