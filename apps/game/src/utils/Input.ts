@@ -1,30 +1,23 @@
+import type GUI from 'lil-gui'
 import type { Controls } from '../game/logic'
+import { CONTROLLER_CONFIG, GAME_CONFIG } from '../common/gameConfig'
+import { mapPosition, mapPressure, parseLine, validPosition, type SerialMessage } from '../game/serialProtocol'
+import SerialLink from './SerialLink'
 
 // Controller layer. The mouse simulates the arcade ring controller:
 //   pointer height = ring position along the teat, held click (or Space) = pressure.
-// A real controller plugs in through Web Serial (115200 baud) and replaces the mouse.
-// Ported from the 2D prototype: lines of numbers, the position and pressure channels are
-// detected on their own (position stays in 20..120, pressure is the one that goes highest)
-// or picked by hand in the two lists.
+// The real controller (controller/paf_controller: laser height in mm + pressure) plugs in through
+// Web Serial (SerialLink) and replaces the mouse once its first values arrive; the mouse and Space
+// work again as soon as it is unplugged. Its protocol is read in game/serialProtocol.ts.
+// A prototype controller that sends plain lines of numbers still works: the position and pressure
+// channels are detected on their own (position stays in 20..120, pressure is the one that goes
+// highest) or picked by hand in the two lists.
 
-/* Minimal Web Serial typings (the DOM lib does not ship them). */
-interface SerialPortLike {
-    open(o: { baudRate: number }): Promise<void>
-    readable: ReadableStream<Uint8Array>
-}
-interface SerialLike { requestPort(): Promise<SerialPortLike> }
-
-interface SerialState {
-    on: boolean
+interface NumbersState {
     vals: number[]
-    line: string
-    pos: number
-    q: number
     ip: number
     iq: number
     auto: boolean
-    inv: boolean
-    cfg: { top: number; bot: number; rest: number; full: number }
     seen: [number, number][]
     inr: number[]
     cnt: number
@@ -35,18 +28,36 @@ const clamp01 = (x: number) => Math.max(0, Math.min(1, x))
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
 /** Elements that keep their own clicks; a press anywhere else is the game's. */
 const CONTROLS = 'button, input, select, textarea, label, a, .lil-gui, #side'
+const STORAGE = 'milking-controller1'
+const OLD_STORAGE = 'milking-cfg1' // the prototype's saved range, read once
 
 export default class Input {
+    public link: SerialLink
+    /** Last values from the controller, raw and mapped (shown in the debug panel). */
+    public live = {
+        status: 'Not connected (mouse and Space)',
+        line: '',
+        position: Number.NaN, // mm
+        pressure: Number.NaN, // 0..1023
+        velocity: Number.NaN, // mm/s, from the firmware (the game computes its own)
+        acceleration: Number.NaN,
+        pos: 0, // 0..1 along the teat
+        press: 0, // 0..1
+        noTarget: 0, // readings dropped because the laser saw nothing
+        seenMin: Number.POSITIVE_INFINITY, // position range seen since connecting (calibration)
+        seenMax: Number.NEGATIVE_INFINITY,
+        pressureMax: 0,
+    }
+
     private posTarget = 0
     private down = false
-    private serial: SerialState = {
-        on: false, vals: [], line: '', pos: 0, q: 0, ip: 0, iq: 3, auto: true, inv: false,
-        cfg: { top: 30, bot: 110, rest: 0, full: 500 }, seen: [], inr: [], cnt: 0, n: 0,
-    }
+    private hasSample = false // the controller drives the game only once it sent values
+    private serialDown = false
+    private numbers: NumbersState = { vals: [], ip: 0, iq: 3, auto: true, seen: [], inr: [], cnt: 0, n: 0 }
     private el = {
         st: $('st'), conn: $<HTMLButtonElement>('bConn'), inv: $<HTMLButtonElement>('bInv'),
         selP: $<HTMLSelectElement>('selP'), selQ: $<HTMLSelectElement>('selQ'), dbg: $('dbg'),
-        cfg: { top: $<HTMLInputElement>('cTop'), bot: $<HTMLInputElement>('cBot'), rest: $<HTMLInputElement>('cRest'), full: $<HTMLInputElement>('cFull') },
+        cfg: { positionTop: $<HTMLInputElement>('cTop'), positionBottom: $<HTMLInputElement>('cBot'), pressureRest: $<HTMLInputElement>('cRest'), pressureFull: $<HTMLInputElement>('cFull') },
     }
 
     /** `range()` gives the screen y of the top and the tip of the teat, so the mouse height matches the ring. */
@@ -57,7 +68,6 @@ export default class Input {
         this.range = range
         this.onPress = onPress
         const set = (e: PointerEvent) => {
-            if (this.serial.on) return
             const [y0, y1] = this.range()
             this.posTarget = clamp01((e.clientY - y0) / (y1 - y0))
         }
@@ -81,67 +91,72 @@ export default class Input {
             if (e.code === 'Space') { e.preventDefault(); this.down = true; this.onPress() }
         })
         addEventListener('keyup', (e) => { if (e.code === 'Space') this.down = false })
-        this.initSerialUi()
+
+        this.load()
+        this.link = new SerialLink((line) => this.onLine(line), (text) => this.status(text), () => this.onOpen())
+        this.initBar()
+        if (import.meta.env.DEV && new URLSearchParams(location.search).has('fakeController')) this.link.startFake()
     }
 
+    /** True while the real (or fake) controller drives the game. */
+    get serial() { return this.link.on && this.hasSample }
+
     sample(): Controls {
-        if (this.serial.on) return { pos: this.serial.pos, press: this.serial.q, serial: true }
+        if (this.serial) return { pos: this.live.pos, press: this.live.press, serial: true }
         return { pos: this.posTarget, press: this.down ? 1 : 0, serial: false }
     }
 
-    // ---------- Web Serial ----------
-    private initSerialUi() {
-        const s = this.serial, el = this.el
-        try {
-            const c = JSON.parse(localStorage.getItem('milking-cfg1') || 'null')
-            if (c) {
-                Object.assign(s.cfg, c.cfg || {})
-                s.inv = !!c.inv
-                s.auto = c.auto !== false
-                if (!s.auto) { s.ip = c.ip; s.iq = c.iq }
-            }
-        } catch { /* ignore a broken saved config */ }
-        for (const k of Object.keys(el.cfg) as (keyof typeof el.cfg)[]) {
-            el.cfg[k].value = String(s.cfg[k])
-            el.cfg[k].addEventListener('change', () => {
-                const v = parseFloat(el.cfg[k].value)
-                if (!isNaN(v)) { s.cfg[k] = v; this.save() }
-            })
+    // ---------- reading the controller ----------
+
+    private onLine(line: string) {
+        const m = parseLine(line)
+        if (!m) return
+        this.live.line = line
+        if (m.kind === 'ready') this.link.ready(m.controller)
+        else if (m.kind === 'sensor') this.onSensor(m)
+        else if (m.kind === 'numbers') this.onNumbers(m.values)
+        else this.status('Controller says: ' + m.text)
+    }
+
+    private onSensor(m: Extract<SerialMessage, { kind: 'sensor' }>) {
+        const c = CONTROLLER_CONFIG, live = this.live
+        if (m.position !== undefined) {
+            if (validPosition(m.position, c)) {
+                live.position = m.position
+                live.seenMin = Math.min(live.seenMin, m.position)
+                live.seenMax = Math.max(live.seenMax, m.position)
+            } else live.noTarget++
         }
-        el.selP.addEventListener('change', () => { s.ip = +el.selP.value; s.auto = false; this.save() })
-        el.selQ.addEventListener('change', () => { s.iq = +el.selQ.value; s.auto = false; this.save() })
-        el.conn.addEventListener('click', () => { void this.connect(); el.conn.blur() })
-        el.inv.addEventListener('click', () => {
-            s.inv = !s.inv
-            this.save()
-            this.status('Reversed: ' + (s.inv ? 'yes' : 'no'))
-            el.inv.blur()
-        })
-        setInterval(() => this.refreshDebug(), 100)
+        if (m.pressure !== undefined) {
+            live.pressure = m.pressure
+            live.pressureMax = Math.max(live.pressureMax, m.pressure)
+        }
+        if (m.velocity !== undefined) live.velocity = m.velocity
+        if (m.acceleration !== undefined) live.acceleration = m.acceleration
+        this.remap()
     }
 
-    private save() {
-        const s = this.serial
-        try { localStorage.setItem('milking-cfg1', JSON.stringify({ cfg: s.cfg, inv: s.inv, auto: s.auto, ip: s.ip, iq: s.iq })) } catch { /* ignore */ }
-    }
-    private status(t: string) { this.el.st.textContent = t }
-
-    private fillSelects(n: number) {
-        const s = this.serial
-        ;[this.el.selP, this.el.selQ].forEach((sel, k) => {
-            sel.innerHTML = ''
-            for (let i = 0; i < n; i++) {
-                const o = document.createElement('option')
-                o.value = String(i)
-                o.textContent = '#' + (i + 1)
-                sel.appendChild(o)
-            }
-            sel.value = String(Math.min(n - 1, k ? s.iq : s.ip))
-        })
+    /** Raw values to the game's 0..1, again after each value or calibration change. */
+    private remap() {
+        const c = CONTROLLER_CONFIG, live = this.live
+        if (!Number.isNaN(live.position)) live.pos = mapPosition(live.position, c)
+        if (!Number.isNaN(live.pressure)) live.press = mapPressure(live.pressure, c)
+        if (!this.link.on || (Number.isNaN(live.position) && Number.isNaN(live.pressure))) return
+        this.hasSample = true
+        this.pressEdge()
     }
 
-    private mapSample(v: number[]) {
-        const s = this.serial, n = v.length
+    /** A squeeze counts as a press (its click sound), with the game's own two thresholds. */
+    private pressEdge() {
+        const Z = GAME_CONFIG.zoneTypes
+        const down = this.live.press > (this.serialDown ? Z.pressOff : Z.pressOn)
+        if (down && !this.serialDown) this.onPress()
+        this.serialDown = down
+    }
+
+    private onNumbers(v: number[]) {
+        const s = this.numbers, n = v.length
+        s.vals = v
         if (n !== s.n) {
             s.n = n
             s.seen = v.map((x) => [x, x])
@@ -170,74 +185,186 @@ export default class Input {
                 }
             }
         }
-        const c = s.cfg
-        let pos = (v[s.ip] - c.top) / (c.bot - c.top || 1)
-        const q = (v[s.iq] - c.rest) / (c.full - c.rest || 1)
-        if (s.inv) pos = 1 - pos
-        s.pos = clamp01(pos)
-        s.q = clamp01(q)
+        this.onSensor({ kind: 'sensor', key: '', position: v[s.ip], pressure: v[s.iq] })
     }
 
-    private parseLine(l: string) {
-        const m = l.match(/-?\d+(?:\.\d+)?/g)
-        if (!m || m.length < 2 || m.length > 12) return
-        this.serial.line = l.trim()
-        this.serial.vals = m.map(Number)
-        this.mapSample(this.serial.vals)
-    }
+    // ---------- the controller bar (shown with the debug panel) ----------
 
-    private refreshDebug() {
-        const s = this.serial, dbg = this.el.dbg
-        if (!s.on) { dbg.hidden = true; return }
-        dbg.hidden = false
-        const f = (x: number) => (Number.isInteger(x) ? String(x) : x.toFixed(2))
-        let t = 'line: ' + (s.line || '(nothing received)') + '\n'
-        s.vals.forEach((x, i) => {
-            const role = i === s.ip ? '  <- POSITION' : i === s.iq ? '  <- PRESSURE' : ''
-            t += '#' + (i + 1) + '  ' + f(x).padStart(8) + '   seen ' + f(s.seen[i][0]) + ' ... ' + f(s.seen[i][1]) + role + '\n'
-        })
-        t += '-> position ' + s.pos.toFixed(2) + '   pressure ' + s.q.toFixed(2) + (s.auto ? '   (auto)' : '')
-        dbg.textContent = t
-    }
-
-    private async readLoop(port: SerialPortLike) {
-        const dec = new TextDecoderStream()
-        void port.readable.pipeTo(dec.writable as unknown as WritableStream<Uint8Array>).catch(() => {})
-        const reader = dec.readable.getReader()
-        let buf = ''
-        try {
-            for (;;) {
-                const r = await reader.read()
-                if (r.done) break
-                buf += r.value
-                let i: number
-                while ((i = buf.indexOf('\n')) >= 0) { this.parseLine(buf.slice(0, i)); buf = buf.slice(i + 1) }
-                if (buf.length > 500) buf = ''
-            }
-        } catch { /* port closed */ }
-        const el = this.el
-        this.serial.on = false
-        el.inv.disabled = el.selP.disabled = el.selQ.disabled = true
-        el.conn.textContent = 'Connect the controller'
-        this.status('Controller disconnected (back to the mouse)')
-    }
-
-    private async connect() {
-        const nav = navigator as Navigator & { serial?: SerialLike }
-        if (!nav.serial) { this.status('Web Serial is not available here. Use Chrome or Edge.'); return }
-        const s = this.serial, el = this.el
-        try {
-            const port = await nav.serial.requestPort()
-            await port.open({ baudRate: 115200 })
-            s.on = true
-            s.n = 0
-            el.inv.disabled = el.selP.disabled = el.selQ.disabled = false
-            el.conn.textContent = 'Controller connected'
-            void this.readLoop(port)
-            this.status(`Connected. Fixed range: ${s.cfg.top} = top, ${s.cfg.bot} = bottom, pressure ${s.cfg.full} = max.`)
-        } catch (e) {
-            const err = e as Error
-            this.status('Connection failed: ' + (err.name === 'SecurityError' ? 'Web Serial is blocked in this window.' : err.message || String(e)))
+    private initBar() {
+        const el = this.el, c = CONTROLLER_CONFIG
+        for (const k of Object.keys(el.cfg) as (keyof typeof el.cfg)[]) {
+            el.cfg[k].addEventListener('change', () => {
+                const v = parseFloat(el.cfg[k].value)
+                if (!isNaN(v)) { c[k] = v; this.changed() }
+            })
         }
+        el.selP.addEventListener('change', () => { this.numbers.ip = +el.selP.value; this.numbers.auto = false; this.save() })
+        el.selQ.addEventListener('change', () => { this.numbers.iq = +el.selQ.value; this.numbers.auto = false; this.save() })
+        el.conn.addEventListener('click', () => {
+            if (this.link.on) void this.link.disconnect()
+            else void this.link.connect()
+            el.conn.blur()
+        })
+        el.inv.addEventListener('click', () => {
+            c.reversed = !c.reversed
+            this.changed()
+            this.status('Reversed: ' + (c.reversed ? 'yes' : 'no'))
+            el.inv.blur()
+        })
+        this.refreshBar()
+        setInterval(() => this.refreshBar(), 100)
+    }
+
+    private status(text: string) {
+        this.live.status = text
+        this.el.st.textContent = text
+        if (!this.link?.on) { this.hasSample = false; this.serialDown = false }
+    }
+
+    private onOpen() {
+        const live = this.live
+        live.position = live.pressure = live.velocity = live.acceleration = Number.NaN
+        live.line = ''
+        this.hasSample = false
+        this.serialDown = false
+        this.numbers.n = 0
+        this.resetSeen()
+    }
+
+    private refreshBar() {
+        const el = this.el, live = this.live, on = this.link.on
+        el.conn.textContent = on ? 'Disconnect the controller' : 'Connect the controller'
+        el.inv.disabled = !on
+        el.selP.disabled = el.selQ.disabled = this.numbers.n === 0
+        for (const k of Object.keys(el.cfg) as (keyof typeof el.cfg)[]) {
+            if (document.activeElement !== el.cfg[k]) el.cfg[k].value = String(CONTROLLER_CONFIG[k])
+        }
+        if (!on) { el.dbg.hidden = true; return }
+        el.dbg.hidden = false
+        const f = (x: number) => (Number.isNaN(x) ? '-' : Number.isInteger(x) ? String(x) : x.toFixed(2))
+        let t = (this.link.controller ? `controller: ${this.link.controller}` : `link: ${this.link.state}`) + `   ${this.link.linesPerSecond} lines/s\n`
+        t += 'line: ' + (live.line || '(nothing received yet: move the ring)') + '\n'
+        t += `position ${f(live.position)} mm   pressure ${f(live.pressure)}\n`
+        t += `seen ${f(live.seenMin)} ... ${f(live.seenMax)} mm   pressure max ${f(live.pressureMax)}`
+        if (live.noTarget) t += `   no target x${live.noTarget}`
+        t += '\n-> position ' + live.pos.toFixed(2) + '   pressure ' + live.press.toFixed(2)
+        if (this.numbers.n) t += this.numbers.auto ? '   (channels: auto)' : '   (channels: picked)'
+        el.dbg.textContent = t
+    }
+
+    private fillSelects(n: number) {
+        const s = this.numbers
+        ;[this.el.selP, this.el.selQ].forEach((sel, k) => {
+            sel.innerHTML = ''
+            for (let i = 0; i < n; i++) {
+                const o = document.createElement('option')
+                o.value = String(i)
+                o.textContent = '#' + (i + 1)
+                sel.appendChild(o)
+            }
+            sel.value = String(Math.min(n - 1, k ? s.iq : s.ip))
+        })
+    }
+
+    // ---------- calibration, saved in this browser ----------
+
+    private resetSeen() {
+        const live = this.live
+        live.seenMin = Number.POSITIVE_INFINITY
+        live.seenMax = Number.NEGATIVE_INFINITY
+        live.pressureMax = 0
+        live.noTarget = 0
+    }
+
+    /** After a calibration change: map again and remember it. */
+    private changed() {
+        this.remap()
+        this.save()
+    }
+
+    private load() {
+        const c = CONTROLLER_CONFIG
+        try {
+            const saved = JSON.parse(localStorage.getItem(STORAGE) || 'null')
+            if (saved) {
+                for (const k of ['positionTop', 'positionBottom', 'pressureRest', 'pressureFull'] as const) if (typeof saved[k] === 'number') c[k] = saved[k]
+                c.reversed = !!saved.reversed
+                this.numbers.auto = saved.auto !== false
+                if (!this.numbers.auto) { this.numbers.ip = saved.ip; this.numbers.iq = saved.iq }
+                return
+            }
+            const old = JSON.parse(localStorage.getItem(OLD_STORAGE) || 'null')
+            if (old?.cfg) {
+                c.positionTop = old.cfg.top ?? c.positionTop
+                c.positionBottom = old.cfg.bot ?? c.positionBottom
+                c.pressureRest = old.cfg.rest ?? c.pressureRest
+                c.pressureFull = old.cfg.full ?? c.pressureFull
+                c.reversed = !!old.inv
+            }
+        } catch { /* ignore a broken saved config */ }
+    }
+
+    private save() {
+        const c = CONTROLLER_CONFIG, s = this.numbers
+        try {
+            localStorage.setItem(STORAGE, JSON.stringify({
+                positionTop: c.positionTop, positionBottom: c.positionBottom, pressureRest: c.pressureRest,
+                pressureFull: c.pressureFull, reversed: c.reversed, auto: s.auto, ip: s.ip, iq: s.iq,
+            }))
+        } catch { /* ignore */ }
+    }
+
+    // ---------- debug panel (rule C7) ----------
+
+    addGui(parent: GUI) {
+        const gui = parent.addFolder('controller'), c = CONTROLLER_CONFIG, live = this.live
+        const changed = () => this.changed()
+        const actions = {
+            connect: () => void this.link.connect(),
+            disconnect: () => void this.link.disconnect(),
+            fake: () => this.link.startFake(),
+            top: () => { if (!Number.isNaN(live.position)) { c.positionTop = live.position; changed() } },
+            bottom: () => { if (!Number.isNaN(live.position)) { c.positionBottom = live.position; changed() } },
+            seenRange: () => {
+                if (live.seenMax <= live.seenMin) return
+                const flip = c.positionTop > c.positionBottom
+                c.positionTop = flip ? live.seenMax : live.seenMin
+                c.positionBottom = flip ? live.seenMin : live.seenMax
+                changed()
+            },
+            rest: () => { if (!Number.isNaN(live.pressure)) { c.pressureRest = live.pressure; changed() } },
+            full: () => { if (live.pressureMax > c.pressureRest) { c.pressureFull = live.pressureMax; changed() } },
+            resetSeen: () => this.resetSeen(),
+        }
+        gui.add(actions, 'connect').name('connect (Chrome / Edge)')
+        gui.add(actions, 'disconnect')
+        gui.add(actions, 'fake').name('fake controller (no hardware)')
+        gui.add(live, 'status').name('status').listen().disable()
+
+        const values = gui.addFolder('live values')
+        for (const k of ['position', 'pressure', 'velocity', 'acceleration', 'pos', 'press', 'seenMin', 'seenMax', 'pressureMax', 'noTarget'] as const) {
+            values.add(live, k).listen().disable()
+        }
+        values.add(this.link, 'linesPerSecond').name('lines / s').listen().disable()
+
+        const cal = gui.addFolder('calibration')
+        cal.add(actions, 'top').name('top = ring now')
+        cal.add(actions, 'bottom').name('bottom = ring now')
+        cal.add(actions, 'seenRange').name('top..bottom = range seen')
+        cal.add(actions, 'rest').name('rest = pressure now')
+        cal.add(actions, 'full').name('max = strongest squeeze seen')
+        cal.add(actions, 'resetSeen').name('forget what was seen')
+        cal.add(c, 'positionTop', 0, 300, 1).name('top (mm)').listen().onChange(changed)
+        cal.add(c, 'positionBottom', 0, 300, 1).name('bottom (mm)').listen().onChange(changed)
+        cal.add(c, 'positionMaxValid', 100, 8190, 10).name('ignore above (mm, no target)')
+        cal.add(c, 'pressureRest', 0, 1023, 1).name('pressure rest').listen().onChange(changed)
+        cal.add(c, 'pressureFull', 1, 1023, 1).name('pressure max').listen().onChange(changed)
+        cal.add(c, 'reversed').name('reverse direction').listen().onChange(changed)
+
+        const link = gui.addFolder('link')
+        link.add(c, 'pingInterval', 0.1, 3, 0.1).name('ping every (s)')
+        link.add(c, 'pingTries', 1, 20, 1).name('ping tries')
+        link.add(c, 'fakePeriod', 0.4, 5, 0.1).name('fake gesture (s)')
+        link.add(c, 'baudRate', [9600, 57600, 115200]).name('baud rate (reconnect)')
     }
 }

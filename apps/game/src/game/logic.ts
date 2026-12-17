@@ -103,6 +103,9 @@ export interface State {
     milk: number // milk collected in this game; the score follows it
     stress: number // the cow's stress, 0 and up; past GAME_CONFIG.stress.limit the game is lost
     shake: number
+    // Extra tolerance round every point, as a share of the run: the milking ring's half height, unseen
+    // by the player (Émilien, 2026-12-17). The world sets it each frame; 0 in the simulations.
+    grace: number
     flow: number
     jet: number // seconds of milk jet left after a validated zone
     combo: number
@@ -129,7 +132,7 @@ const rnd = (rng: Rng, a: number, b: number) => a + rng() * (b - a)
 export function createState(): State {
     return {
         phase: 'idle', t: 0, level: 0, diff: 0, mode: 0, elapsed: 0, score: 0, best: 0, bestTime: 0,
-        milk: 0, stress: 0, shake: 0, flow: 0, jet: 0, combo: 0, streak: 0,
+        milk: 0, stress: 0, shake: 0, grace: 0, flow: 0, jet: 0, combo: 0, streak: 0,
         squeezed: false, floats: [], tutorial: 0,
         zone: { type: 'click', center: 0.7, end: 0.7, stage: 0, prev: 0, next: { type: 'click', center: 0.3, end: 0.3 }, half: 0.1, duration: 1.2, left: 1.2, held: 0, first: 'click', second: 'click' },
         pos: 0, press: 0, vel: 0,
@@ -165,6 +168,8 @@ export function pointKind(Z: Zone): PointKind | undefined {
 
 /** Half height of the area where a slide ends by letting go. */
 export const endHalf = (Z: Zone) => Z.half * GAME_CONFIG.zoneTypes.slideEndTolerance
+/** Whether the ring is close enough to a point at `at` whose zone spans `half` either side: the zone plus the ring's grace. */
+export const near = (S: State, at: number, half: number) => Math.abs(S.pos - at) < half + S.grace
 
 /**
  * The six variants, and when each comes in: `rank` 0 from the start, then one new move every
@@ -304,7 +309,7 @@ function stepZone(S: State, ev: GameEvent[]) {
 function updateZone(S: State, wasSqueezed: boolean, ev: GameEvent[], dt: number): 'done' | 'failed' | null {
     const Z = S.zone, T = GAME_CONFIG.zoneTypes
     // A real press inside the zone: arriving already pressed does not count.
-    const inside = Math.abs(S.pos - zoneAim(Z)) < Z.half
+    const inside = near(S, zoneAim(Z), Z.half)
     const pressedIn = S.squeezed && !wasSqueezed && inside
     const kind = pointKind(Z)
     if (kind) {
@@ -327,7 +332,7 @@ function updateZone(S: State, wasSqueezed: boolean, ev: GameEvent[], dt: number)
         return null
     }
     if (S.squeezed) return null
-    if (Math.abs(S.pos - Z.end) < endHalf(Z)) return 'done'
+    if (near(S, Z.end, endHalf(Z))) return 'done'
     return 'failed'
 }
 

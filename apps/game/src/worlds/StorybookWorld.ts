@@ -178,7 +178,7 @@ export default class StorybookWorld extends MilkingWorld {
             return
         }
         if (pressedNow && !pressedBefore) {
-            const at = { center: Z.stage ? Z.end : Z.center, half: Z.half }
+            const at = { center: Z.stage ? Z.end : Z.center, half: Z.half + S.grace }
             if (Math.abs(S.pos - at.center) >= at.half) this.verdict('Pressed outside the zone', `at ${percent(S.pos)}, the zone is ${percent(at.center - at.half)} to ${percent(at.center + at.half)}`)
         }
     }
@@ -220,6 +220,7 @@ export default class StorybookWorld extends MilkingWorld {
             this.spent += dt
         }
         const before = S.squeezed, trying = this.wait <= 0
+        S.grace = this.station.ringGrace()
         const events = update(S, this.input.sample(), dt)
         if (trying) this.explain(events, S.squeezed, before)
         for (const e of events) if (e.type !== 'start' && e.type !== 'stressUp') this.audio.play(e)

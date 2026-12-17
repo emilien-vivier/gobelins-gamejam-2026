@@ -121,6 +121,24 @@ export const GAME_CONFIG = {
 
 export type Cfg = typeof GAME_CONFIG
 
+// The arcade ring controller (controller/paf_controller, Émilien's Arduino UNO R4): a laser
+// distance sensor reads the ring's height in the tube (mm), a pressure sensor how hard it is
+// squeezed (0..1023). Calibration defaults from his tube (30..110 mm, about 500 squeezed); the
+// debug panel ("controller") changes them live and this browser remembers them.
+export const CONTROLLER_CONFIG = {
+    baudRate: 115200, // must match the firmware's BAUD_RATE
+    positionTop: 30, // mm read with the hand at the top of the teat (game position 0)
+    positionBottom: 110, // mm read at the tip (game position 1)
+    positionMaxValid: 2000, // above: the laser sees nothing (8190), the last position is kept
+    pressureRest: 0, // raw pressure that counts as 0 (raise it if a resting ring reads a few points)
+    pressureFull: 500, // raw pressure of a full squeeze (game pressure 1)
+    reversed: false, // swap top and bottom
+    pingInterval: 0.5, // seconds between "type:ping" until the controller answers "ready"
+    pingTries: 6,
+    fakePeriod: 1.6, // seconds of one up-and-down gesture of the fake controller
+}
+export type ControllerCfg = typeof CONTROLLER_CONFIG
+
 // Rewards (Émilien, 2026-12-17: "the further you go, the more rewarded it should feel"). One value,
 // the intensity (0 calm to 1 on fire), rises with the combo and the time survived; every reward
 // effect grows with it, between its `…Min` (intensity 0) and its `…Max` (intensity 1). Looks and

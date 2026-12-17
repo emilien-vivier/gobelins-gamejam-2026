@@ -4,11 +4,13 @@ import PlasticGrain from '@gob/plastic/PlasticGrain'
 import type Piece from '../../classes/Piece'
 import type Camera from '../../utils/Camera'
 import type { CameraFocus } from '../../utils/Camera'
-import { bucketFill, holdTimeOf, zoneAim, type GameEvent, type State } from '../../game/logic'
+import { bucketFill, holdTimeOf, near, zoneAim, type GameEvent, type State } from '../../game/logic'
 import ZoneIcons, { type Point } from '../../ui/ZoneIcons'
 import UdderBounce from '../udder/UdderBounce'
 import MilkedTeat from '../udder/MilkedTeat'
 import RiggedHand from '../hand/RiggedHand'
+import { MilkDropsCpu, type MilkDrops } from './MilkDrops'
+import { MilkDropsGpu } from './MilkDropsGpu'
 
 export type UdderModel = 'PR_Udder_A' | 'PR_Udder_B' // A: the first udder, B: the rigged one (default)
 
@@ -58,11 +60,30 @@ export default class MilkingStation {
         showRing: false, // the milking ring, where the hand holds the teat
         ringTop: -0.46, // design units, in the rig: ring y at position 0 ...
         ringBottom: -0.84, // ... and at position 1 (just above the tip)
+        // Design units the click point (the ring, the zone icons, where the pointer aims) sits above the
+        // hand's middle, so it meets the thumb at the top of the fist (Émilien, 2026-12-17).
+        pointLift: 0.1,
         pinch: 0.32, // how much the teat narrows under the ring when pressed
         pinchLength: 0.25, // length of the pinch, as a share of the teat run
         ringShrink: 0.12,
+        ringHeight: 2.69, // the milking ring's height, times its modelled one (Émilien, 2026-12-17)
+        ringIsTolerance: true, // the ring's height, hidden or not, widens every zone: the thumb only has to be in it
         flowShown: 0.15, // milk flow above which the jet and drops show
     }
+    // The milk drops (Émilien, 2026-12-17: "GPGPU ?"). On the GPU: moved by a compute shader and drawn
+    // in one call, so their number costs almost nothing; off: the CPU pool they had before (same look).
+    // Pools: the CPU one is full at `cpuPool` (new drops skipped); the GPU ring recycles its oldest.
+    public dropParams = {
+        gpu: true,
+        cpuPool: 240, // the rewards' bursts need more than the jet
+        gpuPool: 1024, // Claude's value, to confirm: a few hundred drops live at most today
+    }
+
+    // Debug preview of where the player aims: a see-through box over the zone's tolerance (green when
+    // inside, red outside) and a thin plate at the aimed point, to line the thumb up with it.
+    public aimPreview = { show: false, width: 0.3, opacity: 0.25 }
+    private toleranceBox: THREE.Mesh<THREE.BoxGeometry, THREE.MeshBasicMaterial>
+    private aimPlate: THREE.Mesh<THREE.BoxGeometry, THREE.MeshBasicMaterial>
 
     private camera: Camera
     private pieces: MilkingPieces
@@ -77,22 +98,25 @@ export default class MilkingStation {
     private tip = new THREE.Vector3() // tip of the milked teat, in the rig: the milk leaves from there
     private milk: THREE.Mesh
     private stream: THREE.Mesh<THREE.CylinderGeometry, THREE.MeshBasicMaterial>
-    private drops: { mesh: THREE.Mesh; vx: number; vy: number; live: boolean }[] = []
+    private drops!: MilkDrops
+    private renderer: THREE.WebGPURenderer
     private iconAt = { x: 0, y: 0, radius: 0 } // last drawn zone, for the storybook's label
     private udderCenter = new THREE.Vector3() // world, at rest
     private teatMiddle = new THREE.Vector3() // world: the middle of the hand's run
     private probe = new THREE.Vector3()
     private travel = new THREE.Vector3()
     private quaternion = new THREE.Quaternion()
-    private ringY = 0
+    private ringY = 0 // the aimed point: where the ring is
+    private handY = 0 // where the hand holds and squeezes the teat: pointLift below the ring
     private streamAlpha = 0
     private studioBackground = true
     // Read from the loaded models.
     private udderHeight: number
     private bucketInner = { bottom: 0.02, top: 0.29, radius: 0.215 }
 
-    constructor(pieces: MilkingPieces, camera: Camera, canvas: HTMLCanvasElement) {
+    constructor(pieces: MilkingPieces, camera: Camera, canvas: HTMLCanvasElement, renderer: THREE.WebGPURenderer) {
         this.pieces = pieces
+        this.renderer = renderer
         this.camera = camera
         this.icons = new ZoneIcons(canvas)
         const { udder, udderRigged, teat, ring, bucket, hand } = pieces
@@ -125,6 +149,13 @@ export default class MilkingStation {
         // After the looks (applied when the pieces load): both udders, the first udder's teat and the whole arm.
         for (const piece of [udder, udderRigged, teat, hand]) this.grain.attach(piece.object)
 
+        // Aim preview (debug), drawn over everything so the hand never hides it.
+        const see = (color: string) => new THREE.MeshBasicMaterial({ color, transparent: true, depthTest: false, depthWrite: false })
+        this.toleranceBox = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), see('#2ecc71'))
+        this.aimPlate = new THREE.Mesh(new THREE.BoxGeometry(1, 0.006, 1), see('#ff2a2a'))
+        this.toleranceBox.renderOrder = this.aimPlate.renderOrder = 10
+        this.rig.add(this.toleranceBox, this.aimPlate)
+
         // Bucket, standing on the ground under the teat.
         this.bucketGroup.add(bucket.object)
         const milkMaterial = new THREE.MeshPhysicalMaterial({ color: '#fffdf7', roughness: 0.25, clearcoat: 0.6, clearcoatRoughness: 0.1 })
@@ -136,20 +167,27 @@ export default class MilkingStation {
         // Milk jet and drops, in the rig.
         this.stream = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1, 8), new THREE.MeshBasicMaterial({ color: '#fffdf7', transparent: true }))
         this.rig.add(this.stream)
-        const dropGeometry = new THREE.SphereGeometry(0.025, 8, 6), dropMaterial = new THREE.MeshBasicMaterial({ color: '#fffdf7' })
-        for (let i = 0; i < 240; i++) { // the rewards' bursts need more than the jet
-            const mesh = new THREE.Mesh(dropGeometry, dropMaterial)
-            mesh.visible = false
-            this.rig.add(mesh)
-            this.drops.push({ mesh, vx: 0, vy: 0, live: false })
-        }
+        this.buildDrops()
+    }
+
+    /** (Re)builds the drops, on the GPU or the CPU (`dropParams`); the live ones are dropped. */
+    public buildDrops() {
+        this.drops?.dispose()
+        const d = this.dropParams
+        this.drops = d.gpu ? new MilkDropsGpu(this.renderer, d.gpuPool) : new MilkDropsCpu(d.cpuPool)
+        this.rig.add(this.drops.object)
     }
 
     private get rigged() { return this.layoutParams.udderModel === 'PR_Udder_B' }
     private get bucketShown() { return !this.studioBackground || this.layoutParams.studioBucket }
     /** Rig height of the rigged udder's origin: its underside sits just above the ring's highest point. */
     private riggedBase() { return this.params.ringTop + this.riggedUdder.lift - 0.45 * this.riggedUdder.scale }
+    /** Rig height of the hand's middle at a position of the run (0 top, 1 tip). */
     private ringRigY(pos: number) { return this.params.ringTop + pos * (this.params.ringBottom - this.params.ringTop) }
+    /** Rig height of the click point at a position of the run: the ring and the zones, above the hand. */
+    private pointRigY(pos: number) { return this.ringRigY(pos) + this.params.pointLift }
+    /** The teat's tip, in the rig: just under the lowest place the hand goes. */
+    private get tipRigY() { return this.params.ringBottom - 0.06 }
     private toWorld(x: number, y: number, z: number) { return this.rig.localToWorld(this.probe.set(x, y, z)).clone() }
 
     /** Whether the cow's own udder should be hidden: it would cover the rigged one. */
@@ -204,7 +242,7 @@ export default class MilkingStation {
 
     /** Screen point (px) on the teat's axis at a position of the run (0 top, 1 tip). */
     private onTeat(pos: number): Point {
-        return this.camera.toScreen(this.toWorld(0, this.ringRigY(pos), 0))
+        return this.camera.toScreen(this.toWorld(0, this.pointRigY(pos), 0))
     }
 
     /** The udder's reactions to the game's events; `bounce` scales its kick on a hit (the rewards). */
@@ -223,18 +261,19 @@ export default class MilkingStation {
         udder.update(dt, S.flow)
         this.udderPivot.scale.set(udder.scaleXZ, udder.scaleY, udder.scaleXZ)
         this.udderPivot.rotation.z = udder.tilt
-        const tipY = p.ringBottom - 0.06
+        const tipY = this.tipRigY
         this.teatGroup.position.y = tipY + (1 - udder.scaleY) * 0.36 * 0.7
         this.teatGroup.rotation.z = udder.tilt * 0.4
 
         // Ring and hand.
         const press = S.press
-        this.ringY = this.ringRigY(S.pos)
+        this.ringY = this.pointRigY(S.pos)
+        this.handY = this.ringRigY(S.pos)
         // On the rigged udder the ring follows the swaying teat; the target zones never move.
         const tilt = this.rigged ? udder.tilt : 0, ringScale = this.rigged ? this.riggedUdder.ringScale : 1
         this.ringGroup.position.set(-Math.sin(tilt) * this.ringY, this.ringY, 0)
         this.ringGroup.rotation.z = tilt
-        this.ringGroup.scale.set(1 - p.ringShrink * press, 1, 1 - p.ringShrink * press).multiplyScalar(ringScale)
+        this.ringGroup.scale.set(1 - p.ringShrink * press, p.ringHeight, 1 - p.ringShrink * press).multiplyScalar(ringScale)
         for (const material of this.ringMaterials) material.color.setRGB(1, 1 - 0.7 * press, 1 - 0.75 * press)
 
         // The arm's frame stays at the middle of the run; the hand travels from there.
@@ -242,7 +281,7 @@ export default class MilkingStation {
         group.position.set(0, this.ringRigY(0.5), 0)
         group.rotation.y = THREE.MathUtils.degToRad(p.handTurn)
         group.scale.setScalar(p.handScale)
-        this.travel.copy(this.ringGroup.position).sub(group.position).divideScalar(p.handScale).applyQuaternion(this.quaternion.copy(group.quaternion).invert())
+        this.travel.set(-Math.sin(tilt) * this.handY, this.handY, 0).sub(group.position).divideScalar(p.handScale).applyQuaternion(this.quaternion.copy(group.quaternion).invert())
         this.hand.update(this.travel, this.teatRadius() / p.handScale, press)
 
         if (this.rigged) this.shapeMilkedTeat(press)
@@ -251,6 +290,7 @@ export default class MilkingStation {
             this.tip.set(0, this.teatGroup.position.y, 0)
         }
         this.updateZone(S)
+        this.updateAimPreview(S)
 
         // Milk in the bucket.
         const fill = bucketFill(S.milk), b = this.bucketInner
@@ -263,19 +303,26 @@ export default class MilkingStation {
         this.updateStream(S, dt, surface)
     }
 
+    /** The ring's half height as a share of the run: the tolerance it adds round every point (State.grace). */
+    public ringGrace() {
+        const p = this.params, scale = this.rigged ? this.riggedUdder.ringScale : 1
+        if (!p.ringIsTolerance) return 0
+        return this.pieces.ring.size.y * scale * p.ringHeight / 2 / (p.ringTop - p.ringBottom)
+    }
+
     /** Radius of the milked teat where the hand is, before the squeeze, in the rig. */
     private teatRadius() {
         const r = this.riggedUdder
         if (!this.rigged) return 0.055 // PR_Teat_A, about the same all along
-        const top = this.riggedBase() + this.milked.pivot.y * r.scale, bottom = this.params.ringBottom - 0.06
-        return this.milked.radiusAt((top - this.ringY / this.udder.scaleY) / r.scale, (top - bottom) / r.scale - this.milked.length, r.teatWidth, r.teatEven) * r.scale * this.udder.scaleXZ
+        const top = this.riggedBase() + this.milked.pivot.y * r.scale, bottom = this.tipRigY
+        return this.milked.radiusAt((top - this.handY / this.udder.scaleY) / r.scale, (top - bottom) / r.scale - this.milked.length, r.teatWidth, r.teatEven) * r.scale * this.udder.scaleXZ
     }
 
     private shapeMilkedTeat(press: number) {
         const r = this.riggedUdder, p = this.params, squash = this.udder.scaleY, sigma = p.pinchLength * (p.ringTop - p.ringBottom)
-        const top = this.riggedBase() + this.milked.pivot.y * r.scale, bottom = p.ringBottom - 0.06
+        const top = this.riggedBase() + this.milked.pivot.y * r.scale, bottom = this.tipRigY
         // The whole udder squashes about the belly, so the ring's height is undone by that squash.
-        this.milked.shape((top - bottom) / r.scale - this.milked.length, r.teatWidth, r.teatEven, (top - this.ringY / squash) / r.scale, p.pinch * press, sigma / r.scale)
+        this.milked.shape((top - bottom) / r.scale - this.milked.length, r.teatWidth, r.teatEven, (top - this.handY / squash) / r.scale, p.pinch * press, sigma / r.scale)
         const y = bottom * squash
         this.tip.set(-Math.sin(this.udder.tilt) * y, Math.cos(this.udder.tilt) * y, 0)
     }
@@ -286,7 +333,7 @@ export default class MilkingStation {
         const groupY = this.teatGroup.position.y
         for (let i = 0; i < position.count; i++) {
             const x = this.teatBase[i * 3], y = this.teatBase[i * 3 + 1], z = this.teatBase[i * 3 + 2]
-            const d = (groupY + y - this.ringY) / sigma
+            const d = (groupY + y - this.handY) / sigma
             const k = 1 - p.pinch * press * Math.exp(-d * d)
             position.setXYZ(i, x * k, y, z * k)
         }
@@ -313,7 +360,7 @@ export default class MilkingStation {
             {
                 kind: Z.type, at, radius, to: linked ? this.onTeat(Z.end) : undefined, stage: Z.stage,
                 // No time limit after the first point: the dot stops growing (Émilien).
-                fill: Z.stage === 1 ? 0 : 1 - frac, inside: Math.abs(S.pos - zoneAim(Z)) < Z.half,
+                fill: Z.stage === 1 ? 0 : 1 - frac, inside: near(S, zoneAim(Z), Z.half),
                 first: Z.first, second: Z.second, held: Z.held / holdTimeOf(Z),
             },
             // The next zone would read as a third point next to a slide or a double.
@@ -321,19 +368,24 @@ export default class MilkingStation {
         )
     }
 
+    private updateAimPreview(S: State) {
+        const a = this.aimPreview, Z = S.zone
+        this.toleranceBox.visible = this.aimPlate.visible = a.show
+        if (!a.show) return
+        const aim = zoneAim(Z), half = Z.half + S.grace, top = this.pointRigY(aim - half), bottom = this.pointRigY(aim + half)
+        const inside = near(S, aim, Z.half)
+        this.toleranceBox.position.set(0, (top + bottom) / 2, 0)
+        this.toleranceBox.scale.set(a.width, Math.abs(top - bottom), a.width)
+        this.toleranceBox.material.color.set(inside ? '#2ecc71' : '#ff4d4d')
+        this.toleranceBox.material.opacity = a.opacity
+        this.aimPlate.position.set(0, this.pointRigY(S.pos), 0)
+        this.aimPlate.scale.set(a.width * 1.4, 1, a.width * 1.4)
+        this.aimPlate.material.opacity = Math.min(1, a.opacity * 3)
+    }
+
     /** A burst of `count` milk drops thrown from the teat's tip, `speed` times as fast as the jet's, `size` times as big (the rewards). */
     public burst(count: number, speed: number, size = 1) {
-        for (let n = 0; n < count; n++) {
-            const drop = this.drops.find((d) => !d.live)
-            if (!drop) break
-            const angle = Math.random() * Math.PI * 2
-            drop.live = true
-            drop.mesh.visible = true
-            drop.mesh.position.set(this.tip.x, this.tip.y, 0)
-            drop.mesh.scale.setScalar(size * (0.6 + Math.random() * 0.8))
-            drop.vx = Math.cos(angle) * (0.4 + Math.random() * 0.8) * speed
-            drop.vy = (0.6 + Math.random() * 1.2) * speed // upwards first, a fountain, then falls
-        }
+        this.drops.burst(this.tip, count, speed, size)
     }
 
     private updateStream(S: State, dt: number, surface: number) {
@@ -347,27 +399,15 @@ export default class MilkingStation {
             this.stream.position.set(tipX, tip - length / 2, 0)
             this.stream.material.opacity = this.streamAlpha
         }
-        if (S.flow > shown) {
-            for (let n = 0; n < 2; n++) {
-                const drop = this.drops.find((d) => !d.live)
-                if (!drop) break
-                drop.live = true
-                drop.mesh.visible = true
-                drop.mesh.position.set(tipX + (Math.random() - 0.5) * 0.06, tip, (Math.random() - 0.5) * 0.06)
-                drop.mesh.scale.setScalar(1)
-                drop.vx = (Math.random() - 0.5) * 0.6
-                drop.vy = -(0.6 + Math.random() * 1)
-            }
-        }
-        for (const drop of this.drops) {
-            if (!drop.live) continue
-            drop.vy -= 8 * dt
-            drop.mesh.position.x += drop.vx * dt
-            drop.mesh.position.y += drop.vy * dt
-            if (drop.mesh.position.y < surface) {
-                drop.live = false
-                drop.mesh.visible = false
-            }
+        if (S.flow > shown) this.drops.jet(this.tip)
+        try {
+            this.drops.update(dt, surface)
+        } catch (error) {
+            // A GPU without compute support: back to the CPU drops, same look.
+            if (!this.dropParams.gpu) throw error
+            console.warn('[milk drops] GPU compute failed, using the CPU drops', error)
+            this.dropParams.gpu = false
+            this.buildDrops()
         }
     }
 
@@ -385,6 +425,10 @@ export default class MilkingStation {
         folder.add(p, 'pinchLength', 0.03, 0.4, 0.005)
         folder.add(p, 'ringShrink', 0, 0.4, 0.01)
         folder.add(p, 'flowShown', 0, 1, 0.01).name('milk shows from flow')
+        const drops = folder.addFolder('milk drops'), d = this.dropParams, rebuild = () => this.buildDrops()
+        drops.add(d, 'gpu').name('on the GPU (compute)').onChange(rebuild)
+        drops.add(d, 'cpuPool', 20, 2000, 10).name('CPU pool').onFinishChange(rebuild)
+        drops.add(d, 'gpuPool', 256, 65536, 256).name('GPU pool').onFinishChange(rebuild)
         this.icons.addGui(folder)
 
         const udder = parent.addFolder('udder')
@@ -395,6 +439,8 @@ export default class MilkingStation {
         udder.add(r, 'teatWidth', 0.4, 1.5, 0.01).name('milked teat width')
         udder.add(r, 'teatEven', 0, 1, 0.01).name('milked teat evenness')
         udder.add(r, 'ringScale', 0.5, 2, 0.01).name('ring size')
+        udder.add(p, 'ringHeight', 0.1, 5, 0.01).name('ring height')
+        udder.add(p, 'ringIsTolerance').name('ring height = tolerance (hidden)')
         const bounce = udder.addFolder('bounce')
         const ranges = { stiffness: [20, 400], damping: [0.5, 30], squash: [0, 0.6], sway: [0, 0.4], hitKick: [0, 12], perfectKick: [0, 12], stressKick: [0, 18], flowDrive: [0, 40], flowFreq: [5, 60] } as const
         for (const key of Object.keys(ranges) as (keyof typeof ranges)[]) bounce.add(u, key, ranges[key][0], ranges[key][1], 0.01)
@@ -405,6 +451,11 @@ export default class MilkingStation {
         hand.add(h.grip, 'palmIn', 0, 0.05, 0.001).name('palm follows the squeeze')
         hand.add(p, 'handScale', 0.5, 2, 0.01).name('arm size')
         hand.add(p, 'handTurn', -90, 90, 1).name('turn round the teat °')
+        hand.add(p, 'pointLift', -0.1, 0.15, 0.001).name('click point above the hand').onChange(relayout)
+        const preview = hand.addFolder('aim preview (tolerance box + aimed point)')
+        preview.add(this.aimPreview, 'show')
+        preview.add(this.aimPreview, 'width', 0.05, 1, 0.01)
+        preview.add(this.aimPreview, 'opacity', 0.05, 1, 0.01)
         hand.add(h, 'shoulderFollow', 0, 1, 0.01).name('shoulder follows the hand')
         hand.add(h.fade, 'opacity', 0, 1, 0.01).name('elbow and shoulder opacity')
         hand.add(h.fade, 'from', 0, 2, 0.01).name('fade starts (1 = elbow)')
