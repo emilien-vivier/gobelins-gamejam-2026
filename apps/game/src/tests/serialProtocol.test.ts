@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { LineBuffer, mapPosition, mapPressure, parseLine, validPosition, type Calibration } from '../game/serialProtocol'
+import { fieldsToLine, LineBuffer, mapPosition, mapPressure, parseLine, validPosition, type Calibration } from '../game/serialProtocol'
 
 const C: Calibration = { positionTop: 30, positionBottom: 110, positionMaxValid: 2000, pressureRest: 0, pressureFull: 500, reversed: false }
 
@@ -73,5 +73,13 @@ describe('calibration', () => {
         expect(validPosition(8190, C)).toBe(false)
         expect(validPosition(66, C)).toBe(true)
         expect(validPosition(Number.NaN, C)).toBe(false)
+    })
+})
+
+describe('cabinet fields', () => {
+    it('puts the fields axis-api hands over back into the line the board sent', () => {
+        const line = fieldsToLine({ key: 'sensor', pressure: '120', position: '64', velocity: '-3', acceleration: '0' })
+        expect(line).toBe('type:alternative__key:sensor__pressure:120__position:64__velocity:-3__acceleration:0')
+        expect(parseLine(line)).toEqual({ kind: 'sensor', key: 'sensor', pressure: 120, position: 64, velocity: -3, acceleration: 0 })
     })
 })

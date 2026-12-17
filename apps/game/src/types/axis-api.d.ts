@@ -1,0 +1,22 @@
+// The part of axis-api (gobelins-axis/axis-api, plain JavaScript, no typings) the game uses.
+// Reference: its README, the cabinet's documentation (axis-hub.netlify.app/documentation).
+declare module 'axis-api' {
+    type Handler = (event: any) => void
+    interface Dispatcher {
+        addEventListener(event: string, handler: Handler): void
+        removeEventListener(event: string, handler: Handler): void
+    }
+    interface AlternativeController extends Dispatcher {
+        readonly name: string
+        readonly slot: number | null
+        readonly isConnected: boolean
+    }
+    interface Axis extends Dispatcher {
+        /** Electron's IPC renderer on the cabinet, null on a computer. */
+        readonly ipcRenderer: unknown | null
+        getAlternativeController(name: string): AlternativeController
+    }
+    const axis: Axis
+    export { axis as Axis }
+    export default axis
+}

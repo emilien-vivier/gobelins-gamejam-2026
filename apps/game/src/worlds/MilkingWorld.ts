@@ -65,7 +65,7 @@ export default class MilkingWorld extends World {
         this.scenery = new Scenery(fence, house)
         scene.add(this.scenery.group)
 
-        this.input = new Input(experience.canvas, () => this.tubeScreenRange(), () => this.onPress())
+        this.input = new Input(experience.canvas, () => this.tubeScreenRange(), () => this.onPress(), experience.cabinet)
         this.layout()
     }
 

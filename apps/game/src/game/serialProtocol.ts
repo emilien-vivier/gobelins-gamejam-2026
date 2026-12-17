@@ -47,6 +47,15 @@ const num = (v: string | undefined) => {
 }
 
 /** Reads one line (without its newline). Returns null for an empty or unusable line. */
+/**
+ * On the Axis arcade cabinet the launcher reads the board and hands axis-api the fields of each
+ * `type:alternative__…` line, as strings, without `type` (and without the `controller` it adds):
+ * put the line back together so it is read like one from Web Serial.
+ */
+export function fieldsToLine(data: Record<string, string>): string {
+    return ['type:alternative', ...Object.entries(data).map(([k, v]) => `${k}:${v}`)].join('__')
+}
+
 export function parseLine(raw: string): SerialMessage | null {
     const line = raw.trim()
     if (!line) return null

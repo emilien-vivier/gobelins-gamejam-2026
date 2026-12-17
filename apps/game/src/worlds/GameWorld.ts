@@ -76,6 +76,10 @@ export default class GameWorld extends MilkingWorld {
             else if (key === 't') startTutorial(this.S)
         })
 
+        // On the arcade cabinet: Home's "quit?" overlay and the cabinet's sleep hold the game still,
+        // like the dev pause but without its PAUSE tag (axis-api draws its own overlay).
+        experience.cabinet.on('hold', (on: boolean) => { if (on) this.quietLoops() })
+
         this.addGui(helpers.GUI)
         if (this.tutorialOptions.firstLaunch && !localStorage.getItem(TUTORIAL_SEEN)) startTutorial(this.S)
         else this.newGame()
@@ -85,7 +89,7 @@ export default class GameWorld extends MilkingWorld {
 
     protected onPress() {
         this.audio.init() // the browser only allows sound after a press
-        if (!this.pause.on) this.audio.click(this.rewards.pressPitch(this.S)) // a click on each press (Émilien's sounds), one note up per combo hit
+        if (!this.frozen) this.audio.click(this.rewards.pressPitch(this.S)) // a click on each press (Émilien's sounds), one note up per combo hit
     }
 
     /** A new game, at once: no title or end screen (Émilien, 2026-12-15). */
@@ -101,6 +105,13 @@ export default class GameWorld extends MilkingWorld {
     private setPaused(on: boolean) {
         this.pause.on = on
         this.pausedTag.hidden = !on
+        this.quietLoops()
+    }
+
+    /** The dev pause, or the cabinet holding the game (Home overlay, sleep). */
+    private get frozen() { return this.pause.on || this.experience.cabinet.held }
+
+    private quietLoops() {
         this.audio.slide(false, 0)
         this.audio.hold(false)
     }
@@ -136,7 +147,7 @@ export default class GameWorld extends MilkingWorld {
 
     public update() {
         const S = this.S, dt = Math.min(0.05, Math.max(0.001, this.experience.time.delta / 1000))
-        if (this.pause.on) {
+        if (this.frozen) {
             // Frozen: what the controller does is read and dropped; the frame is still drawn, so the debug panel's changes show.
             this.input.sample()
             this.stage(S, 0, [])

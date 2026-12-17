@@ -3,12 +3,13 @@ import type { Controls } from '../game/logic'
 import { CONTROLLER_CONFIG, GAME_CONFIG } from '../common/gameConfig'
 import { mapPosition, mapPressure, parseLine, validPosition, type SerialMessage } from '../game/serialProtocol'
 import SerialLink from './SerialLink'
+import type Cabinet from './Cabinet'
 
 // Controller layer. The mouse simulates the arcade ring controller:
 //   pointer height = ring position along the teat, held click (or Space) = pressure.
 // The real controller (controller/paf_controller: laser height in mm + pressure) plugs in through
-// Web Serial (SerialLink) and replaces the mouse once its first values arrive; the mouse and Space
-// work again as soon as it is unplugged. Its protocol is read in game/serialProtocol.ts.
+// Web Serial (SerialLink), or through the Axis cabinet's launcher (Cabinet), and replaces the mouse
+// once its first values arrive; the mouse and Space work again as soon as it is unplugged. Its protocol is read in game/serialProtocol.ts.
 // A prototype controller that sends plain lines of numbers still works: the position and pressure
 // channels are detected on their own (position stays in 20..120, pressure is the one that goes
 // highest) or picked by hand in the two lists.
@@ -64,7 +65,7 @@ export default class Input {
     private range: () => [number, number]
     private onPress: () => void
 
-    constructor(canvas: HTMLCanvasElement, range: () => [number, number], onPress: () => void) {
+    constructor(canvas: HTMLCanvasElement, range: () => [number, number], onPress: () => void, cabinet?: Cabinet) {
         this.range = range
         this.onPress = onPress
         const set = (e: PointerEvent) => {
@@ -94,6 +95,7 @@ export default class Input {
 
         this.load()
         this.link = new SerialLink((line) => this.onLine(line), (text) => this.status(text), () => this.onOpen())
+        if (cabinet) this.link.attachCabinet(cabinet)
         this.initBar()
         if (import.meta.env.DEV && new URLSearchParams(location.search).has('fakeController')) this.link.startFake()
     }

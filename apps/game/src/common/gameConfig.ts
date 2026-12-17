@@ -105,6 +105,7 @@ export type Cfg = typeof GAME_CONFIG
 // debug panel ("controller") changes them live and this browser remembers them.
 export const CONTROLLER_CONFIG = {
     baudRate: 115200, // must match the firmware's BAUD_RATE
+    cabinetName: 'paf_controller', // on the Axis cabinet: the name the board announces (firmware CONTROLLER_NAME)
     positionTop: 30, // mm read with the hand at the top of the teat (game position 0)
     positionBottom: 110, // mm read at the tip (game position 1)
     positionMaxValid: 2000, // above: the laser sees nothing (8190), the last position is kept

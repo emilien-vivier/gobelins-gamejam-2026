@@ -25,6 +25,8 @@ The laser looks along the tube at the ring: in Émilien's tube it reads about 30
 
 Close the serial monitor before playing: only one program can open the port at a time.
 
+**On the Axis arcade cabinet**, plug the board into the cabinet: its launcher opens the port, sends the same `type:ping` and keeps the board once it answers `type:ready__controller:paf_controller`, then passes its lines to the game (see "Arcade cabinet (Axis)" in `apps/game/README.md`). Nothing to click in the game. The launcher tries 115200 baud first, our speed. If the board's name changes in the firmware, change `CONTROLLER_CONFIG.cabinetName` too.
+
 ## Protocol (115200 baud, one message per line, ending in `\r\n`)
 
 Fields joined by `__`, each `name:value`.
