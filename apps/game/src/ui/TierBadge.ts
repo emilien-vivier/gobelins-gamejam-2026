@@ -2,9 +2,16 @@ import { BADGES } from './juicy'
 import { splitPoints, springPop } from '../game/rewards'
 import { TIER_LABEL, type Tier } from '../game/logic'
 
-// Émilien's speed tier badges (2026-12-17, from his mock-up): the tier's word in his font (Modulator)
-// with a left-to-right gradient, on a cream milk blob (peach at two corners, white in the middle), with
-// round milk drops around it. Drawn here as DOM + inline SVG, so they stay sharp at any size.
+// Émilien's speed tier badges (2026-12-17): the tier's word in his font (Modulator) with a left-to-right
+// gradient, on his background SVG for that tier (public/rewards/<Name>BG.svg, unchanged), with milk
+// drops that dive into the score. The streak's "x 1.3" has no SVG of his yet: a cloud traced from his mock-up.
+
+/** His background SVG for each tier, its own size (px, from its viewBox) and where the word's centre goes on it (share of its size: the cloud's body, not its small drops). */
+export const TIER_ART: Record<Tier, { src: string; w: number; h: number; cx: number; cy: number }> = {
+    timide: { src: '/rewards/TimideBG.svg', w: 214, h: 163, cx: 0.46, cy: 0.52 },
+    chauffe: { src: '/rewards/CachauffeBG.svg', w: 281, h: 175, cx: 0.5, cy: 0.5 },
+    infatigable: { src: '/rewards/InfatigableBG.svg', w: 281, h: 155, cx: 0.52, cy: 0.52 },
+}
 
 /** The lettering's gradient of each tier, left to right (picked from his mock-up). */
 export const TIER_COLORS: Record<Tier, [string, string, string]> = {
@@ -47,10 +54,12 @@ function cloudHtml(kind: Tier | 'streak', words: string, gradient: string): stri
 <span class="word" style="background-image:${gradient}">${words}</span>`
 }
 
-/** A tier badge's HTML: his word for it, left to right in its colours. */
+/** A tier badge's HTML: his background SVG, and his word for it on top, left to right in its colours, in its weight. */
 export function badgeHtml(tier: Tier): string {
-    const [a, b, c] = TIER_COLORS[tier]
-    return cloudHtml(tier, TIER_LABEL[tier], `linear-gradient(90deg,${a},${b} 45%,${c})`)
+    const [a, b, c] = TIER_COLORS[tier], art = TIER_ART[tier], B = BADGES
+    const weight = tier === 'infatigable' ? B.weightInfatigable : tier === 'chauffe' ? B.weightChauffe : B.weightTimide
+    return `<img class="bg" src="${art.src}" alt="" width="${art.w}" height="${art.h}">
+<span class="word" style="left:${art.cx * 100}%;top:${art.cy * 100}%;font-weight:${weight};font-variation-settings:'wdth' ${B.fontWidth};background-image:linear-gradient(90deg,${a},${b} 45%,${c})">${TIER_LABEL[tier]}</span>`
 }
 
 /** The streak badge's HTML: a small "x", then the multiplier (one decimal, as in his "x 1.5"). */
@@ -71,6 +80,7 @@ export interface BadgeSpec {
     drops: number
     scale: number
     delay: number // s before it pops (the streak badge comes just after the tier's)
+    fit?: number // on his background SVGs: the word's width (px, before scaling)
 }
 
 /**
@@ -94,7 +104,7 @@ export default class TierBadge {
         const B = BADGES
         const scale = B.size * boost * (tier === 'infatigable' ? B.sizeInfatigable : tier === 'chauffe' ? B.sizeChauffe : B.sizeTimide)
         const drops = tier === 'infatigable' ? B.dropsInfatigable : tier === 'chauffe' ? B.dropsChauffe : B.dropsTimide
-        return { html: badgeHtml(tier), className: tier, points, drops, scale, delay: 0 }
+        return { html: badgeHtml(tier), className: 'art ' + tier, points, drops, scale, delay: 0, fit: B.wordFit * TIER_ART[tier].w }
     }
 
     /** The INFATIGABLE streak's multiplier badge: looks only, its drops carry no points (the tier's carry them, multiplied). */
@@ -104,6 +114,7 @@ export default class TierBadge {
     }
 
     private delay: number
+    private fit: number // the word's width to reach (px), 0 once done or not asked
     private tilt: number // degrees, drawn once: the badge keeps it after its pop (Émilien, ±5°)
 
     constructor(layer: HTMLElement, spec: BadgeSpec, x: number, y: number) {
@@ -132,6 +143,8 @@ export default class TierBadge {
             this.drops.push({ el, points: share, x: Math.cos(a), y: Math.sin(a), size, delay: i * B.dropStagger, landed: false })
         })
         layer.append(this.el)
+        this.fit = spec.fit ?? 0
+        this.fitWord()
         // The blob's size (half), to place the drops on its edge.
         this.size = { w: this.el.offsetWidth * this.scale, h: this.el.offsetHeight * this.scale }
         const w = this.size.w * 0.62, h = this.size.h * 0.75
@@ -139,6 +152,14 @@ export default class TierBadge {
             d.x = this.x + d.x * w
             d.y = this.y + d.y * h
         }
+    }
+
+    /** On his SVGs the word is sized to fit the cloud, whatever the font's width; retried until the word is laid out. */
+    private fitWord() {
+        const word = this.fit ? this.el.querySelector<HTMLElement>('.word') : null
+        if (!word || word.offsetWidth <= 0) return
+        word.style.fontSize = (parseFloat(getComputedStyle(word).fontSize) * this.fit) / word.offsetWidth + 'px'
+        this.fit = 0
     }
 
     /** The points still on their way to the score. */
@@ -152,6 +173,7 @@ export default class TierBadge {
     update(dt: number, tx: number, ty: number): number {
         const B = BADGES
         this.t += dt
+        if (this.fit) this.fitWord()
         if (this.t < this.delay) {
             this.el.style.transform = 'scale(0)'
             for (const d of this.drops) d.el.style.transform = 'scale(0)'

@@ -28,13 +28,21 @@ export const JUICY = {
 export const BADGES = {
     on: true, // off: the +N alone, as before the tiers
     showPoints: false, // also show the +N (looks only: the drops still carry the points)
-    sideOffset: 150, // px: the badge's centre, to the side of the zone
-    size: 1, // size of every badge ...
+    sideOffset: -150, // px: the badge's centre from the zone; negative = on the left (Émilien, 2026-12-17)
+    size: 0.85, // size of every badge (Émilien: 0.85 of the first version) ...
     sizeTimide: 0.85, // ... times this for each tier: the faster, the bigger
     sizeChauffe: 1,
     sizeInfatigable: 1.15,
     popFreq: 17, // the pop-in spring: how fast it swings (rad/s) ...
     popDamp: 6.5, // ... and how fast it settles (higher = less bounce; 6.5 overshoots about 30%)
+    // The lettering on his SVGs: weights from Émilien (Modulator has no weight axis, so they only take
+    // effect with a font that has one), the width axis of Modulator (0 to 150, 150 = its "Regular", the
+    // widest; Claude's choice to match his mock-ups) and the word's width, as a share of the badge's.
+    weightTimide: 250,
+    weightChauffe: 300,
+    weightInfatigable: 350,
+    fontWidth: 150,
+    wordFit: 0.62,
     tilt: 5, // degrees: each badge keeps a random tilt between -this and +this (Émilien: ±5°, life in the spawns)
     wobble: 7, // degrees the badge swings on its pop, around its tilt
     holdTime: 0.35, // s the badge stays once popped, before its drops leave
@@ -48,7 +56,7 @@ export const BADGES = {
     // The INFATIGABLE streak's multiplier ("x 1.3" ...: his mock-up), beside the tier's badge.
     streakSize: 0.9, // times the badge size
     streakDelay: 0.08, // s after the tier's badge: a one-two pop
-    streakOffsetX: 0.62, // its centre from the tier badge's: times the tier badge's width ...
+    streakOffsetX: -0.55, // its centre from the tier badge's: times the tier badge's width (negative: further left) ...
     streakOffsetY: -0.55, // ... and height (up)
     streakDrops: 3, // looks only: its drops carry no points
 }
