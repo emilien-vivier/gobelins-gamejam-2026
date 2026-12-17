@@ -352,7 +352,7 @@ describe('tutorial', () => {
         const S = createState()
         startTutorial(S)
         expect(S.phase).toBe('tutorial')
-        expect(TUTORIAL.map((t) => t.label)).toEqual(['PRESS', 'HOLD', 'HOLD AND PRESS'])
+        expect(TUTORIAL.map((t) => t.label)).toEqual(['PRESS', 'HOLD', 'HOLD AND SLIDE'])
         expect(run(S, 600, 0.5, 0)).toEqual([]) // 10 s waiting: no miss
         expect(S.stress).toBe(0)
         expect(run(S, 1, 0.5, 1)).toEqual(['zoneHit'])

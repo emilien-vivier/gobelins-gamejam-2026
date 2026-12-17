@@ -54,7 +54,7 @@ export default class GameWorld extends MilkingWorld {
         skip: () => {
             if (this.S.phase !== 'tutorial') return
             this.onboarded = true
-            this.newGame()
+            this.newGame(true)
         },
     }
     /** The onboarding is done once per launch (Émilien, 2026-12-17): only before the first game after the page loads. */
@@ -104,13 +104,18 @@ export default class GameWorld extends MilkingWorld {
     }
 
     /** A new game, at once: no title or end screen (Émilien, 2026-12-15). */
-    private newGame() {
+    private newGame(go = false) {
         const events = resetGame(this.S)
         this.hud.reset()
         this.titles.reset()
         this.rewards.reset()
         this.log.record(this.S, events)
         for (const e of events) this.audio.play(e)
+        if (go) {
+            // His "GO!" and a short camera shake: the game is on (Émilien, 2026-12-17). Nothing waits for it.
+            this.titles.go()
+            this.S.shake = Math.max(this.S.shake, TITLE_LOOK.goShake)
+        }
     }
 
     /** A1: validates the selected button on a screen; in game, opens the pause screen. */
@@ -149,7 +154,7 @@ export default class GameWorld extends MilkingWorld {
     private start() {
         this.menu.close()
         if (this.tutorialOptions.firstLaunch && !this.onboarded) startTutorial(this.S)
-        else this.newGame()
+        else this.newGame(true)
     }
 
     /** Stops the sounds that follow the hand. */
@@ -216,14 +221,14 @@ export default class GameWorld extends MilkingWorld {
             // The tutorial is never logged; once every move is done, the first game starts.
             if (events.some((e) => e.type === 'tutorialDone')) {
                 this.onboarded = true
-                this.newGame()
+                this.newGame(true)
             }
         } else this.log.record(S, events)
         if (events.some((e) => e.type === 'lose')) {
             // A game with no zone done was nobody playing (it restarts on its own): not logged.
             const game = this.log.finish(S)
             if (game.zones.some((z) => z.result === 'hit')) this.saveGame(game)
-            this.newGame() // the cow is too stressed: log the game, start again straight away
+            this.newGame(true) // the cow is too stressed: log the game, start again straight away
         }
         // The slide sound whenever the hand is pressed and moves, whatever the zone (Émilien, 2026-12-16):
         // its volume follows the hand's speed, so it fades out when the hand stops or lets go.

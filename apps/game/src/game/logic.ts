@@ -345,7 +345,7 @@ function updateZone(S: State, wasSqueezed: boolean, ev: GameEvent[], dt: number)
 export const TUTORIAL: { label: string; spec: ZoneSpec }[] = [
     { label: 'PRESS', spec: { type: 'click', center: 0.5, end: 0.5, first: 'click' } },
     { label: 'HOLD', spec: { type: 'click', center: 0.45, end: 0.45, first: 'hold' } },
-    { label: 'HOLD AND PRESS', spec: { type: 'slide', center: 0.25, end: 0.7, first: 'click' } },
+    { label: 'HOLD AND SLIDE', spec: { type: 'slide', center: 0.25, end: 0.7, first: 'click' } },
 ]
 
 export function startTutorial(S: State) {

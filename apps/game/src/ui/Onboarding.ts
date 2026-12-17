@@ -3,7 +3,7 @@ import { TUTORIAL, zoneAim, type State, type Tier } from '../game/logic'
 import { TIER_ART, TIER_COLORS } from './TierBadge'
 
 // Émilien's onboarding (2026-12-17, his mock-up): during the first game's three moves, his word for
-// the move ("PRESS", "HOLD", "HOLD AND PRESS") in a milk cloud on the left of the zone, in a
+// the move ("PRESS", "HOLD", "HOLD AND SLIDE") in a milk cloud on the left of the zone, in a
 // gradient as the tier badges. It pops in with each move and pops out once the move is done.
 
 /** Looks, in the debug panel ("onboarding (looks)"). Claude's values from his mock-up, to confirm. */
@@ -19,7 +19,7 @@ export const ONBOARDING = {
     tilt: 4, // degrees: a random tilt, as the badges
 }
 
-/** Each step's cloud and colours, from his mock-up: PRESS gold, HOLD purple, HOLD AND PRESS red. */
+/** Each step's cloud and colours, from his mock-up: PRESS gold, HOLD purple, HOLD AND SLIDE red. */
 const LOOK: { art: Tier; colors: Tier }[] = [
     { art: 'timide', colors: 'timide' },
     { art: 'chauffe', colors: 'infatigable' },
