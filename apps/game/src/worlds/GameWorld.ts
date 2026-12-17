@@ -1,7 +1,7 @@
 import type GUI from 'lil-gui'
 import type Experience from '../Experience'
 import MilkingWorld from './MilkingWorld'
-import { GAME_CONFIG } from '../common/gameConfig'
+import { applyFlowPreset, FLOW_DEFAULT, FLOW_PRESETS, flowPreset, GAME_CONFIG } from '../common/gameConfig'
 import { createState, resetGame, startTutorial, update, type GameEvent, type State } from '../game/logic'
 import GameLog, { type GameRecord } from '../game/GameLog'
 import GameAudio, { type AudioSet, type SquirtChoice } from '../audio/GameAudio'
@@ -17,6 +17,7 @@ import Rewards from '../objects/rewards/Rewards'
 const LOG_ROUTE = '/__game-log' // keep in sync with ROUTE in ../../vite/gameLogPlugin.mjs
 const STORE = 'mini-game-logs'
 const PLAYER = 'mini-game-player'
+const PACING = 'mini-game-pacing' // the flow preset, kept between visits so a tester plays a series on one
 const TUTORIAL_SEEN = 'mini-game-tutorial-seen'
 const TUTORIAL_OFF = 'mini-game-tutorial-off'
 
@@ -62,6 +63,10 @@ export default class GameWorld extends MilkingWorld {
         // Émilien's title cards between modes: back layer behind the udder, front layer in the HUD.
         this.titles = new TitleCards(this.backdrops, document.getElementById('juicy') as HTMLElement)
         localStorage.setItem(PLAYER, this.who.name)
+        // The flow preset to play (Émilien, 2026-12-17: several levels to compare in the logs): ?pacing=name, or the last one picked.
+        const pacing = new URLSearchParams(location.search).get('pacing') ?? localStorage.getItem(PACING) ?? FLOW_DEFAULT
+        if (!applyFlowPreset(pacing)) applyFlowPreset(FLOW_DEFAULT)
+        localStorage.setItem(PACING, flowPreset.name)
         this.log.player = this.who.name || undefined
 
         // The controller bar shows with the debug panel: it is a dev tool, not part of the game's screen.
@@ -184,7 +189,17 @@ export default class GameWorld extends MilkingWorld {
         const bind = (folder: GUI, values: Record<string, number>) => {
             for (const key of Object.keys(values)) folder.add(values, key, 0, Math.max(1, Math.abs(values[key]) * 4), 0.001)
         }
-        for (const [name, group] of Object.entries(GAME_CONFIG)) bind(gui.addFolder('gameplay · ' + name), group as Record<string, number>)
+        for (const [name, group] of Object.entries(GAME_CONFIG)) {
+            const folder = gui.addFolder('gameplay · ' + name)
+            // The flow presets first: picking one sets the folder's values and starts a new game, so each log is one preset.
+            if (name === 'flow') folder.add(flowPreset, 'name', Object.keys(FLOW_PRESETS)).name('preset (new game)').onChange((preset: string) => {
+                applyFlowPreset(preset)
+                localStorage.setItem(PACING, preset)
+                folder.controllers.forEach((c) => c.updateDisplay())
+                this.newGame()
+            })
+            bind(folder, group as Record<string, number>)
+        }
 
         const audio = this.audio, audioGui = gui.addFolder('audio')
         audioGui.add(audio.metal, 'set', { 'metal pipes': 'pipes', 'latex (test)': 'latex', 'his WAVs (press, hold)': 'wav' }).name('press & slide sounds').onChange((set: AudioSet) => audio.setSet(set))

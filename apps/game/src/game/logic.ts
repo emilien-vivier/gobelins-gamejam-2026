@@ -50,6 +50,14 @@ export interface Zone extends ZoneSpec {
     left: number
     held: number // seconds pressed in the hold point to reach now
     big?: boolean // the big hold that ends a mode
+    pace: number // how far the flow had ramped up when it came (0 to 1; 0 with the flow off): sets its hold time
+}
+
+/** The flow's plan (GAME_CONFIG.flow): the slow move to come, and the quick clicks still to play before it. */
+export interface FlowPlan {
+    move: Variant | null
+    clicks: number
+    placed?: ZoneSpec | null // the move, already placed, when one more click had to lead to it
 }
 
 export interface Float {
@@ -78,6 +86,7 @@ export interface State {
     floats: Float[]
     zone: Zone
     tutorial: number // the tutorial's step: the variant shown now
+    plan: FlowPlan
     // smoothed controller
     pos: number
     press: number
@@ -97,8 +106,8 @@ export function createState(): State {
     return {
         phase: 'idle', t: 0, level: 0, diff: 0, mode: 0, elapsed: 0, score: 0, best: 0, bestTime: 0,
         milk: 0, stress: 0, shake: 0, flow: 0, jet: 0, combo: 0,
-        squeezed: false, floats: [], tutorial: 0,
-        zone: { type: 'click', center: 0.7, end: 0.7, stage: 0, prev: 0, next: { type: 'click', center: 0.3, end: 0.3 }, half: 0.1, duration: 1.2, left: 1.2, held: 0, first: 'click', second: 'click' },
+        squeezed: false, floats: [], tutorial: 0, plan: { move: null, clicks: 0 },
+        zone: { type: 'click', center: 0.7, end: 0.7, stage: 0, prev: 0, next: { type: 'click', center: 0.3, end: 0.3 }, half: 0.1, duration: 1.2, left: 1.2, held: 0, first: 'click', second: 'click', pace: 0 },
         pos: 0, press: 0, vel: 0,
     }
 }
@@ -165,9 +174,8 @@ export function variantWeights(elapsed: number): Record<Variant, number> {
     return out
 }
 
-/** The zone after one that ends at `from`: its variant by weight after `elapsed` s survived, then a place for it. Links go down the teat. */
-export function pickZone(from: number, rng: Rng, elapsed = 0): ZoneSpec {
-    const z = GAME_CONFIG.zone, T = GAME_CONFIG.zoneTypes, weights = variantWeights(elapsed)
+/** A variant drawn by weight. */
+function drawVariant(weights: Record<Variant, number>, rng: Rng): Variant {
     const total = Object.values(weights).reduce((a, b) => a + b, 0)
     let roll = rng() * total, variant: Variant = 'click'
     for (const v of Object.keys(weights) as Variant[]) {
@@ -175,18 +183,105 @@ export function pickZone(from: number, rng: Rng, elapsed = 0): ZoneSpec {
         variant = v
         if ((roll -= weights[v]) < 0) break
     }
+    return variant
+}
+
+/** A place on the teat for a variant, after a zone that ends at `from` (`minGap` to `maxGap` from it). Links go down the teat, `linkMin` to `linkMax` long. */
+function placeVariant(variant: Variant, from: number, rng: Rng, linkMin: number, linkMax: number, maxGap = Infinity): ZoneSpec {
+    const z = GAME_CONFIG.zone
     const { type, first, second } = VARIANTS[variant]
     if (type !== 'click') {
         // The length first, at random between linkMin and linkMax (Émilien, 2026-12-16: longer, random
         // slides), then a place on the teat that fits it, so long slides are as likely as short ones.
         for (let i = 0; i < 40; i++) {
-            const length = rnd(rng, T.linkMin, Math.min(T.linkMax, z.centerMax - z.centerMin))
+            const length = rnd(rng, Math.min(linkMin, linkMax), Math.min(linkMax, z.centerMax - z.centerMin))
             const center = rnd(rng, z.centerMin, z.centerMax - length)
-            if (Math.abs(center - from) < z.minGap) continue
+            if (Math.abs(center - from) < z.minGap || Math.abs(center - from) > maxGap) continue
             return { type, center, end: center + length, first, second }
         }
     }
-    return { ...click(pickCenter(from, rng)), first, second }
+    const center = maxGap < Infinity ? burstClick(from, rng) : pickCenter(from, rng)
+    return { ...click(center), first, second }
+}
+
+/** The old generator (flow off): the zone after one that ends at `from`, its variant by weight after `elapsed` s survived. */
+export function pickZone(from: number, rng: Rng, elapsed = 0): ZoneSpec {
+    const T = GAME_CONFIG.zoneTypes
+    return placeVariant(drawVariant(variantWeights(elapsed), rng), from, rng, T.linkMin, T.linkMax)
+}
+
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t
+
+/** How far the flow has ramped up after `elapsed` s survived: 0 at the start, 1 at flow.rampTime. */
+export const flowAt = (elapsed: number) => Math.min(1, Math.max(0, elapsed / Math.max(1e-6, GAME_CONFIG.flow.rampTime)))
+
+/** Quick clicks between two slow moves after `elapsed` s: fewer as the flow ramps up, with some variety. */
+export function flowClicks(elapsed: number, rng: Rng): number {
+    const F = GAME_CONFIG.flow
+    return Math.max(0, Math.round(lerp(F.clicksStart, F.clicksEnd, flowAt(elapsed)) + F.clicksJitter * (rng() * 2 - 1)))
+}
+
+/** A click of a burst: close to the zone before it (at most burstSpread away), so it is quick to reach. */
+function burstClick(from: number, rng: Rng): number {
+    const z = GAME_CONFIG.zone, spread = Math.max(z.minGap, GAME_CONFIG.flow.burstSpread)
+    for (let i = 0; i < 60; i++) {
+        const c = rnd(rng, z.centerMin, z.centerMax)
+        if (Math.abs(c - from) >= z.minGap && Math.abs(c - from) <= spread) return c
+    }
+    return pickCenter(from, rng)
+}
+
+/**
+ * The flow generator (GAME_CONFIG.flow, Émilien 2026-12-17): phrases of a few quick clicks, close to
+ * each other, then one slow move that starts close to the last click, so the hand flows into it.
+ * The move is drawn with the variant weights (moves still come in in his sheet's order); its slides
+ * get shorter as the flow ramps up. Updates `plan`.
+ */
+export function pickFlowZone(from: number, rng: Rng, elapsed: number, plan: FlowPlan): ZoneSpec {
+    const T = GAME_CONFIG.zoneTypes, F = GAME_CONFIG.flow, p = flowAt(elapsed)
+    if (!plan.move) {
+        plan.move = drawVariant({ ...variantWeights(elapsed), click: 0 }, rng)
+        plan.clicks = flowClicks(elapsed, rng)
+    }
+    if (plan.clicks > 0) {
+        plan.clicks--
+        return click(burstClick(from, rng))
+    }
+    if (plan.placed) {
+        const move = plan.placed
+        plan.move = plan.placed = null
+        return move
+    }
+    const variant = plan.move, link = [lerp(T.linkMin, F.linkMinEnd, p), lerp(T.linkMax, F.linkMaxEnd, p)] as const
+    // Close to where the hand is; if no place fits that close, anywhere at least minGap away.
+    let move = placeVariant(variant, from, rng, ...link, F.burstSpread)
+    for (let i = 0; i < 10 && move.type !== VARIANTS[variant].type; i++) move = placeVariant(variant, from, rng, ...link, i < 4 ? F.burstSpread : Infinity)
+    if (move.type === VARIANTS[variant].type) {
+        plan.move = null
+        return move
+    }
+    // A long slide that cannot start far enough from the hand (from mid-teat, it would have to start
+    // off the teat): place it first, and put one more click before it, close to its start.
+    plan.placed = placeVariant(variant, -1, rng, ...link)
+    return click(leadTo(plan.placed.center, from, rng))
+}
+
+/** A click close to `target` (minGap to burstSpread from it), and at least minGap from `from`. */
+function leadTo(target: number, from: number, rng: Rng): number {
+    const z = GAME_CONFIG.zone, spread = Math.max(z.minGap, GAME_CONFIG.flow.burstSpread)
+    const apart = (c: number, x: number) => Math.abs(c - x) >= z.minGap
+    for (const near of [true, false]) {
+        for (let i = 0; i < 60; i++) {
+            const c = rnd(rng, z.centerMin, z.centerMax)
+            if (apart(c, from) && apart(c, target) && (!near || Math.abs(c - target) <= spread)) return c
+        }
+    }
+    return pickCenter(from, rng)
+}
+
+/** The zone after one that ends at `from`, from the flow generator or the old one. */
+function nextZone(S: State, from: number, rng: Rng): ZoneSpec {
+    return GAME_CONFIG.flow.on ? pickFlowZone(from, rng, S.elapsed, S.plan) : pickZone(from, rng, S.elapsed)
 }
 
 /** The height to reach now. */
@@ -197,6 +292,9 @@ function setZone(S: State, extra: number) {
     Z.half = Math.max(z.halfMin, z.halfBase - z.halfPerLevel * S.diff) * (Z.big ? GAME_CONFIG.modes.bigHalf : 1)
     // The time limit is only to reach the first point: after it, the slide goes at the player's pace (Émilien).
     Z.duration = Math.max(z.durMin, z.durBase + z.durPerDistance * Math.abs(Z.center - Z.prev) - z.durPerLevel * S.diff) + extra
+    // The flow: less time to reach a zone as the game goes on (only in play; the tutorial waits).
+    Z.pace = GAME_CONFIG.flow.on && S.phase === 'play' ? flowAt(S.elapsed) : 0
+    Z.duration *= lerp(1, GAME_CONFIG.flow.tempoEnd, Z.pace)
     Z.stage = 0
     Z.held = 0
     if (Z.big) Z.duration = GAME_CONFIG.modes.bigDuration
@@ -210,12 +308,13 @@ export function modeFor(diff: number): number {
 }
 
 /** Seconds to hold the hold point to reach now. */
-export const holdTimeOf = (Z: Zone) => (Z.big ? GAME_CONFIG.modes.bigHoldTime : GAME_CONFIG.zoneTypes.holdPointTime)
+export const holdTimeOf = (Z: Zone) => (Z.big ? GAME_CONFIG.modes.bigHoldTime : lerp(GAME_CONFIG.zoneTypes.holdPointTime, GAME_CONFIG.flow.holdEnd, Z.pace))
 
 function initZones(S: State, rng: Rng) {
     S.zone.prev = 0
+    S.plan = { move: null, clicks: 0, placed: null }
     Object.assign(S.zone, click(rnd(rng, 0.45, 0.9)))
-    S.zone.next = pickZone(S.zone.end, rng, S.elapsed)
+    S.zone.next = nextZone(S, S.zone.end, rng)
     setZone(S, GAME_CONFIG.zone.firstExtra)
 }
 
@@ -229,13 +328,13 @@ function advanceZone(S: State, rng: Rng) {
     }
     S.zone.big = false
     Object.assign(S.zone, plainPoints, S.zone.next)
-    S.zone.next = pickZone(S.zone.type === 'click' ? S.zone.center : S.zone.end, rng, S.elapsed)
+    S.zone.next = nextZone(S, S.zone.type === 'click' ? S.zone.center : S.zone.end, rng)
     setZone(S, 0)
 }
 
 /** One given zone on its own, with fresh milk, combo and timer: for the storybook page. */
 export function practiceZone(S: State, spec: ZoneSpec) {
-    Object.assign(S, { phase: 'play', milk: 0, combo: 0, stress: 0, jet: 0, level: 0, diff: 0, mode: 0 })
+    Object.assign(S, { phase: 'play', milk: 0, combo: 0, stress: 0, jet: 0, level: 0, diff: 0, mode: 0, elapsed: 0 })
     S.zone.prev = 0
     S.zone.big = false
     Object.assign(S.zone, plainPoints, spec)

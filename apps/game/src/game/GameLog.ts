@@ -1,11 +1,11 @@
-import { GAME_CONFIG } from '../common/gameConfig'
+import { GAME_CONFIG, pacingName } from '../common/gameConfig'
 import type { GameEvent, PointKind, State, ZoneType } from './logic'
 
 // Structured log of one game, for the balance analysis (rule T2: tests/mini-game/analyze.py reads it).
 // Pure: fed the state and the events after each update, no DOM. The game page and the bot
 // simulation (sim/run.ts) write the same format, one game per JSON line.
 
-export const LOG_VERSION = 3 // 2: no hoofs (no `hoof`, `kicks`); 3: the cow's stress replaces the lives (`stressAfter`, `stressMax`)
+export const LOG_VERSION = 4 // 2: no hoofs (no `hoof`, `kicks`); 3: the cow's stress replaces the lives (`stressAfter`, `stressMax`); 4: `pacing`
 
 export type ZoneResult = 'hit' | 'miss' | 'fail' // miss: its time ran out; fail: let go too early
 
@@ -30,6 +30,7 @@ export interface GameRecord {
     source: 'player' | 'bot'
     bot?: string // the bot's skill profile
     player?: string // who played, when set (URL ?player=name or the debug panel)
+    pacing: string // the flow preset played (gameConfig.ts FLOW_PRESETS), with a * if a flow value was changed by hand
     date: string
     seed?: number
     survived: number // seconds
@@ -51,6 +52,7 @@ export default class GameLog {
     private bot?: string
     private seed?: number
     private configAtStart = ''
+    private pacing = ''
     player?: string
 
     constructor(source: GameRecord['source'], bot?: string, seed?: number) {
@@ -65,6 +67,7 @@ export default class GameLog {
             if (e.type === 'start') {
                 this.zones = []
                 this.configAtStart = JSON.stringify(GAME_CONFIG)
+                this.pacing = pacingName()
                 this.openZone(S)
             } else if (e.type === 'zoneStep' && this.open && this.open.entry.firstAt === null) {
                 this.open.entry.firstAt = S.elapsed - this.open.start
@@ -78,7 +81,7 @@ export default class GameLog {
     /** The finished game. */
     finish(S: State): GameRecord {
         return {
-            version: LOG_VERSION, source: this.source, bot: this.bot, player: this.player, date: new Date().toISOString(), seed: this.seed,
+            version: LOG_VERSION, source: this.source, bot: this.bot, player: this.player, pacing: this.pacing, date: new Date().toISOString(), seed: this.seed,
             configChanged: JSON.stringify(GAME_CONFIG) !== this.configAtStart,
             survived: round(S.elapsed), level: S.level, stressMax: round(Math.max(S.stress, ...this.zones.map((z) => z.stressAfter), 0)), score: S.score, milk: round(S.milk),
             zones: this.zones, config: structuredClone(GAME_CONFIG),
