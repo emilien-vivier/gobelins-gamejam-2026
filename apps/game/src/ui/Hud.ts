@@ -1,5 +1,5 @@
 import { GAME_CONFIG } from '../common/gameConfig'
-import { endHalf, near, pointKind, TUTORIAL, type GameEvent, type State } from '../game/logic'
+import { endHalf, near, pointKind, streakMultiplier, TUTORIAL, type GameEvent, type State } from '../game/logic'
 import PointsFlyers from './PointsFlyers'
 import StressFrame from './StressFrame'
 import type MilkingStation from '../objects/milking/MilkingStation'
@@ -24,7 +24,7 @@ export function zoneLabel(S: State): [string, string] {
     return ['● PRESS', press]
 }
 
-// DOM overlay: the score (top left), the juicy +N, the stress frame and short messages. No action
+// DOM overlay: the score (top right), the juicy +N, the stress frame and short messages. No action
 // word by the zone ("PRESS", "PRESS AND HOLD"...: removed, Émilien 2026-12-16; the storybook keeps it). No title or end screen (Émilien, 2026-12-15), and none of the earlier counters
 // (time, lives, nervous cow bar, last game line: removed, Émilien 2026-12-16). Nothing here takes clicks.
 export default class Hud {
@@ -44,10 +44,10 @@ export default class Hud {
         for (const ev of events) {
             if (ev.type === 'zoneHit' && ev.points > 0) {
                 const p = station.pointScreen(ev.at)
-                this.flyers.add(ev.points, p.x, p.y)
+                this.flyers.add(ev.points, p.x, p.y, ev.tier)
             }
         }
-        this.flyers.update(dt, S.score)
+        this.flyers.update(dt, S.score, S.phase === 'play' || S.phase === 'title' ? streakMultiplier(S.streak) : 1)
         this.stress.update(dt, S.phase === 'play' || S.phase === 'title' ? S.stress / GAME_CONFIG.stress.limit : 0)
 
         // short messages (a failure's reason, the tutorial's TRY AGAIN / WELL DONE)

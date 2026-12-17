@@ -61,9 +61,31 @@ export const GAME_CONFIG = {
         centerMin: 0.1,
         centerMax: 0.9,
         minGap: 0.25, // next box is at least this far from the previous one
-        okMilk: 0.5,
-        perfectBonus: 0.4,
-        perfectFrac: 0.5, // box still more than this full = perfect
+        okMilk: 0.5, // milk of any validated zone; its speed tier adds to it (see tiers)
+    },
+    // Speed tiers (Émilien, 2026-12-17): the faster a zone is validated, the more it pays. The speed
+    // is the share of the zone's time limit still left when it is validated (1 = at once, 0 = at the
+    // last moment); for a hold it is taken when the hold starts, for a slide or a double when its
+    // first point is done (the timer stops there). Each tier adds its bonus to zone.okMilk, before
+    // the combo and the move's reward multiply it. Shown by his badges "TIMIDE", "ÇA CHAUFFE",
+    // "INFATIGABLE". Thresholds and bonuses: Claude's values, to confirm.
+    tiers: {
+        // Lowered twice from 0.65 / 0.35 (Émilien, 2026-12-17: "a bit easier to get an INFATIGABLE",
+        // then "a bit easier again"); the average bot's hits INFATIGABLE: 2% at 0.65, 16% at 0.55,
+        // 42% at 0.5, 72% at 0.45.
+        chauffeAt: 0.25, // time left at least this: ÇA CHAUFFE ...
+        infatigableAt: 0.5, // ... at least this: INFATIGABLE; below chauffeAt: TIMIDE
+        timideBonus: 0, // milk added: a TIMIDE click scores 5 points with no combo ...
+        chauffeBonus: 0.3, // ... ÇA CHAUFFE 8 ...
+        infatigableBonus: 0.6, // ... INFATIGABLE 11
+        // INFATIGABLE streak (Émilien, 2026-12-17): from the streakFrom-th INFATIGABLE in a row, a
+        // multiplier shows by the badge and multiplies the zone's points: x1.3, then +0.1 every 2
+        // more, up to x10. Anything else (ÇA CHAUFFE, TIMIDE, a miss or a failure) ends the streak.
+        streakFrom: 2, // Claude's reading: it shows on the 2nd INFATIGABLE in a row (to confirm)
+        streakStart: 1.3, // Émilien
+        streakStep: 0.1, // Émilien: added ...
+        streakEvery: 2, // ... every this many more INFATIGABLE (Émilien)
+        streakMax: 10, // Émilien
     },
     // How often each variant comes (0 = never). No tiers (Émilien, 2026-12-16): the moves come in
     // one after another as the game goes on, in the order of his difficulty sheet (click, slide
@@ -179,3 +201,21 @@ export const REWARDS_CONFIG = {
 }
 
 export type RewardsCfg = typeof REWARDS_CONFIG
+
+// Render quality (performance audit, 2026-12-17): what each level keeps, from the costliest
+// (high, the look as tuned) to the cheapest. The adaptive quality steps down one level when the
+// frames are too slow, never back up during a session (no flicker between levels). Claude's values,
+// to confirm on the cabinet and a weak PC. `?quality=high|medium|low` in the URL forces a level.
+export const QUALITY_CONFIG = {
+    levels: {
+        high: { maxPixelRatio: 1.5, grain: true, clearcoat: true },
+        medium: { maxPixelRatio: 1.25, grain: false, clearcoat: true },
+        low: { maxPixelRatio: 1, grain: false, clearcoat: false },
+    },
+    adaptive: true,
+    targetMs: 18, // average frame time above which it steps down (60 fps is 16.7 ms)
+    windowS: 2, // seconds of frames averaged before deciding
+    warmupS: 3, // seconds ignored at start (shaders compiling, textures uploading)
+}
+
+export type QualityLevel = keyof typeof QUALITY_CONFIG.levels

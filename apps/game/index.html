@@ -9,13 +9,30 @@ html,body{margin:0;height:100%;background:#f4efe6;overflow:hidden;touch-action:n
 canvas{display:block;width:100vw;height:100vh;cursor:ns-resize;user-select:none;-webkit-user-select:none}
 [hidden]{display:none!important}
 html.cabinet,html.cabinet *{cursor:none!important} /* on the arcade cabinet nothing points: no cursor in the middle of the screen */
-@font-face{font-family:Modulator;src:url(/fonts/Modulator.otf) format("opentype");font-display:block}
+/* His font (Émilien, 2026-12-17): Modulator Var, a weight axis 25 to 500 (wider and chunkier as it grows). */
+@font-face{font-family:Modulator;src:url(/fonts/ModulatorVar.woff2) format("woff2");font-weight:25 500;font-display:block}
 /* Juicy (Émilien, 2026-12-16): the score, the +N flying to it, the stress frame. */
-#score{left:0;top:0;transform-origin:30% 45%}
-#score svg{width:300px;height:auto;display:block}
+#score{right:32px;top:32px;transform-origin:60% 50%} /* top right, 32 px in (Émilien, 2026-12-17); JUICY.scoreRight/scoreTop */
+#score svg{display:block;overflow:visible}
 #juicy{inset:0;overflow:hidden}
 #juicy .titleFront{position:absolute;pointer-events:none;height:auto}
-#juicy .flyer{position:absolute;left:0;top:0;font:400 64px/1 Modulator,system-ui,sans-serif;white-space:nowrap;background:linear-gradient(#AB0000,#FF4800);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(4px 7px 10px rgba(130,0,0,.25));will-change:transform}
+#juicy .flyer{position:absolute;left:0;top:0;font:300 64px/1 Modulator,system-ui,sans-serif;white-space:nowrap;background:linear-gradient(#AB0000,#FF4800);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(4px 7px 10px rgba(130,0,0,.25));will-change:transform}
+/* His speed tier badges (2026-12-17): the word on a cream milk blob, milk drops around it (src/ui/TierBadge.ts). */
+#juicy .badge{position:absolute;left:0;top:0;padding:1.25em 1.2em;font:400 46px/1 Modulator,system-ui,sans-serif;white-space:nowrap;will-change:transform}
+#juicy .badge .blob{position:absolute;left:-4%;top:-6%;width:108%;height:112%;overflow:visible;filter:drop-shadow(3px 8px 14px rgba(110,50,10,.22))}
+#juicy .badge.art{padding:0}
+#juicy .badge.art .bg{display:block}
+#juicy .badge.art .word{position:absolute;transform:translate(-50%,-50%);font-size:40px}
+#juicy .badge.multiplier .word small{font-size:.55em;color:#fff6ec;-webkit-text-fill-color:#fff6ec} /* solid: a clipped gradient on a nested element can vanish in some browsers */
+#juicy .badge.multiplier{z-index:2} /* always above the tier badges (Émilien) */
+#juicy .badge.multiplier .word{font-size:50px;font-weight:250;background-image:linear-gradient(135deg,#fffdf8,#fff6ec 50%,#f6dcc2);filter:drop-shadow(0 2px 2px rgba(70,0,80,.25))}
+#juicy .badge .word small{font-size:.55em}
+#juicy .badge .word{position:relative;display:block;-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 0 rgba(90,20,10,.18))}
+#juicy .drop{position:absolute;left:0;top:0;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff 0%,#fff6ec 55%,#f8dcc3 100%);box-shadow:2px 5px 9px rgba(110,50,10,.18);will-change:transform}
+/* His title, menu and pause screens (2026-12-17, src/ui/Menu.ts). */
+#juicy .menuTitle{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);opacity:0;font:450 120px/1.08 Modulator,system-ui,sans-serif;text-align:center;white-space:nowrap;background:linear-gradient(180deg,#fff6ea,#ffd9b4 55%,#f39a55);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 14px rgba(255,150,70,.6)) drop-shadow(0 4px 2px rgba(190,80,20,.25));z-index:4}
+#juicy .menuButton{z-index:2}
+#juicy .menuVeil{position:absolute;inset:0;z-index:1;opacity:0;pointer-events:none} /* the screens' overlay (MENU.overlay) */
 #stress{inset:0;opacity:0}
 #flash{inset:0;opacity:0;background:radial-gradient(circle at 50% 55%,#fffdf7 0%,#ffecd1 45%,rgba(255,179,119,.5) 100%)} /* the rewards' cream flash */
 #stress svg{width:100%;height:100%;display:block}
@@ -40,7 +57,7 @@ html.cabinet,html.cabinet *{cursor:none!important} /* on the arcade cabinet noth
 <div class="hud" id="score"></div>
 <div class="hud" id="juicy"></div>
 <div class="hud" id="tutorial" hidden></div>
-<div class="hud" id="paused" hidden>PAUSE · P to resume</div>
+<div class="hud" id="paused" hidden>FROZEN (debug panel)</div>
 <div class="hud" id="floats"></div>
 <div id="ui"><button id="bConn">Connect the controller</button><button id="bInv" disabled>Reverse direction</button><label>Position <select id="selP" disabled></select></label><label>Pressure <select id="selQ" disabled></select></label><label>top <input id="cTop" type="number" step="any"></label><label>bottom <input id="cBot" type="number" step="any"></label><label>rest <input id="cRest" type="number" step="any"></label><label>max <input id="cFull" type="number" step="any"></label><span id="st"></span></div>
 <pre id="dbg" hidden></pre>

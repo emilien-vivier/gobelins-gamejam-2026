@@ -19,6 +19,11 @@ export default class Renderer {
     // Visual values (dev rule C6), each with a GUI control (C7).
     public params = {
         clearColor: '#c9cdd3',
+        // Pixels drawn per CSS pixel, at most (performance audit, 2026-12-17): the frame's cost grows with
+        // its square, x2.6 from 1 to 2. 1.5 still looks sharp on a Retina screen; a screen at 1 (the
+        // arcade cabinet's, most PC monitors) is not affected. Set by the quality level (utils/Quality.ts,
+        // GUI folder "quality").
+        maxPixelRatio: 1.5,
     }
 
     private experience: Experience
@@ -32,8 +37,8 @@ export default class Renderer {
         })
         this.instance.toneMapping = THREE.NoToneMapping
         this.instance.outputColorSpace = THREE.SRGBColorSpace
-        this.instance.shadowMap.enabled = true
-        this.instance.shadowMap.type = THREE.PCFSoftShadowMap
+        // No shadows at all (Émilien, 2026-12-17: not needed); the studio lighting's sun casts none either (MilkingWorld).
+        this.instance.shadowMap.enabled = false
         this.instance.setClearColor(this.params.clearColor, 1)
         this.resize()
 
@@ -51,7 +56,7 @@ export default class Renderer {
     public resize() {
         const { width, height, pixelRatio } = this.experience.sizes
         this.instance.setSize(width, height)
-        this.instance.setPixelRatio(pixelRatio)
+        this.instance.setPixelRatio(Math.min(pixelRatio, this.params.maxPixelRatio))
     }
 
     public update() {
