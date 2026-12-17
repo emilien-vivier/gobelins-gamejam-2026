@@ -21,7 +21,6 @@ import type { Direction } from '../game/menu'
 const LOG_ROUTE = '/__game-log' // keep in sync with ROUTE in ../../vite/gameLogPlugin.mjs
 const STORE = 'mini-game-logs'
 const PLAYER = 'mini-game-player'
-const TUTORIAL_OFF = 'mini-game-tutorial-off'
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 const typing = (event: KeyboardEvent) => event.target instanceof HTMLInputElement
@@ -49,7 +48,8 @@ export default class GameWorld extends MilkingWorld {
     private pausedTag = document.getElementById('paused') as HTMLElement
     private controllerBar = document.getElementById('ui') as HTMLElement
     private tutorialOptions = {
-        firstLaunch: localStorage.getItem(TUTORIAL_OFF) !== '1',
+        // Not kept in the browser (Émilien, 2026-12-17: the onboarding comes at every load, refresh included).
+        firstLaunch: true,
         replay: () => startTutorial(this.S),
         skip: () => {
             if (this.S.phase !== 'tutorial') return
@@ -120,6 +120,8 @@ export default class GameWorld extends MilkingWorld {
         if (menu.screen === 'title') return menu.open('menu')
         if (!menu.screen) {
             if (this.pause.on) return
+            // During the onboarding, A1 skips it (Émilien, 2026-12-17): the game starts.
+            if (this.S.phase === 'tutorial') return this.tutorialOptions.skip()
             this.quiet()
             return menu.open('pause')
         }
@@ -285,7 +287,7 @@ export default class GameWorld extends MilkingWorld {
         gui.add(this.pause, 'on').name('freeze (debug)').listen().onChange((on: boolean) => this.setPaused(on))
 
         const tutorial = gui.addFolder('onboarding'), options = this.tutorialOptions
-        tutorial.add(options, 'firstLaunch').name('before the first game').onChange((on: boolean) => localStorage.setItem(TUTORIAL_OFF, on ? '0' : '1'))
+        tutorial.add(options, 'firstLaunch').name('before the first game (this load)')
         tutorial.add(options, 'replay').name('replay (T)')
         tutorial.add(options, 'skip').name('skip')
 
