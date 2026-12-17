@@ -2,7 +2,7 @@ import { formatPreset } from './preset'
 import type { PostPreset } from './types'
 
 // Client side of the dev server's preset route (packages/post/vite/postPresetPlugin.mjs).
-// Only the dev servers (`pnpm start:game`, `pnpm start:tools-post-tuner`) serve it.
+// Only the dev servers that add `@gob/post/vite` serve it (none does since the post tuner was removed on 2026-12-16).
 export const PRESET_ROUTE = '/__post-preset'
 
 /** Writes `packages/post/src/game.post.json`. Returns the repo path written. */

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """A Python bot that plays the mini-game in a real browser, with the mouse, like a person.
 
-It opens the dev game (http://localhost:5177), reads where the zone is on each frame and moves
+It opens the dev game (http://localhost:5173), reads where the zone is on each frame and moves
 the mouse and presses its button the way the chosen skill profile would: a reaction time before
-moving, a limited hand speed, an aim error, slides let go too early, holds let go on arrival. The same profiles as the TypeScript bots (mini-game/src/sim/bot.ts: novice,
+moving, a limited hand speed, an aim error, slides let go too early, holds let go on arrival. The same profiles as the TypeScript bots (apps/game/src/sim/bot.ts: novice,
 average, expert) and the calibrated ones (profiles.json: human, emilien, session-a...).
 
 Each finished game is logged by the game itself, in the same format as a real game
@@ -14,7 +14,7 @@ The browser plays in real time: a 1-minute game takes a minute. To play many gam
 runs the TypeScript bot (same skills, same rules, no rendering) from here instead.
 
 Needs (once): pip install playwright && playwright install chromium
-Then, with the game running (pnpm start:mini-game, or the script starts it):
+Then, with the game running (pnpm start:game, or the script starts it):
 
     python3 tests/mini-game/play.py                      # 3 games, calibrated "human", visible browser
     python3 tests/mini-game/play.py --profile expert --games 1
@@ -44,7 +44,7 @@ REPO = HERE.parent.parent
 
 def load_profiles(extra: str | None) -> dict[str, dict]:
     """The TypeScript bots' built-in skills (read from bot.ts, one source) plus profiles.json."""
-    src = (REPO / "mini-game/src/sim/bot.ts").read_text()
+    src = (REPO / "apps/game/src/sim/bot.ts").read_text()
     out: dict[str, dict] = {}
     for name, body in re.findall(r"(\w+): \{ name: '\w+', ([^}]*)\}", src):
         out[name] = {"name": name, **{k: float(v) for k, v in re.findall(r"(\w+): ([\d.]+)", body)}}
@@ -64,7 +64,7 @@ def point_kind(z: dict) -> str | None:
 
 
 class Player:
-    """Port of the TypeScript Bot (mini-game/src/sim/bot.ts), driven by what the page shows."""
+    """Port of the TypeScript Bot (apps/game/src/sim/bot.ts), driven by what the page shows."""
 
     def __init__(self, skill: dict, rng: random.Random):
         self.k, self.rng = skill, rng
@@ -203,7 +203,7 @@ def summary(games: list[dict], name: str) -> None:
 
 def fast(a: argparse.Namespace) -> None:
     out = REPO / "tests/mini-game/logs/pybot-fast.jsonl"
-    cmd = ["pnpm", "--silent", "sim:mini-game", "--", "--games", str(a.fast), "--skills", a.profile,
+    cmd = ["pnpm", "--silent", "sim:game", "--", "--games", str(a.fast), "--skills", a.profile,
            "--profiles", str(Path(a.profiles) if a.profiles else HERE / "profiles.json"),
            "--out", str(out), "--seed", str(a.seed)]
     subprocess.run(cmd, cwd=REPO, check=True)
@@ -216,7 +216,7 @@ def fast(a: argparse.Namespace) -> None:
 
 STATE_JS = """() => {
     const m = window.__mg; if (!m) return null
-    const S = m.S, Z = S.zone, r = m.scene.tubeScreenRange()
+    const S = m.S, Z = S.zone, r = m.world.tubeScreenRange()
     return { phase: S.phase, pos: S.pos, stress: S.stress, level: S.level, elapsed: S.elapsed,
         zone: { type: Z.type, center: Z.center, end: Z.end, stage: Z.stage, half: Z.half, held: Z.held,
                 left: Z.left, first: Z.first ?? null, second: Z.second ?? null },
@@ -242,13 +242,13 @@ def browser(a: argparse.Namespace, skill: dict) -> None:
     server = None
     if not server_up(base):
         print(f"Starting the game ({base})...")
-        server = subprocess.Popen(["pnpm", "start:mini-game"], cwd=REPO, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        server = subprocess.Popen(["pnpm", "start:game"], cwd=REPO, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         for _ in range(60):
             if server_up(base):
                 break
             time.sleep(0.5)
         else:
-            sys.exit("The game did not start: run pnpm start:mini-game yourself.")
+            sys.exit("The game did not start: run pnpm start:game yourself.")
 
     rng = random.Random(a.seed)
     games: list[dict] = []
@@ -317,7 +317,7 @@ def main() -> None:
     ap.add_argument("--max-time", type=float, default=900, help="stop after this many seconds (default 900)")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--profiles", help="profiles file (default tests/mini-game/profiles.json)")
-    ap.add_argument("--url", default="http://localhost:5177")
+    ap.add_argument("--url", default="http://localhost:5173")
     ap.add_argument("--chromium", help="path to a Chromium to use instead of Playwright's")
     a = ap.parse_args()
     profiles = load_profiles(a.profiles)

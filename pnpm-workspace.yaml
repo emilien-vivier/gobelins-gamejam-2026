@@ -4,7 +4,6 @@ packages:
   - apps/*
   - tools/*
   - packages/*
-  - mini-game
 
 # One version of each shared dependency for every workspace ("catalog:" in their package.json),
 # so the game and the tools always draw with the same three.js.

@@ -20,7 +20,7 @@ The game places the pieces by their bounding boxes (the game copy puts the lowes
 the ground and centres the footprint). Design frame, metres, Blender Z up, front -Y: the ring
 is centred on the origin with its axis along Z; the teat runs along Z through it; the hand
 comes in from +X and its fingers wrap round the front (-Y). The "DESIGN_CENTER" lines printed
-at the end are the centres of the hand pieces in that frame (used by mini-game/src/config.ts).
+at the end are the centres of the hand pieces in that frame (used by apps/game/src/common/gameConfig.ts).
 """
 import bpy
 import bmesh

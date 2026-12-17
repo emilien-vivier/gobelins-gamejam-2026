@@ -2,7 +2,7 @@ import { formatLook } from './lookFile'
 import type { PlasticLookConfig } from './types'
 
 // Client side of the dev server's look file route (packages/plastic/vite/lookFilesPlugin.mjs).
-// Only the dev servers (`pnpm start:game`, `pnpm start:tools-plastic-tuner`) serve it: a production build has no way to write files.
+// Only the dev servers that add `@gob/plastic/vite` (the Plastic look tuner) serve it: a production build has no way to write files.
 export const LOOK_ROUTE = '/__plastic-look/'
 
 /** Names of the look files in the repo. */

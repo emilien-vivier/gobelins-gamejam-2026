@@ -1,18 +1,14 @@
 import { defineConfig } from 'vite'
-import lookFilesPlugin from '@gob/plastic/vite'
-import postPresetPlugin from '@gob/post/vite'
+import gameLogPlugin from './vite/gameLogPlugin.mjs'
 
+// The game (the milking game): `pnpm start:game` from the repo root, `pnpm start:storybook` for the zone storybook.
 export default defineConfig({
     base: './',
-    // Dev only: lets the game's debug GUI ("save look to repo", "save preset to repo") write
-    // look files into packages/plastic/src/looks/ and the post preset into packages/post/src/,
-    // the same routes the Plastic look tuner and the post tuner use.
-    plugins: [lookFilesPlugin(), postPresetPlugin()],
+    plugins: [gameLogPlugin()], // saves each finished game's log for tests/mini-game/analyze.py
     server: {
-        fs: {
-            // The game loads its .glb files straight from the repo's models/production/, and the
-            // shared code from packages/ (pnpm links it, Vite follows the link to the real path).
-            allow: ['.', '../../models/production', '../../packages'],
-        },
+        // The game's port; the tools use 5174 and 5176.
+        port: 5173,
+        // The .glb files stay in the repo's models/production/, the shared code in packages/.
+        fs: { allow: ['.', '../../models/production', '../../packages'] },
     },
 })

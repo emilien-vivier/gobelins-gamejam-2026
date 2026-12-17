@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """Simulate, measure, adjust: searches tuning values so bot games hit survival targets (rule T2).
 
-For each candidate set of values it plays bot games (mini-game/src/sim/run.ts, the game's real
+For each candidate set of values it plays bot games (apps/game/src/sim/run.ts, the game's real
 rules), measures the median survival per profile and the level 1 success rate, and keeps the
 values closest to the targets (a coordinate search: one setting at a time, a few passes).
-It does not change config.ts: it prints a before/after table to copy from.
+It does not change gameConfig.ts: it prints a before/after table to copy from.
 
     python3 tests/mini-game/tune.py                       # targets: novice 45 s, average 120 s
     python3 tests/mini-game/tune.py --target novice=45,average=120,emilien=60 --games 30
 
-Profiles come from mini-game/src/sim/bot.ts and tests/mini-game/profiles.json (calibrate.py).
+Profiles come from apps/game/src/sim/bot.ts and tests/mini-game/profiles.json (calibrate.py).
 """
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
 GAME = os.path.join(REPO, "mini-game")
 PROFILES = os.path.join(HERE, "profiles.json")
 
-# The settings searched, with the values tried; the first of each is the starting point (read from config.ts by --from-config).
+# The settings searched, with the values tried; the first of each is the starting point (read from gameConfig.ts by --from-config).
 SEARCH: dict[str, list] = {
     "zone.durBase": [0.7, 0.85, 1.0, 1.2],
     "zone.durPerLevel": [0.03, 0.02, 0.01],
@@ -122,7 +122,7 @@ def main() -> None:
     profiles = sorted(set(targets) | {wall})
     subprocess.run(["pnpm", "--silent", "exec", "vite", "build", "--ssr", "src/sim/run.ts", "--outDir", ".sim", "--emptyOutDir", "--logLevel", "warn"], cwd=GAME, check=True)
 
-    # Today's values, as config.ts has them (read from a one-game run), tried first.
+    # Today's values, as gameConfig.ts has them (read from a one-game run), tried first.
     cfg = simulate({}, ["average"], 1, 1)[0]["config"]
     current = {}
     for key in list(SEARCH):

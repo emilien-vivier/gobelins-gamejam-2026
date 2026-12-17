@@ -7,7 +7,9 @@ import Renderer from './utils/Renderer'
 import Ressources from './utils/Ressources'
 import sources from './common/sources'
 import type World from './classes/World'
-import TerrainWorld from './worlds/TerrainWorld'
+
+/** Builds the world once the assets are loaded and the renderer is ready. */
+export type WorldFactory = (experience: Experience) => World
 
 export default class Experience {
     public canvas: HTMLCanvasElement
@@ -20,7 +22,8 @@ export default class Experience {
     public ressources: Ressources
     public world: World | null = null
 
-    constructor(canvas: HTMLCanvasElement) {
+    /** `createWorld`: the game (GameWorld) or the zone storybook (StorybookWorld), on the same scene. */
+    constructor(canvas: HTMLCanvasElement, createWorld: WorldFactory) {
         this.canvas = canvas
 
         this.camera = new Camera(this)
@@ -30,9 +33,11 @@ export default class Experience {
         this.sizes.on('resize', () => this.resize())
         this.time.on('tick', () => this.update())
 
-        this.renderer.instance.setAnimationLoop(() => this.time.tick())
-        this.ressources.on('ready', () => {
-            this.world = new TerrainWorld(this)
+        // The lighting builds its environment map on the GPU, so the world waits for the renderer too.
+        const loaded = new Promise<void>((resolve) => this.ressources.on('ready', () => resolve()))
+        void Promise.all([loaded, this.renderer.ready]).then(() => {
+            this.world = createWorld(this)
+            this.renderer.instance.setAnimationLoop(() => this.time.tick())
         })
         this.ressources.startLoading()
     }
@@ -44,7 +49,6 @@ export default class Experience {
     }
 
     private update() {
-        this.camera.update()
         this.world?.update()
         this.renderer.update()
     }
