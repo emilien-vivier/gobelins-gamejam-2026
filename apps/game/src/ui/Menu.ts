@@ -1,4 +1,3 @@
-import { springPop } from '../game/rewards'
 import { moveSelection, SCREEN_BUTTONS, type Direction, type Screen } from '../game/menu'
 import { TIER_ART, TIER_COLORS } from './TierBadge'
 import type { Tier } from '../game/logic'
@@ -11,7 +10,8 @@ import type { Tier } from '../game/logic'
 
 /** Looks and timings, in the debug panel ("menu (looks)"). Claude's values from his mock-ups, to confirm. */
 export const MENU = {
-    titleTime: 2.5, // s the title stays before the menu (A1 skips it)
+    titleTime: 2.5, // s the title stays before the menu (A1 skips it), fades included
+    titleFade: 0.6, // s it takes to fade in, then out (Émilien: a plain fade, 2026-12-17)
     titleSize: 0.12, // the title's letters: share of the screen's height
     titleWeight: 450, // his font's weight axis (25 to 500)
     firstX: 0.378, // the first button's centre: share of the screen's width ...
@@ -19,21 +19,19 @@ export const MENU = {
     secondX: 0.542,
     secondY: 0.875,
     size: 1, // the buttons' size: 1 = his mock-ups' (a START cloud 15% of the screen's width)
-    selected: 1.12, // the selected button's scale ...
-    other: 0.88, // ... the other's ...
-    otherOpacity: 0.7, // ... and its opacity
-    pulse: 0.04, // the selected button breathes by this much ...
-    pulseHz: 1.3, // ... this often
-    popFreq: 17, // the pop-in spring (as the tier badges)
-    popDamp: 6.5,
-    stagger: 0.08, // s between two buttons popping in
+    fadeIn: 0.3, // s the buttons take to fade in when a screen opens
+    selected: 1.06, // the selected button's scale ...
+    other: 0.94, // ... the other's ...
+    otherOpacity: 0.65, // ... and its opacity
+    glow: 0.8, // the selected button's soft cream halo (0: none)
+    ease: 0.12, // s: how fast a button eases to its new state when the selection moves
     wordFit: 0.62, // the word's width, share of its cloud's
 }
 
 /** Which of his clouds and colours each button wears: the first as TIMIDE (gold), the second as ÇA CHAUFFE (red), as on his mock-ups. */
 const LOOK: Tier[] = ['timide', 'chauffe']
 
-interface Button { el: HTMLElement; word: HTMLElement; fit: boolean; w: number }
+interface Button { el: HTMLElement; word: HTMLElement; fit: boolean; w: number; k: number } // k: 0 (other) to 1 (selected), eased
 
 export default class Menu {
     public screen: Screen | null = null
@@ -74,7 +72,7 @@ export default class Menu {
 <span class="word" style="left:${art.cx * 100}%;top:${art.cy * 100}%;font-weight:300;background-image:linear-gradient(90deg,${a},${b} 45%,${c})">${label}</span>`
             el.style.transform = 'scale(0)'
             this.layer.append(el)
-            this.buttons.push({ el, word: el.querySelector('.word') as HTMLElement, fit: true, w: art.w })
+            this.buttons.push({ el, word: el.querySelector('.word') as HTMLElement, fit: true, w: art.w, k: i === 0 ? 1 : 0 })
         })
     }
 
@@ -95,23 +93,25 @@ export default class Menu {
         this.t += dt
         const M = MENU, W = innerWidth, H = innerHeight
         if (this.screen === 'title') {
-            const s = Math.max(0, springPop(this.t, M.popFreq, M.popDamp))
+            // A plain fade in, then out before the menu (Émilien).
+            const f = Math.max(0.01, M.titleFade), a = Math.min(1, this.t / f, (M.titleTime - this.t) / f)
             this.title.style.fontSize = M.titleSize * H + 'px'
             this.title.style.fontWeight = String(M.titleWeight)
-            this.title.style.transform = `translate(-50%, -50%) scale(${s})`
+            this.title.style.opacity = String(Math.max(0, a))
         }
-        // His mock-ups are 16:9: the buttons follow the screen's width.
-        const unit = (W / 1440) * M.size
+        // His mock-ups are 16:9: the buttons follow the screen's width. The selection eases between
+        // the two states (scale, opacity, halo): no spring, no breathing (Émilien: sober).
+        const unit = (W / 1440) * M.size, appear = Math.min(1, this.t / Math.max(0.01, M.fadeIn))
+        const ease = 1 - Math.exp(-dt / Math.max(0.01, M.ease / 3))
         this.buttons.forEach((b, i) => {
             if (b.fit) this.fitWord(b)
             const at = i === 0 ? [M.firstX, M.firstY] : [M.secondX, M.secondY]
-            const on = i === this.selected
-            const pop = Math.max(0, springPop(this.t - i * M.stagger, M.popFreq, M.popDamp))
-            const breathe = on ? 1 + M.pulse * Math.sin(this.t * Math.PI * 2 * M.pulseHz) : 1
-            const s = unit * pop * (on ? M.selected : M.other) * breathe
+            b.k += ((i === this.selected ? 1 : 0) - b.k) * ease
+            const s = unit * (M.other + (M.selected - M.other) * b.k)
             b.el.style.transform = `translate(${at[0] * W}px, ${at[1] * H}px) translate(-50%, -50%) scale(${s})`
-            b.el.style.opacity = String(on ? 1 : M.otherOpacity)
-            b.el.style.zIndex = on ? '3' : '2'
+            b.el.style.opacity = String(appear * (M.otherOpacity + (1 - M.otherOpacity) * b.k))
+            b.el.style.filter = `drop-shadow(0 0 ${22 * b.k}px rgba(255,236,214,${M.glow * b.k}))`
+            b.el.style.zIndex = i === this.selected ? '3' : '2'
         })
     }
 
