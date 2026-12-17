@@ -198,7 +198,7 @@ export default class GameWorld extends MilkingWorld {
 
     public update() {
         const S = this.S, dt = Math.min(0.05, Math.max(0.001, this.experience.time.delta / 1000))
-        if (!this.pause.on) this.menu.update(dt)
+        if (!this.pause.on) this.menu.update(dt) // also while closed: its overlay fades out
         if (this.menu.screen === 'title' && this.menu.elapsed > MENU.titleTime) this.menu.open('menu')
         if (this.pause.on || this.menu.screen) {
             // Frozen: what the controller does is read and dropped; the frame is still drawn, so the debug panel's changes show.
