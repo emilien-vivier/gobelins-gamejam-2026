@@ -1,9 +1,9 @@
 import GUI from 'lil-gui'
 import EventEmitter from './EventEmitter'
 
-// Debug panel (rule C7): always visible in dev (`pnpm start:game`), and in production builds only
-// when the URL hash contains `debug` (e.g. /#debug). Press H to show / hide it. Emits 'toggle'
-// so dev-only tools (the controller bar) show and hide with it.
+// Debug panel (rule C7): hidden at start, in dev too, so the screen shows only the game (Émilien,
+// 2026-12-17); press H to show / hide it, or open the page with `debug` in its URL hash (e.g.
+// /#debug). The zone storybook (a dev tool) still opens with it. Emits 'toggle' so dev-only tools (the controller bar) show and hide with it.
 export default class Helpers extends EventEmitter {
     public GUI: GUI
     public active: boolean
@@ -13,7 +13,7 @@ export default class Helpers extends EventEmitter {
         this.active = import.meta.env.DEV || window.location.hash.includes('debug')
         // On the right: the score sits top left on the game's screen.
         this.GUI = new GUI({ title: 'debug', closeFolders: true })
-        this.GUI.show(this.active)
+        this.GUI.show(window.location.hash.includes('debug') || (import.meta.env.DEV && window.location.pathname.startsWith('/storybook')))
 
         window.addEventListener('hashchange', () => {
             if (window.location.hash.includes('debug')) this.show(true)

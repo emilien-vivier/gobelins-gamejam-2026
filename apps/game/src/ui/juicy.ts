@@ -1,7 +1,7 @@
-// Émilien's juicy visuals (2026-12-16): the score on his milk splash (top left), the "+N" that pops
+// Émilien's juicy visuals (2026-12-16): the score beside his milk splash (top left), the "+N" that pops
 // where points are scored and flies into the score, and the red blurred frame that shows the cow's
 // stress. The splash and the frame are his SVGs (Figma exports); numbers are live text in his font
-// (Modulator, public/fonts/).
+// (Modulator Var, public/fonts/ModulatorVar.otf, 2026-12-17).
 
 /** Tuning of the juicy effects (looks only), in the debug panel. */
 export const JUICY = {
@@ -14,6 +14,12 @@ export const JUICY = {
     scoreBounce: 0.35, // the score grows by this much for each +N it takes in ...
     bounceStiffness: 260, // ... and springs back
     bounceDamping: 14,
+    scoreX: 32, // px: the score's top left corner from the screen's (Émilien, 2026-12-17: 32, 32) ...
+    scoreY: 32,
+    scoreSize: 1, // ... its size (1: his mock-up's, splash 111 px wide, digits 83 px tall) ...
+    scoreWeight: 320, // ... the digits' weight (his font's axis, 25 to 500: 320 matches his mock-up's width)
+    scoreGlow: 0.45, // the red glow round the score: its strength ...
+    scoreGlowBlur: 22, // ... and its blur (px)
     stressPulse: 14, // the frame's blur radius moves by this much ...
     stressPulseHz: 1.1, // ... this often (faster as stress grows)
 }
@@ -35,13 +41,11 @@ export const BADGES = {
     sizeInfatigable: 1.15,
     popFreq: 17, // the pop-in spring: how fast it swings (rad/s) ...
     popDamp: 6.5, // ... and how fast it settles (higher = less bounce; 6.5 overshoots about 30%)
-    // The lettering on his SVGs: weights from Émilien (Modulator has no weight axis, so they only take
-    // effect with a font that has one), the width axis of Modulator (0 to 150, 150 = its "Regular", the
-    // widest; Claude's choice to match his mock-ups) and the word's width, as a share of the badge's.
+    // The lettering on his SVGs: weights from Émilien (Modulator Var's weight axis, 25 to 500) and the
+    // word's width, as a share of the badge's.
     weightTimide: 250,
     weightChauffe: 300,
     weightInfatigable: 350,
-    fontWidth: 150,
     wordFit: 0.62,
     tilt: 5, // degrees: each badge keeps a random tilt between -this and +this (Émilien: ±5°, life in the spawns)
     wobble: 7, // degrees the badge swings on its pop, around its tilt

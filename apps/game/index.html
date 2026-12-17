@@ -8,13 +8,14 @@
 html,body{margin:0;height:100%;background:#f4efe6;overflow:hidden;touch-action:none;overscroll-behavior:none;font-family:system-ui,sans-serif;color:#2b2a33}
 canvas{display:block;width:100vw;height:100vh;cursor:ns-resize;user-select:none;-webkit-user-select:none}
 [hidden]{display:none!important}
-@font-face{font-family:Modulator;src:url(/fonts/Modulator.otf) format("opentype");font-display:block}
+/* His font (Émilien, 2026-12-17): Modulator Var, a weight axis 25 to 500 (wider and chunkier as it grows). */
+@font-face{font-family:Modulator;src:url(/fonts/ModulatorVar.otf) format("opentype");font-weight:25 500;font-display:block}
 /* Juicy (Émilien, 2026-12-16): the score, the +N flying to it, the stress frame. */
-#score{left:0;top:0;transform-origin:30% 45%}
-#score svg{width:300px;height:auto;display:block}
+#score{left:32px;top:32px;transform-origin:25% 50%} /* top left, 32 px in (Émilien, 2026-12-17); JUICY.scoreX/scoreY */
+#score svg{display:block;overflow:visible}
 #juicy{inset:0;overflow:hidden}
 #juicy .titleFront{position:absolute;pointer-events:none;height:auto}
-#juicy .flyer{position:absolute;left:0;top:0;font:400 64px/1 Modulator,system-ui,sans-serif;white-space:nowrap;background:linear-gradient(#AB0000,#FF4800);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(4px 7px 10px rgba(130,0,0,.25));will-change:transform}
+#juicy .flyer{position:absolute;left:0;top:0;font:300 64px/1 Modulator,system-ui,sans-serif;white-space:nowrap;background:linear-gradient(#AB0000,#FF4800);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(4px 7px 10px rgba(130,0,0,.25));will-change:transform}
 /* His speed tier badges (2026-12-17): the word on a cream milk blob, milk drops around it (src/ui/TierBadge.ts). */
 #juicy .badge{position:absolute;left:0;top:0;padding:1.25em 1.2em;font:400 46px/1 Modulator,system-ui,sans-serif;white-space:nowrap;will-change:transform}
 #juicy .badge .blob{position:absolute;left:-4%;top:-6%;width:108%;height:112%;overflow:visible;filter:drop-shadow(3px 8px 14px rgba(110,50,10,.22))}
@@ -23,7 +24,7 @@ canvas{display:block;width:100vw;height:100vh;cursor:ns-resize;user-select:none;
 #juicy .badge.art .word{position:absolute;transform:translate(-50%,-50%);font-size:40px}
 #juicy .badge.multiplier .word small{font-size:.55em;color:#fff6ec;-webkit-text-fill-color:#fff6ec} /* solid: a clipped gradient on a nested element can vanish in some browsers */
 #juicy .badge.multiplier{z-index:2} /* always above the tier badges (Émilien) */
-#juicy .badge.multiplier .word{font-size:50px;font-variation-settings:'wdth' 150;background-image:linear-gradient(135deg,#fffdf8,#fff6ec 50%,#f6dcc2);filter:drop-shadow(0 2px 2px rgba(70,0,80,.25))}
+#juicy .badge.multiplier .word{font-size:50px;font-weight:250;background-image:linear-gradient(135deg,#fffdf8,#fff6ec 50%,#f6dcc2);filter:drop-shadow(0 2px 2px rgba(70,0,80,.25))}
 #juicy .badge .word small{font-size:.55em}
 #juicy .badge .word{position:relative;display:block;-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 0 rgba(90,20,10,.18))}
 #juicy .drop{position:absolute;left:0;top:0;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff 0%,#fff6ec 55%,#f8dcc3 100%);box-shadow:2px 5px 9px rgba(110,50,10,.18);will-change:transform}

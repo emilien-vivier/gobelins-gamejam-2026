@@ -25,7 +25,7 @@ export function badgeHtml(tier: Tier): string {
     const [a, b, c] = TIER_COLORS[tier], art = TIER_ART[tier], B = BADGES
     const weight = tier === 'infatigable' ? B.weightInfatigable : tier === 'chauffe' ? B.weightChauffe : B.weightTimide
     return `<img class="bg" src="${art.src}" alt="" width="${art.w}" height="${art.h}">
-<span class="word" style="left:${art.cx * 100}%;top:${art.cy * 100}%;font-weight:${weight};font-variation-settings:'wdth' ${B.fontWidth};background-image:linear-gradient(90deg,${a},${b} 45%,${c})">${TIER_LABEL[tier]}</span>`
+<span class="word" style="left:${art.cx * 100}%;top:${art.cy * 100}%;font-weight:${weight};background-image:linear-gradient(90deg,${a},${b} 45%,${c})">${TIER_LABEL[tier]}</span>`
 }
 
 const easeIn = (t: number) => t * t * t

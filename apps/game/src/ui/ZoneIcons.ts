@@ -169,8 +169,8 @@ interface IconStyle { body: number; fill: number; dot: number; ring: number; rin
 
 export default class ZoneIcons {
     // Colours and opacities from the colour sheet; tweakable in the debug GUI (rule C7).
-    color = '#ffb2c2' // the zone to do now
-    nextColor = '#ffccdd' // the zone after it
+    color = '#ffe0e0' // the zone to do now (Émilien, 2026-12-17; was #ffb2c2)
+    nextColor = '#ffe0e0' // the zone after it (same colour, Claude's reading; it stays fainter by its opacity; was #ffccdd)
     bodyOpacity = 0.4
     fillOpacity = 0.8 // a first point already done
     dotOpacity = 0.8
