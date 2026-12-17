@@ -32,8 +32,6 @@ export default class Cow {
         this.model = cloneSkinned(gltf.scene as unknown as THREE.Object3D)
         this.model.traverse((object) => {
             if (!(object instanceof THREE.Mesh)) return
-            object.castShadow = true
-            object.receiveShadow = true
             this.findUdder(object)
         })
         if (lookNames.includes(ASSET)) new PlasticLook(structuredClone(lookFor(ASSET))).apply(this.model)
