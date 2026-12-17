@@ -38,7 +38,7 @@ importers:
         specifier: workspace:*
         version: link:../../packages/post
       axis-api:
-        specifier: github:gobelins-axis/axis-api
+        specifier: github:gobelins-axis/axis-api#1b7e533292bd27743a05c879514a43152e630b21
         version: git+https://git@github.com:gobelins-axis/axis-api.git#1b7e533292bd27743a05c879514a43152e630b21
       lil-gui:
         specifier: 'catalog:'
