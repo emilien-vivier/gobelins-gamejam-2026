@@ -54,6 +54,7 @@ src/
     StorybookWorld.ts     the zone storybook: one zone at a time (storybook.html)
   objects/
     milking/MilkingStation.ts  udder, milked teat, the player's arm, ring, milk jet and drops, bucket, zone icons placement
+    milking/MilkDrops.ts       the milk drops: CPU pool (one mesh each); MilkDropsGpu.ts: the same drops in GPU buffers, moved by a TSL compute shader, one instanced draw (default; GUI "milking > milk drops")
     udder/                UdderBounce (the jelly springs), MilkedTeat (reshapes the rigged udder's teat)
     hand/RiggedHand.ts    the first-person arm (two-bone IK, grip)
     cow/Cow.ts            CH_Cow_A close up, idle, its own udder hidden, trembles when stressed
