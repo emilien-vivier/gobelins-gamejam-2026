@@ -336,19 +336,16 @@ function updateZone(S: State, wasSqueezed: boolean, ev: GameEvent[], dt: number)
     return 'failed'
 }
 
-const addFloat = (S: State, text: string, good: boolean) => S.floats.push({ text, good, life: 0.9 })
-
 /**
- * The tutorial (Émilien, 2026-12-15): before the first game, each variant comes once, in this
- * order, with no time limit and no life to lose. A failed try shakes and comes back.
+ * The onboarding (Émilien, 2026-12-17; replaces the 2026-12-15 tutorial of six moves): before the
+ * first game after the page loads, three moves come once, in this order, each with his word for it
+ * in a milk cloud beside the zone (ui/Onboarding.ts). No time limit and no stress; a failed try
+ * comes back, a done one moves on. No text besides the cloud.
  */
-export const TUTORIAL: { name: string; spec: ZoneSpec }[] = [
-    { name: 'Click', spec: { type: 'click', center: 0.5, end: 0.5, first: 'click' } },
-    { name: 'Hold', spec: { type: 'click', center: 0.45, end: 0.45, first: 'hold' } },
-    { name: 'Slide', spec: { type: 'slide', center: 0.25, end: 0.7, first: 'click' } },
-    { name: 'Hold, then slide', spec: { type: 'slide', center: 0.25, end: 0.7, first: 'hold' } },
-    { name: 'Click, slide, hold', spec: { type: 'double', center: 0.25, end: 0.7, first: 'click', second: 'hold' } },
-    { name: 'Hold, slide, hold', spec: { type: 'double', center: 0.25, end: 0.7, first: 'hold', second: 'hold' } },
+export const TUTORIAL: { label: string; spec: ZoneSpec }[] = [
+    { label: 'PRESS', spec: { type: 'click', center: 0.5, end: 0.5, first: 'click' } },
+    { label: 'HOLD', spec: { type: 'click', center: 0.45, end: 0.45, first: 'hold' } },
+    { label: 'HOLD AND PRESS', spec: { type: 'slide', center: 0.25, end: 0.7, first: 'click' } },
 ]
 
 export function startTutorial(S: State) {
@@ -437,11 +434,9 @@ export function update(S: State, c: Controls, dt: number, rng: Rng = Math.random
         const result = updateZone(S, wasSqueezed, ev, dt)
         if (result === 'failed') {
             ev.push({ type: 'zoneDirty', lostCombo: false })
-            addFloat(S, 'TRY AGAIN', false)
             tutorialZone(S)
         } else if (result === 'done') {
             ev.push({ type: 'zoneHit', perfect: false, tier: 'timide', streak: 1, combo: 0, points: 0, at: zoneAim(S.zone) })
-            addFloat(S, 'WELL DONE', true)
             S.jet = M.jetTime
             if (++S.tutorial >= TUTORIAL.length) ev.push({ type: 'tutorialDone' })
             else tutorialZone(S)

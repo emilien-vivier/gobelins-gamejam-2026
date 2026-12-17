@@ -12,6 +12,7 @@ import TitleCards, { TITLE_LOOK } from '../ui/TitleCards'
 import { BADGES, JUICY } from '../ui/juicy'
 import Rewards from '../objects/rewards/Rewards'
 import Menu, { MENU } from '../ui/Menu'
+import { ONBOARDING } from '../ui/Onboarding'
 import type { Direction } from '../game/menu'
 
 // Every finished game is logged for the balance analysis (tests/mini-game/analyze.py, rule T2):
@@ -21,7 +22,6 @@ import type { Direction } from '../game/menu'
 const LOG_ROUTE = '/__game-log' // keep in sync with ROUTE in ../../vite/gameLogPlugin.mjs
 const STORE = 'mini-game-logs'
 const PLAYER = 'mini-game-player'
-const TUTORIAL_SEEN = 'mini-game-tutorial-seen'
 const TUTORIAL_OFF = 'mini-game-tutorial-off'
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
@@ -33,7 +33,7 @@ const ARROWS: Record<string, Direction> = { ArrowUp: 'up', ArrowDown: 'down', Ar
  * The game: endless milking (Émilien, 2026-12-15). The rules (game/logic.ts) run each frame on the
  * controller's input, then the scene, the sounds and the HUD show the result. It opens on his title,
  * then his menu (Émilien, 2026-12-17); A1 in game opens his pause screen. A lost game is logged and
- * a new one starts at once. Before the first game in a browser, the tutorial plays each move once.
+ * a new one starts at once. The first game after the page loads starts with his onboarding: press, hold, slide.
  */
 export default class GameWorld extends MilkingWorld {
     public S: State = createState()
@@ -56,10 +56,12 @@ export default class GameWorld extends MilkingWorld {
         replay: () => startTutorial(this.S),
         skip: () => {
             if (this.S.phase !== 'tutorial') return
-            localStorage.setItem(TUTORIAL_SEEN, '1')
+            this.onboarded = true
             this.newGame()
         },
     }
+    /** The onboarding is done once per launch (Émilien, 2026-12-17): only before the first game after the page loads. */
+    private onboarded = false
     /** His title, menu and pause screens: the game holds still while one is open. */
     private menu = new Menu(document.getElementById('juicy') as HTMLElement)
     private wasFlowing = false // milk coming out last frame, for the squirt
@@ -136,10 +138,10 @@ export default class GameWorld extends MilkingWorld {
         }
     }
 
-    /** START: the tutorial before the first game in a browser, else a game. */
+    /** START: the onboarding before the first game after the page loads, else a game. */
     private start() {
         this.menu.close()
-        if (this.tutorialOptions.firstLaunch && !localStorage.getItem(TUTORIAL_SEEN)) startTutorial(this.S)
+        if (this.tutorialOptions.firstLaunch && !this.onboarded) startTutorial(this.S)
         else this.newGame()
     }
 
@@ -206,7 +208,7 @@ export default class GameWorld extends MilkingWorld {
         if (tutorial) {
             // The tutorial is never logged; once every move is done, the first game starts.
             if (events.some((e) => e.type === 'tutorialDone')) {
-                localStorage.setItem(TUTORIAL_SEEN, '1')
+                this.onboarded = true
                 this.newGame()
             }
         } else this.log.record(S, events)
@@ -265,6 +267,7 @@ export default class GameWorld extends MilkingWorld {
         }
         bind(gui.addFolder('title cards (looks)'), TITLE_LOOK)
         bind(gui.addFolder('menu (looks)'), MENU)
+        bind(gui.addFolder('onboarding (looks)'), ONBOARDING)
 
         const logs = gui.addFolder('game logs')
         logs.add(this.who, 'name').name('player (for the logs)').onFinishChange((name: string) => {
@@ -276,8 +279,8 @@ export default class GameWorld extends MilkingWorld {
 
         gui.add(this.pause, 'on').name('pause (P)').listen().onChange((on: boolean) => this.setPaused(on))
 
-        const tutorial = gui.addFolder('tutorial'), options = this.tutorialOptions
-        tutorial.add(options, 'firstLaunch').name('on first launch').onChange((on: boolean) => localStorage.setItem(TUTORIAL_OFF, on ? '0' : '1'))
+        const tutorial = gui.addFolder('onboarding'), options = this.tutorialOptions
+        tutorial.add(options, 'firstLaunch').name('before the first game').onChange((on: boolean) => localStorage.setItem(TUTORIAL_OFF, on ? '0' : '1'))
         tutorial.add(options, 'replay').name('replay (T)')
         tutorial.add(options, 'skip').name('skip')
 

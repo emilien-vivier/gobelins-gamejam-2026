@@ -1,7 +1,8 @@
 import { GAME_CONFIG } from '../common/gameConfig'
-import { endHalf, near, pointKind, streakMultiplier, TUTORIAL, type GameEvent, type State } from '../game/logic'
+import { endHalf, near, pointKind, streakMultiplier, type GameEvent, type State } from '../game/logic'
 import PointsFlyers from './PointsFlyers'
 import StressFrame from './StressFrame'
+import Onboarding from './Onboarding'
 import type MilkingStation from '../objects/milking/MilkingStation'
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
@@ -29,8 +30,10 @@ export function zoneLabel(S: State): [string, string] {
 // (time, lives, nervous cow bar, last game line: removed, Émilien 2026-12-16). Nothing here takes clicks.
 export default class Hud {
     private el = {
-        tutorial: $('tutorial'), floats: $('floats'),
+        floats: $('floats'),
     }
+    /** His onboarding clouds (Émilien, 2026-12-17): the move's word beside the zone. */
+    public onboarding = new Onboarding($('juicy'))
     public flyers = new PointsFlyers($('juicy'), $('score'))
     private stress = new StressFrame($('stress'))
 
@@ -50,14 +53,11 @@ export default class Hud {
         this.flyers.update(dt, S.score, S.phase === 'play' || S.phase === 'title' ? streakMultiplier(S.streak) : 1)
         this.stress.update(dt, S.phase === 'play' || S.phase === 'title' ? S.stress / GAME_CONFIG.stress.limit : 0)
 
-        // short messages (a failure's reason, the tutorial's TRY AGAIN / WELL DONE)
+        // short messages (none left in the game since 2026-12-17: no failure or tutorial texts)
         e.floats.innerHTML = S.floats
             .map((f) => `<div style="opacity:${Math.min(1, f.life * 2)};color:${f.good ? '#2b9a5b' : '#ff5a4f'};transform:translateY(${-(0.9 - f.life) * 60}px)">${f.text}</div>`)
             .join('')
 
-        // The tutorial's step, at the top: what this move is called, and how many are left.
-        const step = TUTORIAL[S.tutorial]
-        e.tutorial.hidden = S.phase !== 'tutorial' || !step
-        if (step) e.tutorial.textContent = `Try each move once · ${S.tutorial + 1}/${TUTORIAL.length} · ${step.name}`
+        this.onboarding.update(S, dt, (pos) => station.pointScreen(pos))
     }
 }
