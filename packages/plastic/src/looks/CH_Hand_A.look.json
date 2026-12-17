@@ -1,0 +1,84 @@
+{
+  "version": 1,
+  "palette": {
+    "size": 16,
+    "roleKeys": {
+      "A": "m_peau",
+      "B": "m_bleu"
+    },
+    "roleGrid": [
+      "AAAAAAAAAAAAAAAA",
+      "AAAAAAAAAAAAAAAA",
+      "AAAAAAAAAAAAAAAA",
+      "AAAAAAAAAAAAAAAA",
+      "AAAAAAAAAAAAAAAA",
+      "AAAAAAAAAAAAAAAA",
+      "AAAAAAAAAAAAAAAA",
+      "AAAAAAAAAAAAAAAA",
+      "AAAAAAAAAAAAAAAA",
+      "AAAAAAAAAAAAAAAA",
+      "AAAAAAAAAAAAAAAA",
+      "AAAAAAAAAAAAAAAA",
+      "AAAAAAAAAAAAAAAA",
+      "AAAAAAAAAAAAAAAA",
+      "AAAAAAAAAAAAAAAA",
+      "ABAAAAAAAAAAAAAA"
+    ]
+  },
+  "roles": {
+    "m_peau": {
+      "roughness": 0.46,
+      "metalness": 0.0,
+      "clearcoat": 0.12,
+      "clearcoatRoughness": 0.15,
+      "specular": 1,
+      "sheen": 0
+    },
+    "m_bleu": {
+      "roughness": 0.38,
+      "metalness": 0.0,
+      "clearcoat": 0.25,
+      "clearcoatRoughness": 0.15,
+      "specular": 1,
+      "sheen": 0
+    }
+  },
+  "global": {
+    "clearcoatMultiplier": 1,
+    "clearcoatRoughnessOffset": 0,
+    "roughnessOffset": 0,
+    "specularMultiplier": 1,
+    "sheenColor": "#ffb878",
+    "sheenRoughness": 0.16,
+    "emissiveIntensity": 1.44,
+    "cheap": false,
+    "cheapCoatToRoughness": 0
+  },
+  "scene": {
+    "toneMapping": "None",
+    "exposure": 0.93,
+    "background": "#f1dcc0",
+    "envIntensity": 1,
+    "envRotation": 0,
+    "env": {
+      "horizon": "#f2b36b",
+      "sky": "#6685b3",
+      "ground": "#8a7a66",
+      "softboxes": 5
+    },
+    "sun": {
+      "color": "#ffb36b",
+      "intensity": 3.2,
+      "azimuth": -40,
+      "elevation": 42
+    },
+    "skyFill": {
+      "color": "#9ec0ff",
+      "intensity": 0.5
+    },
+    "bounce": {
+      "color": "#ffb86b",
+      "intensity": 0.45
+    }
+  }
+}

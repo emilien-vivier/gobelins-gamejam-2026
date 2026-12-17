@@ -63,6 +63,34 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(vite@8.4.2(esbuild@0.27.7))
 
+  mini-game:
+    dependencies:
+      '@gob/plastic':
+        specifier: workspace:*
+        version: link:../packages/plastic
+      '@gob/post':
+        specifier: workspace:*
+        version: link:../packages/post
+      lil-gui:
+        specifier: 'catalog:'
+        version: 0.21.0
+      three:
+        specifier: 'catalog:'
+        version: 0.187.0
+    devDependencies:
+      '@types/three':
+        specifier: 'catalog:'
+        version: 0.187.0
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vite:
+        specifier: 'catalog:'
+        version: 8.4.2(esbuild@0.27.7)
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(vite@8.4.2(esbuild@0.27.7))
+
   packages/plastic:
     devDependencies:
       '@types/three':

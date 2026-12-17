@@ -1,0 +1,97 @@
+# Milking mini-game (3D)
+
+The 2D canvas prototype "Traite – proto mini-jeu anneau" remade in three.js. Standalone: it has its own Vite app and does not touch `apps/game`.
+
+```bash
+pnpm start:mini-game   # http://localhost:5177
+pnpm start:storybook   # the same server, opened on /storybook (if it already runs, just open that page)
+pnpm --filter @gob/mini-game test
+pnpm --filter @gob/mini-game build
+```
+
+## How it plays
+
+- **Ring position** = mouse height (the screen height of the teat is mapped onto 0..1). **Pressure** = held click or Space.
+- A round target zone appears on the teat. Move the ring into it, then **press**, before it fills up. Pressing is only needed inside a zone, whatever the direction; arriving already pressed does not count. Each validated zone builds the combo (x0.25 per step, up to 6).
+- **Slide length** (Émilien, 2026-12-16: longer and random): the two ends of a slide or a double are 0.45 to 0.75 of the teat apart, a fresh random length each time, then placed where it fits on the teat (`zoneTypes.linkMin`/`linkMax`, were 0.3 to 0.5; Claude's values, to confirm).
+- Milk comes from validated zones (and from going down during a slide). A missed zone loses the combo and stresses the cow.
+- Only the udder is played: there are no hoofs (removed, Émilien, 2026-12-15).
+- **Endless** (Émilien, 2026-12-15): no rounds and no round timer, you milk as long as you can. There are no title, intro or end screens: the game starts when the page has loaded and starts again at once when it is lost.
+- **The cow's stress** (Émilien, 2026-12-16) replaces the lives: you may miss as many zones as you like, but each missed zone (its time ran out) or failed one (let go on the way, or before a hold was full) adds 20 stress (`stress.perMiss`); past 60 (`stress.limit`, Émilien) the game is lost and logged. The cow calms down by 1.5 a second (`stress.decay`; Claude's values, to confirm). The stress shows as Émilien's red blurred frame along the window's edges (full screen, refitted on resize): as strong as the stress, its blur radius moving a little (`src/juicy.ts`).
+- **Screen** (Émilien, 2026-12-16): only the score, top left, in his font (Modulator, `public/fonts/`). The score sits on his milk splash. Each validated zone pops a red-orange "+N" beside it: it scales up fast, stays a moment, then flies into the score while scaling down, and disappears there; the score counts it and bounces (a spring, so several in a row keep it bouncing). The combo still multiplies the points but has no text on screen (Émilien, 2026-12-16). The earlier counters (time, lives, nervous cow bar, last game line) are gone. No action word by the zone ("PRESS", "PRESS AND HOLD"...: removed, Émilien 2026-12-16; the storybook keeps it). Still shown: a short reason when a zone fails, the tutorial step, PAUSE. The controller bar shows only with the debug panel (H). Looks in the GUI folder "juicy (looks)".
+- **Modes, backgrounds and title cards** (Émilien, 2026-12-16): the game goes through four modes, each with his background (`public/backgrounds/`: easy cow spots, medium hearts, hard flames, "La laitière" magenta; white blurred rims cropped). When the difficulty reaches the next mode (levels 1.5, 3 and 4.5, about 0:30, 1:00, 1:30; `CFG.modes`, Claude's values to confirm), the next zone is a big hold in the middle of the teat (1.8 times a zone's size, 1.5 s to hold, 3 s to reach it; missing it costs no stress). Then his title card for the mode that starts ("Le traiteur", "La trayeuse", "La laitière ultime"; `public/titles/`, his SVGs unchanged): the back layer is drawn behind the udder, over the background (`src/backdrops.ts`), the front layer (outline) in front of everything (`src/titles.ts`); it pops in, stays, fades out, for 2.8 s, while the game waits (no timer, no stress decay), and the new mode's background comes down from the top over the old one (1.1 s, easing "outBack": fast, a small overshoot past the bottom, then it settles; Claude's pick, to confirm; also outBounce, inOutCubic, outExpo), the lights following it. Then play goes on. The tutorial stays on easy. Debug: "gameplay · modes", "title cards (looks)", and "udder bounce" → "difficulty backgrounds" (slide time and easing, on/off, "show" to force one).
+- **Lights and reflections per background** (Émilien, 2026-12-16): each background has a mood (`src/moods.ts`): key light colour and strength, a rim light from behind in the background's accent colour, a bounce in its dominant colour, and the colours the plastic reflects (environment horizon, sky, ground). Taken from the images, then tuned by eye (Claude's values, to confirm). The mood blends with the backgrounds' crossfade: lights every frame, reflections in 6 steps (the environment map is costly to rebuild). Debug: "udder bounce" → "background moods", one folder per background; while on, it drives the "lights & environment" values.
+- **Tutorial** (Émilien, 2026-12-15): before the first game in a browser, each of the six moves comes once, in order (click, hold, slide, hold then slide, click slide hold, hold slide hold), with its name at the top. No time limit or life: a failed try shakes, says "TRY AGAIN" and comes back; a done one says "WELL DONE" and the next comes. After the sixth, the first game starts. It is remembered in the browser; T replays it, and the debug folder "tutorial" turns it off on first launch, replays or skips it. It is never logged, and the bots never play it.
+- **Pause (dev):** P, or "pause (P)" in the debug panel, freezes the game where it is (rules, timers, springs); the controller does nothing until it resumes, and the survival time does not run. The debug panel stays usable; a game whose values were changed meanwhile is left out of the analysis.
+- **No tiers, no transition** (Émilien, 2026-12-16): the difficulty just keeps rising with the time survived, smoothly, one level's worth every 20 s (up to 20): less time to reach a zone (`zone.durPerLevel`) and smaller zones. The moves come in one after another, in the order of Émilien's difficulty sheet: click, slide click and hold from the start, then slide hold from 0:30, double click-hold from 1:00, hold to hold from 1:30 (`variants.unlockEvery`). Each new move fades in over 15 s (`variants.fadeIn`) to its weight (`CFG.variants`: click 3, the others 1), then grows 25% per 20 s, up to 3 times. Nothing is announced; the HUD shows only the time. GUI folders "gameplay · variants" and "gameplay · endless".
+- The bucket (hidden on the pink background) fills over 30 milk, then stays full; it is looks only.
+- The udder squashes and wobbles (damped springs) on every validated box, while milk flows, and when the cow is hurt. The player's hand follows the position and its fingers close when you squeeze.
+- A real controller connects through Web Serial (115200 baud, lines of numbers); the panel at the bottom left picks the channels and range. Same behaviour as the prototype.
+
+## Game logs and balance
+
+Every finished game is logged (`src/gameLog.ts`): in dev to `tests/mini-game/logs/player-YYYY-MM-DD.jsonl`, in a build in the browser (GUI folder "game logs" downloads them). `pnpm analyze:mini-game` turns the logs into a balance report, and `--sim` first plays bot games at three skill levels (`src/sim/`): see [`tests/mini-game/README.md`](../tests/mini-game/README.md).
+
+## Art direction
+
+It draws like the game (`apps/game`): the plastic look and look files (`@gob/plastic`), the studio lighting of the tractor's look, the post preset (`@gob/post`, off by default as in the game), the WebGPU renderer, the real `CH_Cow_A` (idle clip), `PR_Fence_A` and `EN_House_A` behind, a 35 degree raised camera, the meadow green as ground. "Nervous": short transitions, fast input smoothing, camera shake and field-of-view punch on hits.
+
+## Code
+
+- `src/config.ts`: every gameplay tuning value (rule C6).
+- `src/logic.ts`: pure rules, no DOM or three.js; `src/logic.test.ts` covers them (Vitest).
+- `src/input.ts`: mouse, keyboard and Web Serial. `src/audio.ts`: sounds: his `public/sounds/moo.wav` on every missed or failed zone (random pitch ±1 semitone, a new one cuts the last; volume, mute, pitch in "audio"), a few 8-bit blips (game start, stress, lost; none on presses or validated zones, where the press sounds play), and Émilien's metal pipe sounds (`src/metalSound.ts`, ported from his "Atelier tuyaux" artifact, rendered on the first press, no audio files): a metal click on every press (6 variations, never the same twice in a row) and the slide loop whenever the hand is pressed and moving, in any zone (Émilien), louder and slightly faster as the hand moves faster. A **latex** test set (Claude's interpretation, Émilien has no latex preset yet: a dull elastic snap on each press, a rubber squeak while sliding, same recipes as the pipes) can replace them live: "press & slide sounds" in the debug folder "audio", remembered in this browser. A third choice, **his WAVs**, plays Émilien's own recordings (`public/sounds/press.wav` on each press, its leading silence skipped; `public/sounds/hold.wav` while a hold point fills, faded out when the hold stops) and his `public/sounds/slide.wav` while sliding (its 0.4 to 5 s part looped, the end crossfaded into the start; louder and slightly faster with the hand's speed, as the synth slides). "his WAVs: slide sound" can switch this set's slide back to the latex or pipes synth. Every press, in every set, is pitched: "press pitch" shifts it (semitones, 0 by default) and "press pitch random ±" adds a random shift on each press (±2 semitones by default). In every set, a milk squirt plays ("squirt sound": his `public/sounds/squirt.wav`, or one of four synth variants of Claude's in `src/squirtSound.ts`: short and dry, wet with bubbles, low and thick, two steps; "wet, bubbles" by default, Émilien's pick; remembered in this browser) each time milk starts coming out (the jet becomes visible: a validated zone, or milk drawn on a slide down); a new jet cuts the last squirt short (40 ms fade) rather than piling copies up, with a random pitch (±2 semitones by default; volume, mute and pitch in the same folder). Volume, mute and the speed for the full slide sound are in the same folder. `src/hud.ts`: DOM overlay; `src/juicy.ts`: the +N and the stress frame.
+- `src/scene.ts`: loads the models, deforms the teat under the ring, moves the hand and the cow's leg, milk, jet and drops. `src/riggedHand.ts`: the player's arm. `src/udder.ts`: the bounce springs.
+- Debug GUI (rule C7): shown in dev, `#debug` in a build, `H` toggles; one folder per group of values (gameplay, scene, camera, udder bounce, lights, plastic looks, post-processing).
+
+## Udder models
+
+The GUI folder "udder bounce" switches between `PR_Udder_B` (rigged, the default) and `PR_Udder_A` (the first one). With the rigged one, the cow's own modelled udder is hidden (its triangles are left out of the cow's index) and the separate big teat too: the player milks the udder's own front right teat (`teat_F_R`). `src/milkedTeat.ts` reshapes that teat in its bind pose (longer, thinner, pinched under the ring), so its bone stays free for the bounce. The udder is placed so this teat hangs where the ring runs. Scale, turn (45° by default, so the milked teat faces the player), lift, teat width and ring size are in the same folder.
+
+## Studio background
+
+"pink studio background" (GUI folder "udder bounce", on by default) shows the milking pieces alone on the pink gradient of the Blender file: the cow, ground, shadow catcher, fence, house and bucket are hidden ("bucket on pink background" brings the bucket back). It has its own camera ("studio camera" sub-folder), close to the milked teat; "aim: udder / teat" slides it back towards the udder's centre. Without the bucket, nothing on screen shows how much milk is left to collect. The gradient (`src/studio.ts`) is drawn in screen space through `scene.backgroundNode`; its colours, centre and shape are in the "studio gradient" sub-folder. Off, the render is the farm scene as before.
+
+## First-person hand
+
+The player sees their own right arm: Émilien's rigged `CH_Hand_A`, placed by `src/riggedHand.ts` as in `exploration/hand/main_autour_du_pis_fps.blend` (the arm comes from the bottom right, the hand holds the front teat). The hand slides along the teat with the controller's position, the elbow bends with two-bone IK, and the fingers hold the teat in the `CH_Hand_A@Milk` pose, then tighten with the pressure. The hand is resized to the teat's thickness where it is, so it touches it at every height as in Blender; "milked teat evenness" makes the teat less conical, so that size changes little. The arm fades a little towards the elbow and shoulder. Settings are in the GUI folder "first-person hand" (grip, size, turn, fade). The milking ring is hidden, since the hand now holds the teat itself; "show the milking ring" brings it back.
+
+The pink background's camera is close and wide like that file's, so the arm leaves the picture before its cut end. The udder is raised (`riggedUdder.lift`) so the whole hand fits under it.
+
+## Zone storybook
+
+http://localhost:5177/storybook (`storybook.html`, `src/storybook.ts`) shows one zone kind at a time, again and again, with the game's own rules, scene and controller, but no stress or rising difficulty. Keys 1 to 6 pick the zone variant, R resets. It says why a try passed or failed, shows live position and pressure, and its sliders change that zone's values; "Copy changed values" lists them, ready to put in `src/config.ts` (nothing is saved). The zone's time limit is on, as in the game: the dot grows until the time runs out, then the try fails and the zone comes back. Untick "time limit" to take your time. Dev only: it is not in the build.
+
+## Target zones
+
+Four kinds (Émilien's sketch, 2026-12-14); rules in `src/logic.ts`, values in the GUI folders "gameplay · zoneTypes" and "gameplay · hold":
+
+| Zone | What to do | Looks like |
+|---|---|---|
+| Click | Bring the hand in, then press | a disc in a ring |
+| Hold | Press inside it, then stay pressed there for 0.6 s (`holdPointTime`) | a rounded hexagon |
+| Slide click | Press at the top point, stay pressed going down, let go at the end of the tail | a disc with a tail |
+| Slide hold | Hold the top point until done, stay pressed going down, let go at the end of the tail | a hexagon with a tail |
+| Double click-hold | Press at the top point, stay pressed going down, hold the bottom point until done | a disc joined to a small hexagon |
+| Hold to hold | Hold the top point until done, stay pressed going down, hold the bottom point until done | two hexagons joined by a neck |
+
+Variants (Émilien, 2026-12-15): the six variants are drawn by weight as they come in (see above); a double's second point is always a hold. A linked zone is played without letting go between its two points: letting go on the way, or before a hold is done, fails it. The zone's time limit is only to reach its first point (`durBase` + `durPerDistance` × distance from where the hand was): once a hold point is pressed the timer stops and only the hold counts, and once the first point is done the rest of the gesture (slide, second point) has no time limit, you slide at your own pace (Émilien, 2026-12-15). Letting go before the second point still fails the zone. The dot on the second point stays small, since it no longer times anything. The doubles that end on a click (click-click and hold-click: slide, then click again in the bottom disc) were removed (Émilien, 2026-12-15): a double always ends on a hold. The storybook has the six variants on keys 1 to 6.
+
+A weight of 0 in `CFG.variants` removes a variant, handy to test one.
+
+`src/zoneIcons.ts` draws each zone as a flat 2D icon (SVG over the canvas), from Émilien's icon sheet: pink `#FFB2C2` for the zone to do, lighter `#FFCCDD` for the next one, a see-through body (40%), a ring round it and a dot (80%) on the point to reach now. That dot (a hexagon for a hold) grows as its time runs out, until it fills its point (the time left to reach the first point); a hold's ring disappears evenly as it is held; a missed or failed zone shakes sideways as it fades out ("error shake" values in the GUI); a first point already done stays full; the ring gets thicker while the hand is in. Only the current zone shows ("show the next zone" brings the preview back). The ring's radius is the zone's height on screen, so it marks the limits that count. The rules still only use that height (`src/logic.ts`). Colours, opacities, ring widths and size are in "mini-game scene · zone icons".
+
+## Assets
+
+`CH_Hand_A` comes from `models/source/characters/CH_Hand_A.blend`, which Émilien retouches by hand: never rebuild it with `build_ch_hand_a.py`. Export it with `models/scripts/build_ch_hand_a_game.py`, which only reads it (and takes the milking pose from the FPS framing file) and also writes `CH_Hand_A_Game.blend`, the exported version, for looking only.
+
+`CH_FarmerHand_A` and `CH_FarmerFingers_A` are no longer used by the mini-game.
+
+`PR_Udder_B` comes from `models/source/props/PR_Udder_B.blend`, exported by `models/scripts/build_pr_udder_b_game.py`. The script also writes `PR_Udder_B_Game.blend`, the exported version (round milked teat) to look at in Blender: edit `PR_Udder_B.blend`, never that one.
+
+
+The milking pieces come from `models/source/props/PR_Milking_A.blend`, rebuilt headless by `models/scripts/build_pr_milking_game.py` (see `models/README.md`): `PR_Udder_A`, `PR_Teat_A`, `PR_MilkRing_A`, `PR_MilkBucket_A`, `CH_FarmerHand_A`, `CH_FarmerFingers_A` in `models/production/`, with their look files in `packages/plastic/src/looks/`. They are not compressed or simplified (Émilien: simplest path). The teat has 30 height rings so it can be pinched under the ring every frame.
+
+```bash
+"/Applications/Blender 2.app/Contents/MacOS/Blender" -b --python models/scripts/build_pr_milking_game.py
+```

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zone storybook</title>
+<style>
+html,body{margin:0;height:100%;background:#f4efe6;overflow:hidden;touch-action:none;overscroll-behavior:none;font-family:system-ui,sans-serif;color:#2b2a33}
+canvas{display:block;width:100vw;height:100vh;cursor:ns-resize;user-select:none;-webkit-user-select:none}
+[hidden]{display:none!important}
+.hud{position:fixed;pointer-events:none;font-weight:800}
+#zoneLabel{left:0;top:0;font-size:22px;font-weight:900;white-space:nowrap;text-shadow:0 0 3px #fffdf7,0 0 3px #fffdf7,0 0 6px #fffdf7,0 0 6px #fffdf7}
+#ui{pointer-events:none;position:fixed;left:12px;bottom:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;max-width:calc(100vw - 24px);font:600 13px system-ui,sans-serif;background:rgba(244,239,230,.88);padding:6px 8px;border-radius:12px}
+#ui button{font:700 13px system-ui,sans-serif;padding:7px 11px;border:3px solid #2b2a33;border-radius:10px;background:#fffdf7;color:#2b2a33;cursor:pointer}
+#ui button:disabled{opacity:.4;cursor:default}
+#ui input{width:58px;font:700 13px system-ui,sans-serif;padding:4px;border:2px solid #2b2a33;border-radius:8px;background:#fffdf7}
+#ui select{font:700 13px system-ui,sans-serif;padding:4px;border:2px solid #2b2a33;border-radius:8px;background:#fffdf7}
+#dbg{position:fixed;right:12px;bottom:60px;width:300px;max-width:calc(100vw - 24px);margin:0;padding:8px 10px;font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;background:rgba(255,253,247,.9);border:2px solid #2b2a33;border-radius:10px;white-space:pre-wrap;word-break:break-all;pointer-events:none}
+#side{position:fixed;left:12px;top:12px;width:250px;background:rgba(255,253,247,.92);border-radius:12px;padding:12px;font-size:14px;line-height:1.4}
+#side h1{font-size:16px;margin:0 0 8px}
+#side button{display:block;width:100%;text-align:left;font:700 15px system-ui,sans-serif;padding:8px 10px;margin:4px 0;border:2px solid transparent;border-radius:8px;background:none;color:#2b2a33;cursor:pointer}
+#side button:hover{background:#f4efe6}
+#side button.on{background:#f6ad4f;border-color:#2b2a33}
+#side #reset{text-align:center;border-color:#2b2a33;margin-top:10px}
+#side p{margin:8px 0}
+kbd{font:700 12px ui-monospace,Menlo,monospace;background:#f4efe6;border-radius:4px;padding:1px 5px}
+#verdict{position:fixed;left:50%;top:26px;transform:translateX(-50%);background:rgba(255,253,247,.94);border-radius:12px;padding:10px 20px;font-size:22px;font-weight:900;text-align:center;pointer-events:none;max-width:40vw}
+#verdict small{display:block;font-size:14px;font-weight:600;color:#55545c}
+#verdict.good{color:#1f7d47}
+#verdict.bad{color:#c4372d}
+#meters{margin-top:10px}
+.track{position:relative;height:16px;border-radius:8px;background:#e4ded2;overflow:hidden;margin:3px 0 8px}
+.track i{position:absolute;top:0;bottom:0;display:block}
+.track .band{background:#f6ad4f}.track .band.end{background:#8fa787}
+.track .dot{width:4px;margin-left:-2px;background:#2b2a33}
+.track .fill{left:0;background:#8fa787}.track .tick{width:2px;background:#2b2a33;opacity:.55}
+#log{list-style:none;margin:8px 0 0;padding:0;font-size:13px}
+#ui>*{pointer-events:auto} /* only the bar's controls take clicks; its background lets presses through */
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="side">
+<h1>Zone storybook</h1>
+<div id="list"></div>
+<p id="how"></p>
+<button id="reset">Reset (R)</button>
+<div id="meters">
+Position <b id="posText"></b><div class="track" id="posTrack"><i class="band" id="bandA"></i><i class="band end" id="bandB"></i><i class="dot" id="posDot"></i></div>
+Pressure <b id="pressText"></b><div class="track"><i class="fill" id="pressFill"></i><i class="tick" id="tickOff"></i><i class="tick" id="tickOn"></i></div>
+</div>
+<b id="tally"></b>
+<ul id="log"></ul>
+</div>
+<div id="verdict" hidden></div>
+<div class="hud" id="zoneLabel" hidden></div>
+<div id="ui"><button id="bConn">Connect the controller</button><button id="bInv" disabled>Reverse direction</button><label>Position <select id="selP" disabled></select></label><label>Pressure <select id="selQ" disabled></select></label><label>top <input id="cTop" type="number" step="any"></label><label>bottom <input id="cBot" type="number" step="any"></label><label>rest <input id="cRest" type="number" step="any"></label><label>max <input id="cFull" type="number" step="any"></label><span id="st"></span></div>
+<pre id="dbg" hidden></pre>
+<script type="module" src="/src/storybook.ts"></script>
+</body>
+</html>

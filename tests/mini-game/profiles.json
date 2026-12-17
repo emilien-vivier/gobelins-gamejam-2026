@@ -1,0 +1,130 @@
+{
+  "emilien": {
+    "name": "emilien",
+    "reaction": 0.487,
+    "speed": 4.61,
+    "aimNoise": 0.25,
+    "slip": 0.357,
+    "endHoldSlip": 0.222,
+    "clickTime": 0.1,
+    "_from": {
+      "games": 10,
+      "zones": 88,
+      "reachPoints": 31,
+      "slides": 14,
+      "doubles": 12
+    }
+  },
+  "session-a": {
+    "name": "session-a",
+    "reaction": 0.35,
+    "speed": 2.38,
+    "aimNoise": 0.25,
+    "slip": 0.333,
+    "endHoldSlip": 0.1,
+    "clickTime": 0.1,
+    "_from": {
+      "games": 7,
+      "zones": 66,
+      "reachPoints": 23,
+      "slides": 9,
+      "doubles": 10
+    }
+  },
+  "session-b": {
+    "name": "session-b",
+    "reaction": 0.386,
+    "speed": 1.41,
+    "aimNoise": 0.25,
+    "slip": 0.333,
+    "endHoldSlip": 0.25,
+    "clickTime": 0.1,
+    "_from": {
+      "games": 5,
+      "zones": 40,
+      "reachPoints": 14,
+      "slides": 9,
+      "doubles": 4
+    }
+  },
+  "session-c": {
+    "name": "session-c",
+    "reaction": 0.567,
+    "speed": 3.64,
+    "aimNoise": 0.39,
+    "slip": 0.667,
+    "endHoldSlip": 0.25,
+    "clickTime": 0.1,
+    "_from": {
+      "games": 7,
+      "zones": 42,
+      "reachPoints": 10,
+      "slides": 3,
+      "doubles": 4
+    }
+  },
+  "session-e": {
+    "name": "session-e",
+    "reaction": 0.732,
+    "speed": 6.0,
+    "aimNoise": 0.58,
+    "slip": 0.333,
+    "endHoldSlip": 1.0,
+    "clickTime": 0.1,
+    "_from": {
+      "games": 6,
+      "zones": 28,
+      "reachPoints": 6,
+      "slides": 3,
+      "doubles": 2
+    }
+  },
+  "session-f": {
+    "name": "session-f",
+    "reaction": 0.197,
+    "speed": 0.85,
+    "aimNoise": 0.32,
+    "slip": 0.571,
+    "endHoldSlip": 0.417,
+    "clickTime": 0.1,
+    "_from": {
+      "games": 12,
+      "zones": 63,
+      "reachPoints": 19,
+      "slides": 7,
+      "doubles": 4
+    }
+  },
+  "human": {
+    "name": "human",
+    "reaction": 0.446,
+    "speed": 2.22,
+    "aimNoise": 0.34,
+    "slip": 0.412,
+    "endHoldSlip": 0.292,
+    "clickTime": 0.1,
+    "_from": {
+      "games": 40,
+      "zones": 256,
+      "reachPoints": 76,
+      "slides": 34,
+      "doubles": 24
+    }
+  },
+  "emilien-dec16": {
+    "name": "emilien-dec16",
+    "reaction": 0.43,
+    "speed": 4.71,
+    "aimNoise": 0.29,
+    "slip": 0.376,
+    "endHoldSlip": 0.0,
+    "clickTime": 0.1,
+    "_from": {
+      "games": 15,
+      "zones": 456,
+      "reachPoints": 341,
+      "slides": 85,
+      "doubles": 0
+    }
+  }
+}
