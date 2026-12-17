@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu'
 import type GUI from 'lil-gui'
+import PlasticGrain from '@gob/plastic/PlasticGrain'
 import type Piece from '../../classes/Piece'
 import type Camera from '../../utils/Camera'
 import type { CameraFocus } from '../../utils/Camera'
@@ -35,6 +36,8 @@ export default class MilkingStation {
     public rig = new THREE.Group()
     public bucketGroup = new THREE.Group()
     public udder = new UdderBounce()
+    // Fine granular plastic on the udder and the hand (Émilien, 2026-12-16). scale: texture repeats per metre.
+    public grain = new PlasticGrain({ enabled: true, strength: 0.5, scale: 6, roughness: 0.15 })
     public icons: ZoneIcons
 
     // Layout (dev rule C6): world metres for the rig, design units (x rigScale) inside it.
@@ -119,6 +122,8 @@ export default class MilkingStation {
         // The player's right hand, closed on the teat.
         this.hand = new RiggedHand(hand.object, hand.clips)
         this.rig.add(this.hand.group)
+        // After the looks (applied when the pieces load): both udders, the first udder's teat and the whole arm.
+        for (const piece of [udder, udderRigged, teat, hand]) this.grain.attach(piece.object)
 
         // Bucket, standing on the ground under the teat.
         this.bucketGroup.add(bucket.object)
@@ -214,6 +219,7 @@ export default class MilkingStation {
     public update(S: State, dt: number) {
         // Udder jelly; the first udder's teat follows its bottom.
         const udder = this.udder, p = this.params
+        this.grain.tick() // grain size in world units, whatever the arm and udder scales
         udder.update(dt, S.flow)
         this.udderPivot.scale.set(udder.scaleXZ, udder.scaleY, udder.scaleXZ)
         this.udderPivot.rotation.z = udder.tilt
@@ -404,6 +410,8 @@ export default class MilkingStation {
         hand.add(h.fade, 'from', 0, 2, 0.01).name('fade starts (1 = elbow)')
         hand.add(h.fade, 'to', 0, 2, 0.01).name('fade ends (1 = elbow)')
         hand.add(p, 'showRing').name('show the milking ring').onChange(relayout)
+
+        this.grain.addGui(parent)
         return folder
     }
 }
