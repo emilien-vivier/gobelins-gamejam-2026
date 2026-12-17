@@ -21,7 +21,7 @@ export interface RewardTargets {
 /**
  * Makes the game feel more rewarding the further you go (Émilien, 2026-12-17). One intensity,
  * 0 to 1, grows with the combo and the time survived (game/rewards.ts); every effect grows with it:
- * rising notes on the press and the squirt, milk bursts, a blink of hit-stop and a camera shake on
+ * rising notes on the press, milk bursts, a blink of hit-stop and a camera shake on
  * the bigger moves, a stronger udder bounce, bigger +N and a score that counts up. Every
  * `milestoneEvery` hits a cream flash; the mode's big hold closes the camera in, then releases.
  * Looks and sounds only: the rules and the score are untouched. Values in REWARDS_CONFIG.
@@ -52,13 +52,6 @@ export default class Rewards {
     public pressPitch(S: State) {
         const R = REWARDS_CONFIG
         return R.on && R.pitchOn && S.phase === 'play' ? comboPitch(S.combo + 1, R.pitchNotes) : 0
-    }
-
-    /** Semitones for the squirt now: the note of the hit just made, an octave up on a milestone. */
-    public squirtPitch(S: State) {
-        const R = REWARDS_CONFIG
-        if (!R.on || !R.pitchOn || S.phase !== 'play' || S.combo < 1) return 0
-        return comboPitch(S.combo, R.pitchNotes) + (isMilestone(S.combo, R.milestoneEvery) ? 12 : 0)
     }
 
     /**

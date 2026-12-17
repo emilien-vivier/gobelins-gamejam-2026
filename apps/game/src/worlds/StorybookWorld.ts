@@ -3,7 +3,6 @@ import type Experience from '../Experience'
 import MilkingWorld from './MilkingWorld'
 import { GAME_CONFIG } from '../common/gameConfig'
 import { createState, practiceZone, update, type GameEvent, type PointKind, type State, type ZoneType } from '../game/logic'
-import GameAudio from '../audio/GameAudio'
 import { zoneLabel } from '../ui/Hud'
 
 // Zone storybook (dev only, not in the build): one target zone at a time, again and again, with the
@@ -29,7 +28,6 @@ const typeOf = (story: Story): ZoneType => STORIES[story].type
 export default class StorybookWorld extends MilkingWorld {
     public S: State = createState()
 
-    private audio = new GameAudio()
     // Where the zones sit, 0 = top of the teat, 1 = tip.
     private place = { click: { center: 0.5, end: 0.5 }, slide: { center: 0.25, end: 0.7 }, double: { center: 0.25, end: 0.7 } }
     private options = { timeLimit: true, pause: 0.9 } // time limit on: the dot grows with the time to reach the zone
@@ -64,10 +62,6 @@ export default class StorybookWorld extends MilkingWorld {
         if (import.meta.env.DEV) Object.assign(window, { __mg: { world: this, S: this.S } })
         const asked = location.hash.slice(1) as Story
         this.select(NAMES.includes(asked) ? asked : 'click')
-    }
-
-    protected onPress() {
-        this.audio.init()
     }
 
     private verdict(text: string, detail = '', kind: 'good' | 'bad' | '' = '') {
@@ -218,7 +212,6 @@ export default class StorybookWorld extends MilkingWorld {
         const before = S.squeezed, trying = this.wait <= 0
         const events = update(S, this.input.sample(), dt)
         if (trying) this.explain(events, S.squeezed, before)
-        for (const e of events) if (e.type !== 'start' && e.type !== 'stressUp') this.audio.play(e)
         this.stage(S, dt, events)
         this.meters()
     }

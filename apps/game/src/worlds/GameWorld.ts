@@ -4,7 +4,7 @@ import MilkingWorld from './MilkingWorld'
 import { GAME_CONFIG } from '../common/gameConfig'
 import { createState, resetGame, startTutorial, update, type GameEvent, type State } from '../game/logic'
 import GameLog, { type GameRecord } from '../game/GameLog'
-import GameAudio, { type AudioSet, type SquirtChoice } from '../audio/GameAudio'
+import GameAudio from '../audio/GameAudio'
 import Hud from '../ui/Hud'
 import TitleCards, { TITLE_LOOK } from '../ui/TitleCards'
 import { JUICY } from '../ui/juicy'
@@ -54,8 +54,6 @@ export default class GameWorld extends MilkingWorld {
             this.newGame()
         },
     }
-    private wasFlowing = false // milk coming out last frame, for the squirt
-    private prevHeld = 0 // the hold point's progress last frame, for the hold sound
 
     constructor(experience: Experience) {
         super(experience)
@@ -85,7 +83,7 @@ export default class GameWorld extends MilkingWorld {
 
     protected onPress() {
         this.audio.init() // the browser only allows sound after a press
-        if (!this.pause.on) this.audio.click(this.rewards.pressPitch(this.S)) // a click on each press (Émilien's sounds), one note up per combo hit
+        if (!this.pause.on) this.audio.click(this.rewards.pressPitch(this.S)) // a latex click on each press, one note up per combo hit
     }
 
     /** A new game, at once: no title or end screen (Émilien, 2026-12-15). */
@@ -95,14 +93,12 @@ export default class GameWorld extends MilkingWorld {
         this.titles.reset()
         this.rewards.reset()
         this.log.record(this.S, events)
-        for (const e of events) this.audio.play(e)
     }
 
     private setPaused(on: boolean) {
         this.pause.on = on
         this.pausedTag.hidden = !on
         this.audio.slide(false, 0)
-        this.audio.hold(false)
     }
 
     /** Jumps straight to a mode's transition (its title card and background slide), without playing up to it. */
@@ -147,7 +143,6 @@ export default class GameWorld extends MilkingWorld {
         // The zone being played before the rules run: a hit's reward depends on what it asked.
         const zone = { type: S.zone.type, first: S.zone.first, big: S.zone.big }
         const events: GameEvent[] = update(S, this.input.sample(), dt)
-        for (const e of events) this.audio.play(e)
         for (const e of events) if (e.type === 'modeUp') this.titles.show(e.mode)
         this.titles.update(dt)
         if (tutorial) {
@@ -166,13 +161,6 @@ export default class GameWorld extends MilkingWorld {
         // The slide sound whenever the hand is pressed and moves, whatever the zone (Émilien, 2026-12-16):
         // its volume follows the hand's speed, so it fades out when the hand stops or lets go.
         this.audio.slide((S.phase === 'play' || S.phase === 'tutorial') && S.squeezed, S.vel)
-        // His squirt when milk starts coming out (the jet becomes visible).
-        const flowing = S.flow > GAME_CONFIG.milk.flowVisible
-        if (flowing && !this.wasFlowing) this.audio.squirt(this.rewards.squirtPitch(S))
-        this.wasFlowing = flowing
-        // His hold sound while a hold point fills (its progress went up this frame).
-        this.audio.hold(S.zone.held > this.prevHeld)
-        this.prevHeld = S.zone.held
         // The rewards: effects that grow with the combo and the time survived. During a hit-stop
         // the picture freezes (seen = 0) while the rules above keep running.
         const seen = this.rewards.update(S, events, zone, dt, { burst: (n, speed, size) => this.station.burst(n, speed, size), flyers: this.hud.flyers })
@@ -187,21 +175,11 @@ export default class GameWorld extends MilkingWorld {
         for (const [name, group] of Object.entries(GAME_CONFIG)) bind(gui.addFolder('gameplay · ' + name), group as Record<string, number>)
 
         const audio = this.audio, audioGui = gui.addFolder('audio')
-        audioGui.add(audio.metal, 'set', { 'metal pipes': 'pipes', 'latex (test)': 'latex', 'his WAVs (press, hold)': 'wav' }).name('press & slide sounds').onChange((set: AudioSet) => audio.setSet(set))
-        audioGui.add(audio.metal, 'wavSlide', { 'his slide.wav': 'wav', 'metal pipes': 'pipes', latex: 'latex' }).name('his WAVs: slide sound').onChange(() => audio.setSet(audio.metal.set))
-        audioGui.add(audio.metal, 'pressPitch', -12, 12, 0.1).name('press pitch (semitones)')
-        audioGui.add(audio.metal, 'pressPitchRandom', 0, 6, 0.1).name('press pitch random ± (semitones)')
-        audioGui.add(audio.squirtFx, 'kind', { 'his squirt.wav': 'wav', '1 short and dry': 'dry', '2 wet, bubbles': 'wet', '3 low and thick': 'fat', '4 two steps': 'twoStep' }).name('squirt sound').onChange((kind: SquirtChoice) => { audio.setSquirt(kind); audio.squirt() })
-        audioGui.add(audio.mooFx, 'volume', 0, 1, 0.01).name('moo (missed zone) volume')
-        audioGui.add(audio.mooFx, 'mute').name('mute moo')
-        audioGui.add(audio.mooFx, 'pitchRandom', 0, 6, 0.1).name('moo pitch random ± (semitones)')
-        audioGui.add(audio.squirtFx, 'volume', 0, 1, 0.01).name('squirt volume')
-        audioGui.add(audio.squirtFx, 'mute').name('mute squirt')
-        audioGui.add(audio.squirtFx, 'pitchRandom', 0, 6, 0.1).name('squirt pitch random ± (semitones)')
-        audioGui.add(audio.metal, 'holdFade', 0, 0.5, 0.01).name('his WAVs: hold fade out (s)')
-        audioGui.add(audio.metal, 'volume', 0, 1, 0.01).name('press & slide volume')
-        audioGui.add(audio.metal, 'mute').name('mute press & slide')
-        audioGui.add(audio.metal, 'slideSpeedFull', 0.2, 5, 0.05).name('slide: full sound at speed')
+        audioGui.add(audio.latex, 'volume', 0, 1, 0.01).name('latex volume')
+        audioGui.add(audio.latex, 'mute').name('mute latex')
+        audioGui.add(audio.latex, 'pressPitch', -12, 12, 0.1).name('press pitch (semitones)')
+        audioGui.add(audio.latex, 'pressPitchRandom', 0, 6, 0.1).name('press pitch random ± (semitones)')
+        audioGui.add(audio.latex, 'slideSpeedFull', 0.2, 5, 0.05).name('slide: full sound at speed')
 
         this.rewards.addGui(gui)
         bind(gui.addFolder('juicy (looks)'), JUICY)
