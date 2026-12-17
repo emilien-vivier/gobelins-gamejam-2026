@@ -58,9 +58,9 @@ export default class MilkingStation {
         showRing: false, // the milking ring, where the hand holds the teat
         ringTop: -0.46, // design units, in the rig: ring y at position 0 ...
         ringBottom: -0.84, // ... and at position 1 (just above the tip)
-        // Design units the hand (and its squeeze) sits below the aimed point and the ring, so the thumb,
-        // at the top of the fist, rests just above the point instead of the fist's middle (Émilien, 2026-12-17).
-        handDrop: 0.04,
+        // Design units the click point (the ring, the zone icons, where the pointer aims) sits above the
+        // hand's middle, so it meets the thumb at the top of the fist (Émilien, 2026-12-17).
+        pointLift: 0.04,
         pinch: 0.32, // how much the teat narrows under the ring when pressed
         pinchLength: 0.25, // length of the pinch, as a share of the teat run
         ringShrink: 0.12,
@@ -94,7 +94,7 @@ export default class MilkingStation {
     private travel = new THREE.Vector3()
     private quaternion = new THREE.Quaternion()
     private ringY = 0 // the aimed point: where the ring is
-    private handY = 0 // where the hand holds and squeezes the teat: handDrop below the ring
+    private handY = 0 // where the hand holds and squeezes the teat: pointLift below the ring
     private streamAlpha = 0
     private studioBackground = true
     // Read from the loaded models.
@@ -166,9 +166,12 @@ export default class MilkingStation {
     private get bucketShown() { return !this.studioBackground || this.layoutParams.studioBucket }
     /** Rig height of the rigged udder's origin: its underside sits just above the ring's highest point. */
     private riggedBase() { return this.params.ringTop + this.riggedUdder.lift - 0.45 * this.riggedUdder.scale }
+    /** Rig height of the hand's middle at a position of the run (0 top, 1 tip). */
     private ringRigY(pos: number) { return this.params.ringTop + pos * (this.params.ringBottom - this.params.ringTop) }
+    /** Rig height of the click point at a position of the run: the ring and the zones, above the hand. */
+    private pointRigY(pos: number) { return this.ringRigY(pos) + this.params.pointLift }
     /** The teat's tip, in the rig: just under the lowest place the hand goes. */
-    private get tipRigY() { return this.params.ringBottom - this.params.handDrop - 0.06 }
+    private get tipRigY() { return this.params.ringBottom - 0.06 }
     private toWorld(x: number, y: number, z: number) { return this.rig.localToWorld(this.probe.set(x, y, z)).clone() }
 
     /** Whether the cow's own udder should be hidden: it would cover the rigged one. */
@@ -190,7 +193,6 @@ export default class MilkingStation {
         udderRigged.object.position.set(-pivot.x, this.riggedBase(), -pivot.z)
         // From the dome's top to the milked teat's tip.
         const top = this.rigged ? this.riggedBase() + udderRigged.size.y * r.scale : 0
-        // Framing as before the hand drop, so the camera does not move with it.
         this.udderCenter.set(this.rigged ? -pivot.x : 0, (top + this.params.ringBottom - 0.06) / 2, this.rigged ? -pivot.z : 0).multiplyScalar(scale).add(this.rig.position)
         this.teatMiddle.set(this.rig.position.x, this.rig.position.y + this.ringRigY(0.5) * scale, this.rig.position.z)
         this.bucketGroup.visible = this.bucketShown
@@ -224,7 +226,7 @@ export default class MilkingStation {
 
     /** Screen point (px) on the teat's axis at a position of the run (0 top, 1 tip). */
     private onTeat(pos: number): Point {
-        return this.camera.toScreen(this.toWorld(0, this.ringRigY(pos), 0))
+        return this.camera.toScreen(this.toWorld(0, this.pointRigY(pos), 0))
     }
 
     /** The udder's reactions to the game's events; `bounce` scales its kick on a hit (the rewards). */
@@ -249,8 +251,8 @@ export default class MilkingStation {
 
         // Ring and hand.
         const press = S.press
-        this.ringY = this.ringRigY(S.pos)
-        this.handY = this.ringY - p.handDrop
+        this.ringY = this.pointRigY(S.pos)
+        this.handY = this.ringRigY(S.pos)
         // On the rigged udder the ring follows the swaying teat; the target zones never move.
         const tilt = this.rigged ? udder.tilt : 0, ringScale = this.rigged ? this.riggedUdder.ringScale : 1
         this.ringGroup.position.set(-Math.sin(tilt) * this.ringY, this.ringY, 0)
@@ -347,13 +349,13 @@ export default class MilkingStation {
         const a = this.aimPreview, Z = S.zone
         this.toleranceBox.visible = this.aimPlate.visible = a.show
         if (!a.show) return
-        const aim = zoneAim(Z), top = this.ringRigY(aim - Z.half), bottom = this.ringRigY(aim + Z.half)
+        const aim = zoneAim(Z), top = this.pointRigY(aim - Z.half), bottom = this.pointRigY(aim + Z.half)
         const inside = Math.abs(S.pos - aim) < Z.half
         this.toleranceBox.position.set(0, (top + bottom) / 2, 0)
         this.toleranceBox.scale.set(a.width, Math.abs(top - bottom), a.width)
         this.toleranceBox.material.color.set(inside ? '#2ecc71' : '#ff4d4d')
         this.toleranceBox.material.opacity = a.opacity
-        this.aimPlate.position.set(0, this.ringRigY(S.pos), 0)
+        this.aimPlate.position.set(0, this.pointRigY(S.pos), 0)
         this.aimPlate.scale.set(a.width * 1.4, 1, a.width * 1.4)
         this.aimPlate.material.opacity = Math.min(1, a.opacity * 3)
     }
@@ -442,7 +444,7 @@ export default class MilkingStation {
         hand.add(h.grip, 'palmIn', 0, 0.05, 0.001).name('palm follows the squeeze')
         hand.add(p, 'handScale', 0.5, 2, 0.01).name('arm size')
         hand.add(p, 'handTurn', -90, 90, 1).name('turn round the teat °')
-        hand.add(p, 'handDrop', -0.1, 0.15, 0.001).name('hand below the point (thumb on it)').onChange(relayout)
+        hand.add(p, 'pointLift', -0.1, 0.15, 0.001).name('click point above the hand').onChange(relayout)
         const preview = hand.addFolder('aim preview (tolerance box + aimed point)')
         preview.add(this.aimPreview, 'show')
         preview.add(this.aimPreview, 'width', 0.05, 1, 0.01)
