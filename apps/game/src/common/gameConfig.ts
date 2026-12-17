@@ -113,7 +113,7 @@ export const REWARDS_CONFIG = {
     timeWeight: 0.4,
     riseRate: 6, // how fast the shown intensity follows when it goes up (per second) ...
     fallRate: 1.2, // ... and down, after a broken combo: the warmth fades, it does not drop at once
-    // Rising notes: each hit of a combo plays the press one note higher (a major
+    // Rising notes: each hit of a combo plays the press and the squirt one note higher (a major
     // pentatonic scale), back to the bottom when the combo breaks.
     pitchOn: true,
     pitchNotes: 8, // notes before it stays on the top one
@@ -144,7 +144,7 @@ export const REWARDS_CONFIG = {
     scoreBounceMin: 1, // the score's bounce when a +N lands, times its usual one
     scoreBounceMax: 1.8,
     rollTime: 0.3, // s: the score counts up to its new value instead of jumping (0 = jumps)
-    // Milestones: every `milestoneEvery` hits of a combo, a flash, a big burst and a longer freeze. No text.
+    // Milestones: every `milestoneEvery` hits of a combo, a flash, a big burst, a longer freeze and an octave-up squirt. No text.
     milestoneEvery: 10,
     milestoneFlash: 0.45, // opacity of the cream flash
     milestoneBurst: 45,
