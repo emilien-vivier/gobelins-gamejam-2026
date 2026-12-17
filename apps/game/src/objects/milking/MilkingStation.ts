@@ -4,7 +4,7 @@ import PlasticGrain from '@gob/plastic/PlasticGrain'
 import type Piece from '../../classes/Piece'
 import type Camera from '../../utils/Camera'
 import type { CameraFocus } from '../../utils/Camera'
-import { bucketFill, holdTimeOf, zoneAim, type GameEvent, type State } from '../../game/logic'
+import { bucketFill, holdTimeOf, near, zoneAim, type GameEvent, type State } from '../../game/logic'
 import ZoneIcons, { type Point } from '../../ui/ZoneIcons'
 import UdderBounce from '../udder/UdderBounce'
 import MilkedTeat from '../udder/MilkedTeat'
@@ -64,7 +64,8 @@ export default class MilkingStation {
         pinch: 0.32, // how much the teat narrows under the ring when pressed
         pinchLength: 0.25, // length of the pinch, as a share of the teat run
         ringShrink: 0.12,
-        ringHeight: 1, // the milking ring's height, times its modelled one (only how it looks)
+        ringHeight: 2.69, // the milking ring's height, times its modelled one (Émilien, 2026-12-17)
+        ringIsTolerance: true, // the ring's height, hidden or not, widens every zone: the thumb only has to be in it
         flowShown: 0.15, // milk flow above which the jet and drops show
     }
 
@@ -288,6 +289,13 @@ export default class MilkingStation {
         this.updateStream(S, dt, surface)
     }
 
+    /** The ring's half height as a share of the run: the tolerance it adds round every point (State.grace). */
+    public ringGrace() {
+        const p = this.params, scale = this.rigged ? this.riggedUdder.ringScale : 1
+        if (!p.ringIsTolerance) return 0
+        return this.pieces.ring.size.y * scale * p.ringHeight / 2 / (p.ringTop - p.ringBottom)
+    }
+
     /** Radius of the milked teat where the hand is, before the squeeze, in the rig. */
     private teatRadius() {
         const r = this.riggedUdder
@@ -338,7 +346,7 @@ export default class MilkingStation {
             {
                 kind: Z.type, at, radius, to: linked ? this.onTeat(Z.end) : undefined, stage: Z.stage,
                 // No time limit after the first point: the dot stops growing (Émilien).
-                fill: Z.stage === 1 ? 0 : 1 - frac, inside: Math.abs(S.pos - zoneAim(Z)) < Z.half,
+                fill: Z.stage === 1 ? 0 : 1 - frac, inside: near(S, zoneAim(Z), Z.half),
                 first: Z.first, second: Z.second, held: Z.held / holdTimeOf(Z),
             },
             // The next zone would read as a third point next to a slide or a double.
@@ -350,8 +358,8 @@ export default class MilkingStation {
         const a = this.aimPreview, Z = S.zone
         this.toleranceBox.visible = this.aimPlate.visible = a.show
         if (!a.show) return
-        const aim = zoneAim(Z), top = this.pointRigY(aim - Z.half), bottom = this.pointRigY(aim + Z.half)
-        const inside = Math.abs(S.pos - aim) < Z.half
+        const aim = zoneAim(Z), half = Z.half + S.grace, top = this.pointRigY(aim - half), bottom = this.pointRigY(aim + half)
+        const inside = near(S, aim, Z.half)
         this.toleranceBox.position.set(0, (top + bottom) / 2, 0)
         this.toleranceBox.scale.set(a.width, Math.abs(top - bottom), a.width)
         this.toleranceBox.material.color.set(inside ? '#2ecc71' : '#ff4d4d')
@@ -436,6 +444,7 @@ export default class MilkingStation {
         udder.add(r, 'teatEven', 0, 1, 0.01).name('milked teat evenness')
         udder.add(r, 'ringScale', 0.5, 2, 0.01).name('ring size')
         udder.add(p, 'ringHeight', 0.1, 5, 0.01).name('ring height')
+        udder.add(p, 'ringIsTolerance').name('ring height = tolerance (hidden)')
         const bounce = udder.addFolder('bounce')
         const ranges = { stiffness: [20, 400], damping: [0.5, 30], squash: [0, 0.6], sway: [0, 0.4], hitKick: [0, 12], perfectKick: [0, 12], stressKick: [0, 18], flowDrive: [0, 40], flowFreq: [5, 60] } as const
         for (const key of Object.keys(ranges) as (keyof typeof ranges)[]) bounce.add(u, key, ranges[key][0], ranges[key][1], 0.01)
