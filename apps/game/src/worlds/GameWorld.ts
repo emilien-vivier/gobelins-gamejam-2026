@@ -47,7 +47,7 @@ export default class GameWorld extends MilkingWorld {
     // Who is playing, so each tester's games can be analysed apart: ?player=name in the URL, or the
     // debug panel's "game logs" folder; kept in the browser between games.
     private who = { name: new URLSearchParams(location.search).get('player') ?? localStorage.getItem(PLAYER) ?? '' }
-    // Dev pause (Émilien, 2026-12-15): P or the debug panel freezes the whole game where it is.
+    // Dev freeze (Émilien, 2026-12-15): the debug panel freezes the whole game where it is (P was its key until 2026-12-17, now the pause screen's).
     private pause = { on: false }
     private pausedTag = document.getElementById('paused') as HTMLElement
     private controllerBar = document.getElementById('ui') as HTMLElement
@@ -84,7 +84,8 @@ export default class GameWorld extends MilkingWorld {
             // The arrows stand in for joystick 1 on a computer (axis-api emulates it only with a gamepad).
             if (ARROWS[event.key] && this.menu.screen) return this.menu.move(ARROWS[event.key])
             const key = event.key.toLowerCase()
-            if (key === 'p') this.setPaused(!this.pause.on)
+            // P is the pause screen, as A1 (Émilien, 2026-12-17); the debug freeze stays in the panel.
+            if (key === 'p') this.pressPause()
             else if (key === 't' && !this.menu.screen) startTutorial(this.S)
         })
 
@@ -135,6 +136,15 @@ export default class GameWorld extends MilkingWorld {
                 this.newGame()
                 return menu.open('menu')
             case 'LEADERBOARD': return // to do: what it shows is Émilien's call
+        }
+    }
+
+    /** P: opens the pause screen in game, and resumes from it. */
+    private pressPause() {
+        if (this.menu.screen === 'pause') return this.menu.close()
+        if (!this.menu.screen && !this.pause.on) {
+            this.quiet()
+            this.menu.open('pause')
         }
     }
 
@@ -277,7 +287,7 @@ export default class GameWorld extends MilkingWorld {
         logs.add({ download: () => this.downloadLogs() }, 'download').name('Download kept logs (.jsonl)')
         logs.add({ clear: () => localStorage.removeItem(STORE) }, 'clear').name('Clear kept logs')
 
-        gui.add(this.pause, 'on').name('pause (P)').listen().onChange((on: boolean) => this.setPaused(on))
+        gui.add(this.pause, 'on').name('freeze (debug)').listen().onChange((on: boolean) => this.setPaused(on))
 
         const tutorial = gui.addFolder('onboarding'), options = this.tutorialOptions
         tutorial.add(options, 'firstLaunch').name('before the first game').onChange((on: boolean) => localStorage.setItem(TUTORIAL_OFF, on ? '0' : '1'))
