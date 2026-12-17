@@ -161,13 +161,22 @@ export default class SerialLink {
         }
         cabinet.on('controller', (connected: boolean, name: string) => {
             if (connected) start(name)
-            else if (this.state === 'cabinet') this.setOff('Controller unplugged (cabinet). Plug it back in: it reconnects on its own.')
+            else if (this.state === 'cabinet') this.setOff(`Cabinet: controller "${name}" unplugged. Plug it back in: it reconnects on its own.`)
         })
         cabinet.on('line', (line: string) => {
             // A line without a "connected" first (a launcher that missed it) still means it is there.
             if (this.state !== 'cabinet') start(CONTROLLER_CONFIG.cabinetName)
             this.lineCount++
             this.onLine(line)
+        })
+        // Shown in the controller bar (#debug in the URL): what the cabinet is waiting for.
+        const waiting = () => {
+            if (this.state === 'off') this.onStatus(`Cabinet: waiting for the controller "${CONTROLLER_CONFIG.cabinetName}" (the launcher pings every USB board plugged in)`)
+        }
+        cabinet.on('machine', waiting)
+        if (cabinet.machine) waiting()
+        cabinet.on('other', (name: string) => {
+            if (this.state === 'off') this.onStatus(`Cabinet: a board "${name}" is connected, but the game waits for "${CONTROLLER_CONFIG.cabinetName}" (CONTROLLER_CONFIG.cabinetName)`)
         })
         if (cabinet.controller) start(cabinet.controller)
     }

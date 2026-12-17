@@ -17,7 +17,8 @@ import { fieldsToLine } from '../game/serialProtocol'
 // - The Home button: axis-api shows its own "quit?" overlay; the game holds still behind it.
 // - Sleep: the launcher puts the cabinet to sleep after a while without input; the game holds still.
 //
-// Events: 'hold' (on: boolean), 'controller' (connected: boolean, name), 'line' (text line).
+// Events: 'machine' (the page runs on the cabinet), 'hold' (on: boolean), 'controller'
+// (connected: boolean, name), 'line' (text line), 'other' (name of a board that is not ours).
 
 type AxisFields = Record<string, string>
 
@@ -43,6 +44,13 @@ export default class Cabinet extends EventEmitter {
         Axis.addEventListener('sleep', () => this.hold('sleep', true))
         Axis.addEventListener('awake', () => this.hold('sleep', false))
 
+        // Any board the launcher accepts, ours or not: says so, so a wrong name shows on screen.
+        Axis.addEventListener('alternative:connected', (e: { name: string; slot: number }) => {
+            console.info(`[cabinet] controller "${e.name}" connected (slot ${e.slot})`)
+            if (e.name !== CONTROLLER_CONFIG.cabinetName) this.trigger('other', [e.name])
+        })
+        Axis.addEventListener('alternative:disconnected', (e: { name: string }) => console.info(`[cabinet] controller "${e.name}" disconnected`))
+
         // Listeners survive unplug and replug: the controller is found by the name it announces.
         const controller = Axis.getAlternativeController(CONTROLLER_CONFIG.cabinetName)
         controller.addEventListener('connected', () => { this.controller = controller.name; this.trigger('controller', [true, controller.name]) })
@@ -57,6 +65,8 @@ export default class Cabinet extends EventEmitter {
         this.machine = true
         // The system cursor would sit in the middle of the screen: nothing points on the cabinet.
         document.documentElement.classList.add('cabinet')
+        console.info(`[cabinet] on the Axis cabinet, waiting for the controller "${CONTROLLER_CONFIG.cabinetName}"`)
+        this.trigger('machine')
     }
 
     private hold(reason: keyof Cabinet['holds'], on: boolean) {
