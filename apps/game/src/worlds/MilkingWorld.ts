@@ -60,7 +60,7 @@ export default class MilkingWorld extends World {
         const fence = piece('PR_Fence_A'), house = piece('EN_House_A')
         this.pieces = [udder, udderRigged, teat, ring, bucket, hand, fence, house]
 
-        this.station = new MilkingStation({ udder, udderRigged, teat, ring, bucket, hand }, experience.camera, experience.canvas)
+        this.station = new MilkingStation({ udder, udderRigged, teat, ring, bucket, hand }, experience.camera, experience.canvas, experience.renderer.instance)
         scene.add(this.station.rig, this.station.bucketGroup)
         this.scenery = new Scenery(fence, house)
         scene.add(this.scenery.group)
