@@ -12,12 +12,21 @@ import { DROP_COLOR, DROP_GRAVITY, dropGeometry, type MilkDrops } from './MilkDr
  * the live drops, a slot is always dead when it is reused (`MilkDropsCpu` skips drops when full;
  * this one recycles the oldest instead). Works on WebGPU and on the WebGL 2 fallback (three.js
  * runs the compute shader with transform feedback there).
+ *
+ * Only the slots used since the drops last all fell are drawn (performance audit, 2026-12-17):
+ * `object.count` follows the highest slot used, and once nothing has been spawned for longer than a
+ * drop can live, every drop is gone, so the ring restarts at slot 0 and nothing is drawn. Before,
+ * all the slots (1024 x 80 triangles) were drawn every frame, even with no milk.
  */
+// Longer than any drop lives (the highest bursts fall back below the surface in about 2 s).
+const DROP_MAX_LIFE = 4 // seconds
 export class MilkDropsGpu implements MilkDrops {
     public readonly object: THREE.InstancedMesh
     private capacity: number
     private renderer: THREE.WebGPURenderer
     private cursor = 0
+    private used = 0 // slots drawn: the highest used since the ring last restarted
+    private idle = 0 // seconds since the last spawn
     private queue: { tip: THREE.Vector3; count: number; jet: boolean; speed: number; size: number }[] = []
     // Per-spawn values (set before each spawn dispatch).
     private start = uniform(0, 'uint')
@@ -84,6 +93,7 @@ export class MilkDropsGpu implements MilkDrops {
         material.positionNode = positionLocal.mul(motion.z.mul(drop.w)).add(vec3(drop.x, drop.y, drop.z))
         this.object = new THREE.InstancedMesh(dropGeometry(), material, capacity)
         this.object.frustumCulled = false // the drops are anywhere: the bounds are the rest sphere's
+        this.object.count = 0
     }
 
     public jet(tip: THREE.Vector3) {
@@ -95,6 +105,13 @@ export class MilkDropsGpu implements MilkDrops {
     }
 
     public update(dt: number, surface: number) {
+        this.idle = this.queue.length > 0 ? 0 : this.idle + dt
+        if (this.idle > DROP_MAX_LIFE && this.used > 0) {
+            // Every drop has fallen: restart the ring and draw nothing until the next spawn.
+            this.cursor = 0
+            this.used = 0
+            this.object.count = 0
+        }
         // The spawns since the last frame, in order (each one is a dispatch: a few a frame at most).
         for (const s of this.queue) {
             this.start.value = this.cursor
@@ -105,8 +122,10 @@ export class MilkDropsGpu implements MilkDrops {
             this.speed.value = s.speed
             this.size.value = s.size
             this.renderer.compute(this.spawnNode)
+            this.used = Math.min(this.capacity, Math.max(this.used, this.cursor + s.count))
             this.cursor = (this.cursor + s.count) % this.capacity
         }
+        if (this.used > 0) this.object.count = this.used
         this.queue.length = 0
         this.dt.value = dt
         this.surface.value = surface
