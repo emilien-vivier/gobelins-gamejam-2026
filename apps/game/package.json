@@ -19,7 +19,7 @@
   "dependencies": {
     "@gob/plastic": "workspace:*",
     "@gob/post": "workspace:*",
-    "axis-api": "github:gobelins-axis/axis-api#1b7e533292bd27743a05c879514a43152e630b21",
+    "axis-api": "git+https://github.com/gobelins-axis/axis-api.git#1b7e533292bd27743a05c879514a43152e630b21",
     "lil-gui": "catalog:",
     "three": "catalog:"
   }
