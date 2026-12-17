@@ -58,7 +58,7 @@ export default class MilkingStation {
         showRing: false, // the milking ring, where the hand holds the teat
         ringTop: -0.46, // design units, in the rig: ring y at position 0 ...
         ringBottom: -0.84, // ... and at position 1 (just above the tip)
-        // Design units the hand (with the ring and the squeeze) sits below the aimed point, so the thumb,
+        // Design units the hand (and its squeeze) sits below the aimed point and the ring, so the thumb,
         // at the top of the fist, rests just above the point instead of the fist's middle (Émilien, 2026-12-17).
         handDrop: 0.04,
         pinch: 0.32, // how much the teat narrows under the ring when pressed
@@ -93,7 +93,8 @@ export default class MilkingStation {
     private probe = new THREE.Vector3()
     private travel = new THREE.Vector3()
     private quaternion = new THREE.Quaternion()
-    private ringY = 0
+    private ringY = 0 // the aimed point: where the ring is
+    private handY = 0 // where the hand holds and squeezes the teat: handDrop below the ring
     private streamAlpha = 0
     private studioBackground = true
     // Read from the loaded models.
@@ -248,7 +249,8 @@ export default class MilkingStation {
 
         // Ring and hand.
         const press = S.press
-        this.ringY = this.ringRigY(S.pos) - p.handDrop
+        this.ringY = this.ringRigY(S.pos)
+        this.handY = this.ringY - p.handDrop
         // On the rigged udder the ring follows the swaying teat; the target zones never move.
         const tilt = this.rigged ? udder.tilt : 0, ringScale = this.rigged ? this.riggedUdder.ringScale : 1
         this.ringGroup.position.set(-Math.sin(tilt) * this.ringY, this.ringY, 0)
@@ -261,7 +263,7 @@ export default class MilkingStation {
         group.position.set(0, this.ringRigY(0.5), 0)
         group.rotation.y = THREE.MathUtils.degToRad(p.handTurn)
         group.scale.setScalar(p.handScale)
-        this.travel.copy(this.ringGroup.position).sub(group.position).divideScalar(p.handScale).applyQuaternion(this.quaternion.copy(group.quaternion).invert())
+        this.travel.set(-Math.sin(tilt) * this.handY, this.handY, 0).sub(group.position).divideScalar(p.handScale).applyQuaternion(this.quaternion.copy(group.quaternion).invert())
         this.hand.update(this.travel, this.teatRadius() / p.handScale, press)
 
         if (this.rigged) this.shapeMilkedTeat(press)
@@ -288,14 +290,14 @@ export default class MilkingStation {
         const r = this.riggedUdder
         if (!this.rigged) return 0.055 // PR_Teat_A, about the same all along
         const top = this.riggedBase() + this.milked.pivot.y * r.scale, bottom = this.tipRigY
-        return this.milked.radiusAt((top - this.ringY / this.udder.scaleY) / r.scale, (top - bottom) / r.scale - this.milked.length, r.teatWidth, r.teatEven) * r.scale * this.udder.scaleXZ
+        return this.milked.radiusAt((top - this.handY / this.udder.scaleY) / r.scale, (top - bottom) / r.scale - this.milked.length, r.teatWidth, r.teatEven) * r.scale * this.udder.scaleXZ
     }
 
     private shapeMilkedTeat(press: number) {
         const r = this.riggedUdder, p = this.params, squash = this.udder.scaleY, sigma = p.pinchLength * (p.ringTop - p.ringBottom)
         const top = this.riggedBase() + this.milked.pivot.y * r.scale, bottom = this.tipRigY
         // The whole udder squashes about the belly, so the ring's height is undone by that squash.
-        this.milked.shape((top - bottom) / r.scale - this.milked.length, r.teatWidth, r.teatEven, (top - this.ringY / squash) / r.scale, p.pinch * press, sigma / r.scale)
+        this.milked.shape((top - bottom) / r.scale - this.milked.length, r.teatWidth, r.teatEven, (top - this.handY / squash) / r.scale, p.pinch * press, sigma / r.scale)
         const y = bottom * squash
         this.tip.set(-Math.sin(this.udder.tilt) * y, Math.cos(this.udder.tilt) * y, 0)
     }
@@ -306,7 +308,7 @@ export default class MilkingStation {
         const groupY = this.teatGroup.position.y
         for (let i = 0; i < position.count; i++) {
             const x = this.teatBase[i * 3], y = this.teatBase[i * 3 + 1], z = this.teatBase[i * 3 + 2]
-            const d = (groupY + y - this.ringY) / sigma
+            const d = (groupY + y - this.handY) / sigma
             const k = 1 - p.pinch * press * Math.exp(-d * d)
             position.setXYZ(i, x * k, y, z * k)
         }
