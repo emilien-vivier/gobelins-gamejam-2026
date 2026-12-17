@@ -1,23 +1,32 @@
 import { BADGES } from './juicy'
+import { springPop } from '../game/rewards'
 
 // The INFATIGABLE streak's multiplier (Émilien, 2026-12-17): his purple badge (public/rewards/
-// MultiplicateurBG.svg, unchanged) with "x 1.5" in cream on top. It stays on screen as long as the
-// streak lasts: it springs in when the streak starts, bounces each time the multiplier grows, and
-// shrinks away when the streak ends (another tier, a miss or a failure). It sits under the score, top
-// left, so it never covers the tier badges that pop by the zone (Claude's choice, to confirm).
+// MultiplicateurBG.svg, unchanged) with "x 1.5" in cream on top. It pops like the tier badges (same
+// spring and swing, Émilien preferred it) beside the tier badge of the hit that starts the streak,
+// and stays there as long as the streak lasts (Émilien): it bounces each time the multiplier grows,
+// and shrinks away when the streak ends (another tier, a miss or a failure).
 
 const ART = { src: '/rewards/MultiplicateurBG.svg', w: 206, h: 166, cx: 0.47, cy: 0.5 }
 
 /** "1.3" for 1.3, "2.0" for 2: one decimal, as in his "x 1.5". */
 export const streakText = (multiplier: number) => multiplier.toFixed(1)
 
+/** Where the tier badge of the last hit popped: the streak's badge appears beside the one that starts it. */
+export interface Anchor { x: number; y: number; w: number; h: number }
+
 export default class StreakBadge {
     private el: HTMLElement
     private value: HTMLElement
     private shown = 1 // the multiplier on the badge (1 = none)
-    private scale = 0 // a spring towards 1 while the streak lasts, 0 once it ended
-    private vel = 0
+    private t = 0 // s since it started popping (negative: still waiting for its delay)
+    private x = 0
+    private y = 0
     private tilt = 0
+    private spin = 1
+    private out = 1 // 0 while the streak lasts, then 0 to 1 as it shrinks away
+    private bump = 0 // the bounce when it grows: a small spring on top of the pop
+    private bumpVel = 0
 
     constructor(layer: HTMLElement) {
         this.el = document.createElement('div')
@@ -32,29 +41,42 @@ export default class StreakBadge {
     /** Back to no streak, at once (a new game). */
     reset() {
         this.shown = 1
-        this.scale = this.vel = 0
+        this.out = 1
+        this.bump = this.bumpVel = 0
         this.el.style.transform = 'scale(0)'
     }
 
-    /** Each frame: the streak's multiplier now (1 = no streak). */
-    update(dt: number, multiplier: number) {
-        const B = BADGES, h = Math.min(dt, 1 / 30)
+    /** Each frame: the streak's multiplier now (1 = no streak); `anchor`: the last tier badge, where a new streak's badge appears. */
+    update(dt: number, multiplier: number, anchor: Anchor | null) {
+        const B = BADGES
         if (multiplier > 1 && multiplier !== this.shown) {
-            if (this.shown <= 1) {
-                // A new streak: a fresh tilt (±5°, Émilien) and a pop from nothing.
+            if (this.shown <= 1 || this.out > 0) {
+                // A new streak: pops beside the tier badge that started it, with a fresh tilt (±5°, Émilien).
+                const a = anchor ?? { x: B.streakX, y: B.streakY, w: 0, h: 0 }
+                this.x = a.x + a.w * B.streakOffsetX
+                this.y = a.y + a.h * B.streakOffsetY
                 this.tilt = (Math.random() * 2 - 1) * B.tilt
-                this.scale = 0
-                this.vel = 0
-            } else if (multiplier > this.shown) this.vel += B.streakBump // it grew: a small bounce
+                this.spin = Math.random() < 0.5 ? 1 : -1
+                this.t = -B.streakDelay
+                this.out = 0
+                this.bump = this.bumpVel = 0
+            } else if (multiplier > this.shown) this.bumpVel += B.streakBump // it grew: a small bounce
             this.value.textContent = streakText(multiplier)
         }
         this.shown = multiplier
-        // The same spring as the tier badges' pop (stiffness popFreq², damping 2 x popDamp).
-        const target = multiplier > 1 ? 1 : 0
-        this.vel += (B.popFreq * B.popFreq * (target - this.scale) - 2 * B.popDamp * this.vel) * h
-        this.scale += this.vel * h
-        if (target === 0 && this.scale < 0.02) this.scale = this.vel = 0
-        const s = Math.max(0, this.scale) * B.size * B.streakSize
-        this.el.style.transform = `translate(${B.streakX}px, ${B.streakY}px) translate(-50%, -50%) rotate(${this.tilt}deg) scale(${s})`
+        if (multiplier <= 1 && this.out < 1) this.out = Math.min(1, this.out + dt / Math.max(0.01, B.outTime))
+        if (this.out >= 1) {
+            this.el.style.transform = 'scale(0)'
+            return
+        }
+        this.t += dt
+        const h = Math.min(dt, 1 / 30)
+        this.bumpVel += (-B.popFreq * B.popFreq * this.bump - 2 * B.popDamp * this.bumpVel) * h
+        this.bump += this.bumpVel * h
+        const t = Math.max(0, this.t)
+        // The tier badges' pop: a spring with overshoot and a swing around its tilt; then it stays.
+        const s = springPop(t, B.popFreq, B.popDamp) * (1 + this.bump) * (1 - this.out ** 3) * B.size * B.streakSize
+        const rot = this.tilt + B.wobble * this.spin * Math.exp(-B.popDamp * t) * Math.sin(B.popFreq * t)
+        this.el.style.transform = `translate(${this.x}px, ${this.y}px) translate(-50%, -50%) rotate(${rot}deg) scale(${Math.max(0, s)})`
     }
 }

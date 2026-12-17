@@ -53,10 +53,13 @@ export const BADGES = {
     dropFlyTime: 0.45, // s a drop takes to dive into the score (ease-in: slow, then faster and faster)
     dropStagger: 0.07, // s between two drops leaving
     dropEndScale: 0.35, // a drop's size when it reaches the score
-    // The INFATIGABLE streak's multiplier: his purple badge, which stays while the streak lasts
-    // (Émilien), under the score so it never covers the tier badges (Claude's place, to confirm).
+    // The INFATIGABLE streak's multiplier: his purple badge. It pops beside the tier badge of the hit
+    // that starts the streak and stays there while the streak lasts (Émilien).
     streakSize: 1, // times the badge size
-    streakX: 150, // px from the left of the window: its centre ...
-    streakY: 235, // ... and from the top (the score is above it)
+    streakDelay: 0.08, // s after the tier badge: a one-two pop
+    streakOffsetX: -0.55, // its centre from that tier badge's: times its width (negative: further left) ...
+    streakOffsetY: -0.6, // ... and its height (up)
+    streakX: 150, // px: where it appears if no tier badge was seen (badges off) ...
+    streakY: 235,
     streakBump: 9, // how hard it bounces when the multiplier grows
 }

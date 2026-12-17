@@ -2,7 +2,7 @@ import { BADGES, JUICY } from './juicy'
 import { rollScore } from '../game/rewards'
 import type { Tier } from '../game/logic'
 import TierBadge from './TierBadge'
-import StreakBadge from './StreakBadge'
+import StreakBadge, { type Anchor } from './StreakBadge'
 
 /** The score on its milk splash (his SVG, top gradient of each shape; the digits are live text). */
 export function scoreSvg(text: string): string {
@@ -61,6 +61,7 @@ export default class PointsFlyers {
     public boost = { scale: 1, bounce: 1, rollTime: 0 }
 
     private streak: StreakBadge
+    private anchor: Anchor | null = null // the last tier badge: a new streak's badge pops beside it
 
     constructor(layer: HTMLElement, score: HTMLElement) {
         this.layer = layer
@@ -71,7 +72,11 @@ export default class PointsFlyers {
     /** Points scored at (x, y) on screen, at this speed tier (none: the +N alone). */
     add(points: number, x: number, y: number, tier?: Tier) {
         const badge = !!tier && BADGES.on
-        if (badge) this.badges.push(new TierBadge(this.layer, TierBadge.forTier(tier, points, this.boost.scale), x + BADGES.sideOffset, y))
+        if (badge) {
+            const b = new TierBadge(this.layer, TierBadge.forTier(tier, points, this.boost.scale), x + BADGES.sideOffset, y)
+            this.badges.push(b)
+            this.anchor = { x: b.x, y: b.y, w: b.size.w, h: b.size.h }
+        }
         if (badge && !BADGES.showPoints) return
         const el = document.createElement('div')
         el.className = 'flyer'
@@ -93,7 +98,7 @@ export default class PointsFlyers {
 
     /** `total`: the game's score; the score shown leaves out what is still flying. `streak`: the INFATIGABLE streak's multiplier now (1 = none). */
     update(dt: number, total: number, streak = 1) {
-        this.streak.update(dt, BADGES.on ? streak : 1)
+        this.streak.update(dt, BADGES.on ? streak : 1, this.anchor)
         const r = this.score.getBoundingClientRect()
         const tx = r.left + r.width * 0.62, ty = r.top + r.height * 0.45 // the score's digits on the splash
         let flying = 0
