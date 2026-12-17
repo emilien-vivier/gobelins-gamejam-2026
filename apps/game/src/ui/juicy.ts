@@ -17,3 +17,38 @@ export const JUICY = {
     stressPulse: 14, // the frame's blur radius moves by this much ...
     stressPulseHz: 1.1, // ... this often (faster as stress grows)
 }
+
+/**
+ * His speed tier badges (Émilien, 2026-12-17): "TIMIDE", "ÇA CHAUFFE", "INFATIGABLE" on a cream milk
+ * blob with milk drops around it. The badge pops in with a spring (overshoot, bouncy), stays a moment,
+ * then shrinks away while its drops dive into the score, accelerating (ease-in); each drop carries a
+ * share of the points, the score counts them as they land. The badge replaces the +N (Claude's
+ * choice, to confirm; `showPoints` brings the +N back next to it). All Claude's values, to confirm.
+ */
+export const BADGES = {
+    on: true, // off: the +N alone, as before the tiers
+    showPoints: false, // also show the +N (looks only: the drops still carry the points)
+    sideOffset: 150, // px: the badge's centre, to the side of the zone
+    size: 1, // size of every badge ...
+    sizeTimide: 0.85, // ... times this for each tier: the faster, the bigger
+    sizeChauffe: 1,
+    sizeInfatigable: 1.15,
+    popFreq: 17, // the pop-in spring: how fast it swings (rad/s) ...
+    popDamp: 6.5, // ... and how fast it settles (higher = less bounce; 6.5 overshoots about 30%)
+    tilt: 5, // degrees: each badge keeps a random tilt between -this and +this (Émilien: ±5°, life in the spawns)
+    wobble: 7, // degrees the badge swings on its pop, around its tilt
+    holdTime: 0.35, // s the badge stays once popped, before its drops leave
+    outTime: 0.2, // s the badge takes to shrink away
+    dropsTimide: 2, // milk drops around each badge
+    dropsChauffe: 3,
+    dropsInfatigable: 5,
+    dropFlyTime: 0.45, // s a drop takes to dive into the score (ease-in: slow, then faster and faster)
+    dropStagger: 0.07, // s between two drops leaving
+    dropEndScale: 0.35, // a drop's size when it reaches the score
+    // The INFATIGABLE streak's multiplier ("x 1.3" ...: his mock-up), beside the tier's badge.
+    streakSize: 0.9, // times the badge size
+    streakDelay: 0.08, // s after the tier's badge: a one-two pop
+    streakOffsetX: 0.62, // its centre from the tier badge's: times the tier badge's width ...
+    streakOffsetY: -0.55, // ... and height (up)
+    streakDrops: 3, // looks only: its drops carry no points
+}

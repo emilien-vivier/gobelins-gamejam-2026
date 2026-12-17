@@ -44,7 +44,7 @@ export default class Hud {
         for (const ev of events) {
             if (ev.type === 'zoneHit' && ev.points > 0) {
                 const p = station.pointScreen(ev.at)
-                this.flyers.add(ev.points, p.x, p.y)
+                this.flyers.add(ev.points, p.x, p.y, ev.tier, ev.streak)
             }
         }
         this.flyers.update(dt, S.score)

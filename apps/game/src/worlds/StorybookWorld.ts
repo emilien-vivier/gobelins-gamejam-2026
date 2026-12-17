@@ -2,7 +2,7 @@ import type GUI from 'lil-gui'
 import type Experience from '../Experience'
 import MilkingWorld from './MilkingWorld'
 import { GAME_CONFIG } from '../common/gameConfig'
-import { createState, practiceZone, update, type GameEvent, type PointKind, type State, type ZoneType } from '../game/logic'
+import { createState, practiceZone, TIER_LABEL, update, type GameEvent, type PointKind, type State, type ZoneType } from '../game/logic'
 import GameAudio from '../audio/GameAudio'
 import { zoneLabel } from '../ui/Hud'
 
@@ -130,8 +130,12 @@ export default class StorybookWorld extends MilkingWorld {
         time.add(Z, 'durPerDistance', 0, 4, 0.05).name('per distance (s)').onChange(changed)
         const reward = gui.addFolder('milk').open()
         reward.add(Z, 'okMilk', 0, 3, 0.05).name('base')
-        reward.add(Z, 'perfectBonus', 0, 3, 0.05).name('speed bonus (max)')
-        reward.add(Z, 'perfectFrac', 0, 1, 0.01).name('perfect: time left')
+        const tiers = GAME_CONFIG.tiers
+        reward.add(tiers, 'chauffeAt', 0, 1, 0.01).name('ÇA CHAUFFE from time left')
+        reward.add(tiers, 'infatigableAt', 0, 1, 0.01).name('INFATIGABLE from time left')
+        reward.add(tiers, 'timideBonus', 0, 3, 0.05).name('TIMIDE bonus')
+        reward.add(tiers, 'chauffeBonus', 0, 3, 0.05).name('ÇA CHAUFFE bonus')
+        reward.add(tiers, 'infatigableBonus', 0, 3, 0.05).name('INFATIGABLE bonus')
         if (type === 'slide') reward.add(T, 'slideReward', 0, 5, 0.1).name('slide (x)')
         if (type === 'double') reward.add(T, 'doubleReward', 0, 5, 0.1).name('double (x)')
         const press = gui.addFolder('pressure (all zones)').open()
@@ -161,7 +165,7 @@ export default class StorybookWorld extends MilkingWorld {
     private explain(events: GameEvent[], pressedNow: boolean, pressedBefore: boolean) {
         const S = this.S, Z = S.zone, took = `${this.spent.toFixed(2)} s`
         for (const e of events) {
-            if (e.type === 'zoneHit') this.verdict(e.perfect ? 'Validated: perfect' : 'Validated', `${took}, milk +${S.milk.toFixed(2)}`, 'good')
+            if (e.type === 'zoneHit') this.verdict(`Validated: ${TIER_LABEL[e.tier]}`, `${took}, milk +${S.milk.toFixed(2)}`, 'good')
             else if (e.type === 'zoneDirty') {
                 const type = typeOf(this.story) === 'double' ? 'double' : 'slide', d = STORIES[this.story] as StoryDef
                 const half = GAME_CONFIG.zone.halfBase * (type === 'slide' ? GAME_CONFIG.zoneTypes.slideEndTolerance : 1), end = this.place[type].end

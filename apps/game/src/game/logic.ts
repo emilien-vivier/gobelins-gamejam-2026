@@ -22,10 +22,42 @@ export type ZoneType = 'click' | 'slide' | 'double'
  */
 export type PointKind = 'click' | 'hold'
 
+/** How fast a zone was validated (Émilien, 2026-12-17): TIMIDE (slowest), ÇA CHAUFFE, INFATIGABLE (fastest). */
+export type Tier = 'timide' | 'chauffe' | 'infatigable'
+
+/** The words on his badges. */
+export const TIER_LABEL: Record<Tier, string> = { timide: 'TIMIDE', chauffe: 'ÇA CHAUFFE', infatigable: 'INFATIGABLE' }
+
+/** The speed tier of a zone validated with `left` of its `duration` seconds still to go. Pure, for tests. */
+export function speedTier(left: number, duration: number): Tier {
+    const T = GAME_CONFIG.tiers, frac = duration > 0 ? Math.max(0, left / duration) : 1
+    return frac >= T.infatigableAt ? 'infatigable' : frac >= T.chauffeAt ? 'chauffe' : 'timide'
+}
+
+/** The milk a tier adds to a validated zone's base (GAME_CONFIG.tiers). */
+export function tierBonus(tier: Tier): number {
+    const T = GAME_CONFIG.tiers
+    return tier === 'infatigable' ? T.infatigableBonus : tier === 'chauffe' ? T.chauffeBonus : T.timideBonus
+}
+
+/**
+ * The INFATIGABLE streak's multiplier after `streak` INFATIGABLE in a row (Émilien, 2026-12-17): 1
+ * before GAME_CONFIG.tiers.streakFrom, then streakStart, plus streakStep every streakEvery more, up to streakMax.
+ * Rounded to a tenth of a step so 1.3 + 0.1 shows 1.4, not 1.4000000000000001. Pure, for tests.
+ */
+export function streakMultiplier(streak: number): number {
+    const T = GAME_CONFIG.tiers
+    if (streak < T.streakFrom) return 1
+    const steps = Math.floor((streak - T.streakFrom) / Math.max(1, T.streakEvery))
+    return Math.min(T.streakMax, Math.round((T.streakStart + T.streakStep * steps) * 100) / 100)
+}
+
 export type GameEvent =
     | { type: 'start' }
     | { type: 'zoneStep' } // a slide has started, or the first half of a double is validated
-    | { type: 'zoneHit'; perfect: boolean; combo: number; points: number; at: number } // points scored, at this teat height
+    // points scored, at this teat height; perfect = the INFATIGABLE tier (kept for the effects that weigh it)
+    // streak: the INFATIGABLE streak's multiplier on these points (1 = none, no badge)
+    | { type: 'zoneHit'; perfect: boolean; tier: Tier; streak: number; combo: number; points: number; at: number }
     | { type: 'zoneDirty'; lostCombo: boolean }
     | { type: 'zoneMiss'; lostCombo: boolean }
     | { type: 'stressUp'; stress: number }
@@ -74,6 +106,7 @@ export interface State {
     flow: number
     jet: number // seconds of milk jet left after a validated zone
     combo: number
+    streak: number // INFATIGABLE in a row; anything else (another tier, a miss, a failure) sets it back to 0
     squeezed: boolean // pressed or not, with a margin so a noisy sensor cannot flicker
     floats: Float[]
     zone: Zone
@@ -96,7 +129,7 @@ const rnd = (rng: Rng, a: number, b: number) => a + rng() * (b - a)
 export function createState(): State {
     return {
         phase: 'idle', t: 0, level: 0, diff: 0, mode: 0, elapsed: 0, score: 0, best: 0, bestTime: 0,
-        milk: 0, stress: 0, shake: 0, flow: 0, jet: 0, combo: 0,
+        milk: 0, stress: 0, shake: 0, flow: 0, jet: 0, combo: 0, streak: 0,
         squeezed: false, floats: [], tutorial: 0,
         zone: { type: 'click', center: 0.7, end: 0.7, stage: 0, prev: 0, next: { type: 'click', center: 0.3, end: 0.3 }, half: 0.1, duration: 1.2, left: 1.2, held: 0, first: 'click', second: 'click' },
         pos: 0, press: 0, vel: 0,
@@ -235,11 +268,28 @@ function advanceZone(S: State, rng: Rng) {
 
 /** One given zone on its own, with fresh milk, combo and timer: for the storybook page. */
 export function practiceZone(S: State, spec: ZoneSpec) {
-    Object.assign(S, { phase: 'play', milk: 0, combo: 0, stress: 0, jet: 0, level: 0, diff: 0, mode: 0 })
+    Object.assign(S, { phase: 'play', milk: 0, combo: 0, streak: 0, stress: 0, jet: 0, level: 0, diff: 0, mode: 0 })
     S.zone.prev = 0
     S.zone.big = false
     Object.assign(S.zone, plainPoints, spec)
     setZone(S, 0)
+}
+
+/**
+ * A validated zone pays (Émilien, 2026-12-17): its speed tier's milk (the faster, the more), times
+ * `times` (the combo and the move's reward), times the INFATIGABLE streak's multiplier. The points
+ * pop as the tier's badge, whose milk drops dive into the score (the HUD).
+ */
+function scoreHit(S: State, times: number, ev: GameEvent[]) {
+    const Z = S.zone, tier = speedTier(Z.left, Z.duration)
+    S.streak = tier === 'infatigable' ? S.streak + 1 : 0
+    const streak = streakMultiplier(S.streak)
+    S.milk += (GAME_CONFIG.zone.okMilk + tierBonus(tier)) * times * streak
+    S.combo++
+    const score = Math.round(S.milk * GAME_CONFIG.endless.pointsPerMilk)
+    ev.push({ type: 'zoneHit', perfect: tier === 'infatigable', tier, streak, combo: S.combo, points: score - S.score, at: zoneAim(Z) })
+    S.score = score
+    S.jet = GAME_CONFIG.milk.jetTime
 }
 
 /** First point done: the second one is now the target. */
@@ -297,7 +347,7 @@ export const TUTORIAL: { name: string; spec: ZoneSpec }[] = [
 ]
 
 export function startTutorial(S: State) {
-    Object.assign(S, { phase: 'tutorial', tutorial: 0, milk: 0, combo: 0, stress: 0, jet: 0, level: 0, diff: 0, mode: 0, elapsed: 0, score: 0 })
+    Object.assign(S, { phase: 'tutorial', tutorial: 0, milk: 0, combo: 0, streak: 0, stress: 0, jet: 0, level: 0, diff: 0, mode: 0, elapsed: 0, score: 0 })
     S.zone.big = false
     S.floats.length = 0
     tutorialZone(S)
@@ -314,7 +364,7 @@ export function resetGame(S: State, rng: Rng = Math.random): GameEvent[] {
     const ev: GameEvent[] = []
     Object.assign(S, {
         level: 0, diff: 0, mode: 0, elapsed: 0, score: 0, stress: 0, milk: 0, flow: 0, jet: 0,
-        phase: 'intro', t: 0, combo: 0,
+        phase: 'intro', t: 0, combo: 0, streak: 0,
     })
     S.zone.big = false
     S.floats.length = 0
@@ -351,7 +401,7 @@ function stressCow(S: State, ev: GameEvent[]) {
 /** Advances the game by `dt` seconds and returns what happened (for sound and effects). */
 export function update(S: State, c: Controls, dt: number, rng: Rng = Math.random): GameEvent[] {
     const ev: GameEvent[] = []
-    const I = GAME_CONFIG.input, M = GAME_CONFIG.milk, Z = GAME_CONFIG.zone
+    const I = GAME_CONFIG.input, M = GAME_CONFIG.milk
     const prev = S.pos
     S.pos += (c.pos - S.pos) * Math.min(1, dt * I.posRate)
     const rate = c.serial ? I.pressRateSerial : c.press > 0 ? I.pressRateDown : I.pressRateUp
@@ -385,7 +435,7 @@ export function update(S: State, c: Controls, dt: number, rng: Rng = Math.random
             addFloat(S, 'TRY AGAIN', false)
             tutorialZone(S)
         } else if (result === 'done') {
-            ev.push({ type: 'zoneHit', perfect: false, combo: 0, points: 0, at: zoneAim(S.zone) })
+            ev.push({ type: 'zoneHit', perfect: false, tier: 'timide', streak: 1, combo: 0, points: 0, at: zoneAim(S.zone) })
             addFloat(S, 'WELL DONE', true)
             S.jet = M.jetTime
             if (++S.tutorial >= TUTORIAL.length) ev.push({ type: 'tutorialDone' })
@@ -417,13 +467,12 @@ export function update(S: State, c: Controls, dt: number, rng: Rng = Math.random
             // The big hold that ends a mode: done, it pays like a bigger zone; missed, it costs no stress
             // and keeps the combo (Claude's choice, to confirm). Either way the next mode's title comes.
             if (result === 'done') {
-                S.milk += (Z.okMilk + Z.perfectBonus) * mult * GAME_CONFIG.modes.bigReward
-                S.combo++
-                const score = Math.round(S.milk * GAME_CONFIG.endless.pointsPerMilk)
-                ev.push({ type: 'zoneHit', perfect: true, combo: S.combo, points: score - S.score, at: zoneAim(Zo) })
-                S.score = score
-                S.jet = M.jetTime
-            } else ev.push({ type: 'zoneMiss', lostCombo: false })
+                // Its tier too comes from how fast its hold was started (was always the full bonus before the tiers).
+                scoreHit(S, mult * GAME_CONFIG.modes.bigReward, ev)
+            } else {
+                ev.push({ type: 'zoneMiss', lostCombo: false })
+                S.streak = 0 // a miss ends the INFATIGABLE streak, even here (Claude's choice, to confirm)
+            }
             S.mode = Math.min(3, S.mode + 1)
             ev.push({ type: 'modeUp', mode: S.mode })
             S.phase = 'title'
@@ -431,25 +480,19 @@ export function update(S: State, c: Controls, dt: number, rng: Rng = Math.random
         } else if (result === 'failed') {
             ev.push({ type: 'zoneDirty', lostCombo: S.combo > 0 })
             S.combo = 0
+            S.streak = 0
             addFloat(S, pointKind(Zo) === 'hold' ? 'HOLD UNTIL FULL' : 'LET GO AT THE END', false)
             advanceZone(S, rng)
             stressCow(S, ev)
         } else if (result === 'done') {
             const reward = Zo.type === 'slide' ? GAME_CONFIG.zoneTypes.slideReward : Zo.type === 'double' ? GAME_CONFIG.zoneTypes.doubleReward : 1
-            const frac = Math.max(0, Zo.left / Zo.duration)
-            S.milk += (Z.okMilk + Z.perfectBonus * frac) * mult * reward
-            S.combo++
+            scoreHit(S, mult * reward, ev)
             S.shake = Math.max(S.shake, 0.25)
-            const perfect = frac > Z.perfectFrac
-            // The points it scores fly from the zone to the score (the HUD's juicy +N).
-            const score = Math.round(S.milk * GAME_CONFIG.endless.pointsPerMilk)
-            ev.push({ type: 'zoneHit', perfect, combo: S.combo, points: score - S.score, at: zoneAim(Zo) })
-            S.score = score
-            S.jet = M.jetTime
             advanceZone(S, rng)
         } else if (Zo.left <= 0) {
             ev.push({ type: 'zoneMiss', lostCombo: S.combo > 0 })
             S.combo = 0
+            S.streak = 0
             addFloat(S, 'MISSED', false)
             advanceZone(S, rng)
             stressCow(S, ev)

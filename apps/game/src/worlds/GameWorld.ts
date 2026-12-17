@@ -7,7 +7,7 @@ import GameLog, { type GameRecord } from '../game/GameLog'
 import GameAudio, { type AudioSet, type SquirtChoice } from '../audio/GameAudio'
 import Hud from '../ui/Hud'
 import TitleCards, { TITLE_LOOK } from '../ui/TitleCards'
-import { JUICY } from '../ui/juicy'
+import { BADGES, JUICY } from '../ui/juicy'
 import Rewards from '../objects/rewards/Rewards'
 
 // Every finished game is logged for the balance analysis (tests/mini-game/analyze.py, rule T2):
@@ -205,6 +205,11 @@ export default class GameWorld extends MilkingWorld {
 
         this.rewards.addGui(gui)
         bind(gui.addFolder('juicy (looks)'), JUICY)
+        const badges = gui.addFolder('tier badges (looks)')
+        badges.add(BADGES, 'on').name('badges on (off: the +N)')
+        badges.add(BADGES, 'showPoints').name('also show the +N')
+        const { on: _on, showPoints: _show, ...badgeNumbers } = BADGES
+        for (const key of Object.keys(badgeNumbers) as (keyof typeof badgeNumbers)[]) badges.add(BADGES, key, 0, Math.max(1, BADGES[key] * 4), 0.001)
         bind(gui.addFolder('title cards (looks)'), TITLE_LOOK)
 
         const logs = gui.addFolder('game logs')
