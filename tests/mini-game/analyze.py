@@ -48,8 +48,22 @@ def load(paths: list[str]) -> list[dict]:
     return games
 
 
+def pacing_of(g: dict) -> str:
+    """The flow preset the game was played with (log version 4); "" before it existed (the old generator)."""
+    return f" · {g['pacing']}" if g.get("pacing") else ""
+
+
 def group_of(g: dict) -> str:
-    return f"bot:{g.get('bot')}" if g.get("source") == "bot" else f"player: {g.get('who', '?')}"
+    who = f"bot:{g.get('bot')}" if g.get("source") == "bot" else f"player: {g.get('who', '?')}"
+    return who + pacing_of(g)
+
+
+def gestures(z: dict) -> int:
+    """The moves a zone asks: one per point, and a slide's release at its end."""
+    return 1 if z["type"] == "click" else 2
+
+
+SLOW = 1.5  # seconds: a zone that takes longer than this breaks the rhythm (Claude's threshold)
 
 
 def variant(z: dict) -> str:
@@ -104,9 +118,9 @@ def report(games: list[dict], target: float, cleaning: str = "") -> str:
     for g in games:
         groups[group_of(g)].append(g)
         if g.get("source") != "bot":
-            groups["all players"].append(g)
+            groups["all players" + pacing_of(g)].append(g)
     names = sorted(groups, key=lambda k: (not k.startswith("all"), not k.startswith("player"), k))
-    ref = "all players" if "all players" in groups else ("bot:average" if "bot:average" in groups else names[0])
+    ref = next((k for k in names if k.startswith("all players")), next((k for k in names if k.startswith("bot:average")), names[0]))
 
     w(f"# Mini-game balance report\n\n{len(games)} games. Reference group for the suggestions: **{ref}**.\n")
     if cleaning:
@@ -155,7 +169,25 @@ def report(games: list[dict], target: float, cleaning: str = "") -> str:
         rows.append([k] + [f"{pct(c[v], n[v])} ({n[v]})" for v in vs])
     w(table(["group"] + vs, rows))
 
-    # 4. Levels
+    # 4. Pacing: how often something happens (Émilien, 2026-12-17: slides and holds break the rhythm)
+    w("\n## Pacing (the rhythm)\n")
+    spans = [(0, 30), (30, 60), (60, 120), (120, 180), (180, 300)]
+    rows = []
+    for k in names:
+        zs = [z for g in groups[k] for z in g["zones"]]
+        total = sum(z["took"] for z in zs)
+        long = sum(z["took"] for z in zs if z["took"] > SLOW)
+        per_span = []
+        for a, b in spans:
+            n = sum(gestures(z) for z in zs if a <= z["t"] < b and z["result"] == "hit")
+            played = sum(max(0, min(g["survived"], b) - a) for g in groups[k])
+            per_span.append(f"{n / played:.2f}" if played > 5 else "-")
+        rows.append([k] + per_span + [f"{statistics.median(z['took'] for z in zs):.2f}" if zs else "-", pct(long, total) if total else "-",
+                     f"{q([z['took'] for z in zs], 0.9):.2f}" if zs else "-"])
+    w(table(["group"] + [f"moves/s {clock(a)}-{clock(b)}" for a, b in spans] + ["zone time (median s)", f"time in zones over {SLOW} s", "zone time p90"], rows))
+    w(f"\nMoves/s: moves done in that stretch of the game, per second played in it (higher = livelier). A click or a hold is one move; a slide is two (press, let go at the end); a double is two (its two points). Missed zones count none. Time in zones over {SLOW} s: share of play time spent in long zones (the rhythm breaks).\n")
+
+    # 5. Levels
     w(f"\n## Per level ({ref})\n")
     by_level: dict[int, list[dict]] = defaultdict(list)
     for g in groups[ref]:
@@ -172,7 +204,7 @@ def report(games: list[dict], target: float, cleaning: str = "") -> str:
     w(table(["level", "zones", "hit rate", "time limit (median s)", "time used (median)", "time used (p90)"], rows))
     w("\nTime used: time to reach a click first point and press it, as a share of its limit (zones that got that far).\n")
 
-    # 5. Suggestions
+    # 6. Suggestions
     w("\n## Suggestions (heuristics: check them in a game before keeping them)\n")
     w("\n".join(f"- {s}" for s in suggest(groups[ref], by_level, target, ref)) or "- Nothing stands out.")
     w("")
@@ -241,6 +273,7 @@ def main() -> None:
     ap.add_argument("--target", type=float, default=120, help="median survival aimed for, in seconds (default 120, a guess)")
     ap.add_argument("--out", help="also write the report to this file")
     ap.add_argument("--raw", action="store_true", help="skip the cleaning (sanitize.py)")
+    ap.add_argument("--pacing", help="flow presets for --sim, e.g. old,smooth,lively,nervous (default: the game's default)")
     ap.add_argument("--profiles", help="extra bot profiles for --sim (default: tests/mini-game/profiles.json)")
     a = ap.parse_args()
 
@@ -248,6 +281,8 @@ def main() -> None:
         cmd = ["pnpm", "--silent", "sim:game", "--", "--games", str(a.games), "--skills", a.skills]
         if a.set:
             cmd += ["--set", a.set]
+        if a.pacing:
+            cmd += ["--pacing", a.pacing]
         prof = a.profiles or os.path.join(HERE, "profiles.json")
         if os.path.exists(prof):
             cmd += ["--profiles", os.path.abspath(prof)]

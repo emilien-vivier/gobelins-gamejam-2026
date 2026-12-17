@@ -1,5 +1,5 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { GAME_CONFIG } from '../common/gameConfig'
+import { applyFlowPreset, FLOW_DEFAULT, FLOW_PRESETS, GAME_CONFIG } from '../common/gameConfig'
 import GameLog from '../game/GameLog'
 import { createState, resetGame, update } from '../game/logic'
 import { Bot, SKILLS, seeded, type Skill } from './bot'
@@ -20,13 +20,17 @@ const skills = (args.get('skills') ?? 'novice,average,expert').split(',')
 const out = args.get('out') ?? '../../tests/mini-game/logs/bots.jsonl'
 const maxTime = Number(args.get('max-time') ?? 900) // seconds; a game that lasts longer is stopped
 const firstSeed = Number(args.get('seed') ?? 1)
+// Flow presets to compare (gameConfig.ts FLOW_PRESETS), each played by every skill: --pacing old,lively
+const pacings = (args.get('pacing') ?? FLOW_DEFAULT).split(',')
+for (const p of pacings) if (!FLOW_PRESETS[p]) { console.error(`unknown pacing ${p} (${Object.keys(FLOW_PRESETS).join(', ')})`); process.exit(1) }
+const sets: [Record<string, number>, string, number][] = []
 // Tuning to try without editing common/gameConfig.ts: --set zone.durPerLevel=0.02,endless.levelTime=20
 for (const pair of (args.get('set') ?? '').split(',').filter(Boolean)) {
     const [path, value] = pair.split('=')
     const [group, key] = path.split('.') as [keyof typeof GAME_CONFIG, string]
     const g = GAME_CONFIG[group] as Record<string, number> | undefined
     if (!g || !(key in g)) { console.error(`unknown setting ${path}`); process.exit(1) }
-    g[key] = Number(value)
+    sets.push([g, key, Number(value)])
 }
 
 // Skill profiles from a file (tests/mini-game/calibrate.py writes profiles.json), added to the built-in ones.
@@ -34,6 +38,10 @@ if (args.get('profiles')) Object.assign(SKILLS, JSON.parse(readFileSync(args.get
 
 const DT = 1 / 60
 const lines: string[] = []
+for (const pacing of pacings) {
+applyFlowPreset(pacing)
+// --set wins over the preset.
+for (const [g, key, value] of sets) g[key] = value
 for (const name of skills) {
     const skill = SKILLS[name]
     if (!skill) { console.error(`unknown skill ${name} (${Object.keys(SKILLS).join(', ')})`); process.exit(1) }
@@ -51,7 +59,8 @@ for (const name of skills) {
         }
         lines.push(JSON.stringify(log.finish(S)))
     }
-    console.log(`${name}: ${games} games`)
+    console.log(`${pacing} · ${name}: ${games} games`)
+}
 }
 mkdirSync(out.replace(/\/[^/]*$/, ''), { recursive: true })
 writeFileSync(out, lines.join('\n') + '\n')

@@ -81,6 +81,26 @@ export const GAME_CONFIG = {
         growPerLevel: 0.25,
         growMax: 3,
     },
+    // Flow (Émilien, 2026-12-17: "more and more dynamic as you go; slides and holds break the rhythm;
+    // mix them in a harder and faster way instead of just adding the complex ones"). With `on`, the
+    // zones come in phrases: a few quick clicks, close to each other, then one slow move (slide, hold
+    // or double, drawn with the `variants` weights, so they still come in in his sheet's order); the
+    // last click leads into the move's start. As the game goes on (full at `rampTime` s survived):
+    // fewer clicks between two moves, less time to reach a zone, shorter holds, shorter slides.
+    // At 0 s it is the old game's timing. `on` off = the old generator (each zone drawn on its own).
+    // All Claude's values, to confirm.
+    flow: {
+        on: true,
+        rampTime: 150, // seconds survived where everything below reaches its "End" value
+        clicksStart: 3, // quick clicks between two slow moves, at the start ...
+        clicksEnd: 1, // ... and at rampTime (0 would put moves back to back)
+        clicksJitter: 1, // the count varies by up to this, either way (never below 0)
+        burstSpread: 0.35, // a click of a burst is at most this far from the zone before it (quick to reach)
+        tempoEnd: 0.75, // time to reach a zone at rampTime, times the old one (1 at the start)
+        holdEnd: 0.35, // s to fill a hold point at rampTime (zoneTypes.holdPointTime at the start)
+        linkMinEnd: 0.3, // slide and double length at rampTime (zoneTypes.linkMin / linkMax at the start)
+        linkMaxEnd: 0.5,
+    },
     // The rules of the linked zones (slide and double).
     zoneTypes: {
         // Distance between the two ends of a slide or a double, random between these (teat lengths).
@@ -98,6 +118,39 @@ export const GAME_CONFIG = {
 }
 
 export type Cfg = typeof GAME_CONFIG
+
+// Flow presets (Émilien, 2026-12-17: "a PR with several difficulty levels, and we look at the logs").
+// Each one sets the whole `flow` group; picked in the debug panel ("gameplay · flow" > preset) or with
+// ?pacing=name in the URL. Every game log records which one was played (`pacing`, with a * if a flow
+// value was changed by hand). "old" is the generator from before (each zone drawn on its own).
+// The order goes from calm to nervous. All Claude's values, to confirm.
+type FlowValues = Omit<typeof GAME_CONFIG.flow, 'on'>
+export const FLOW_PRESETS: Record<string, { on: boolean } & FlowValues> = {
+    old: { ...GAME_CONFIG.flow, on: false },
+    smooth: { on: true, rampTime: 180, clicksStart: 3, clicksEnd: 2, clicksJitter: 1, burstSpread: 0.4, tempoEnd: 0.85, holdEnd: 0.45, linkMinEnd: 0.35, linkMaxEnd: 0.6 },
+    lively: { ...GAME_CONFIG.flow },
+    nervous: { on: true, rampTime: 120, clicksStart: 2, clicksEnd: 0, clicksJitter: 1, burstSpread: 0.3, tempoEnd: 0.65, holdEnd: 0.3, linkMinEnd: 0.25, linkMaxEnd: 0.4 },
+}
+export const FLOW_DEFAULT = 'lively'
+
+/** Sets the `flow` group to a preset's values. */
+export function applyFlowPreset(name: string): boolean {
+    const preset = FLOW_PRESETS[name]
+    if (!preset) return false
+    Object.assign(GAME_CONFIG.flow, preset)
+    flowPreset.name = name
+    return true
+}
+/** The preset in use (what the game logs record). */
+export const flowPreset = { name: FLOW_DEFAULT }
+
+/** The preset as the logs record it: its name, with a * when a flow value no longer matches it. */
+export function pacingName(): string {
+    const preset = FLOW_PRESETS[flowPreset.name] as Record<string, number | boolean> | undefined
+    const F = GAME_CONFIG.flow as Record<string, number | boolean>
+    const same = preset && (flowPreset.name === 'old' ? !F.on : Object.keys(F).every((k) => F[k] === preset[k]))
+    return flowPreset.name + (same ? '' : '*')
+}
 
 // Rewards (Émilien, 2026-12-17: "the further you go, the more rewarded it should feel"). One value,
 // the intensity (0 calm to 1 on fire), rises with the combo and the time survived; every reward
