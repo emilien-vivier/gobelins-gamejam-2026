@@ -1,6 +1,4 @@
 import type GUI from 'lil-gui'
-// The named export: Vite's build does not unwrap the UMD bundle's default export (as in PR 44).
-import { Axis } from 'axis-api'
 import type Experience from '../Experience'
 import MilkingWorld from './MilkingWorld'
 import { GAME_CONFIG } from '../common/gameConfig'
@@ -11,6 +9,7 @@ import Hud from '../ui/Hud'
 import TitleCards, { TITLE_LOOK } from '../ui/TitleCards'
 import { BADGES, JUICY } from '../ui/juicy'
 import Rewards from '../objects/rewards/Rewards'
+import CabinetInput from '../utils/CabinetInput'
 import Menu, { MENU } from '../ui/Menu'
 import type { Direction } from '../game/menu'
 
@@ -26,8 +25,6 @@ const TUTORIAL_OFF = 'mini-game-tutorial-off'
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 const typing = (event: KeyboardEvent) => event.target instanceof HTMLInputElement
-
-const ARROWS: Record<string, Direction> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }
 
 /**
  * The game: endless milking (Émilien, 2026-12-15). The rules (game/logic.ts) run each frame on the
@@ -61,6 +58,7 @@ export default class GameWorld extends MilkingWorld {
         },
     }
     /** His title, menu and pause screens: the game holds still while one is open. */
+    private cabinet = new CabinetInput()
     private menu = new Menu(document.getElementById('juicy') as HTMLElement)
     private wasFlowing = false // milk coming out last frame, for the squirt
     private prevHeld = 0 // the hold point's progress last frame, for the hold sound
@@ -79,8 +77,6 @@ export default class GameWorld extends MilkingWorld {
 
         window.addEventListener('keydown', (event) => {
             if (typing(event)) return
-            // The arrows stand in for joystick 1 on a computer (axis-api emulates it only with a gamepad).
-            if (ARROWS[event.key] && this.menu.screen) return this.menu.move(ARROWS[event.key])
             const key = event.key.toLowerCase()
             // P is the pause screen, as A1 (Émilien, 2026-12-17); the debug freeze stays in the panel.
             if (key === 'p') this.pressPause()
@@ -88,10 +84,9 @@ export default class GameWorld extends MilkingWorld {
         })
 
         // The cabinet (Émilien, 2026-12-17): joystick 1 moves through the buttons, A1 validates, and
-        // in game A1 opens the pause screen. On a computer, Enter is A1.
-        Axis.registerKeys('Enter', 'a', 1)
-        Axis.addEventListener('keydown', (e: { key: string; id: number }) => { if (e.key === 'a' && e.id === 1) this.pressA1() })
-        Axis.joystick1.addEventListener('joystick:quickmove', (e: { direction: Direction }) => this.menu.move(e.direction))
+        // in game A1 opens the pause screen. Every cabinet control has a key on a computer (CABINET_KEYS).
+        this.cabinet.on('button', (key: string, id: number) => { if (key === 'a' && id === 1) this.pressA1() })
+        this.cabinet.on('move', (id: number, direction: Direction) => { if (id === 1) this.menu.move(direction) })
 
         this.addGui(helpers.GUI)
         // The game behind the title and the menu is a fresh one, held still until START.
