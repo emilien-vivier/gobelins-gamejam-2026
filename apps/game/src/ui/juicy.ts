@@ -1,4 +1,4 @@
-// Émilien's juicy visuals (2026-12-16): the score beside his milk splash (top left), the "+N" that pops
+// Émilien's juicy visuals (2026-12-16): the score beside his milk splash (top right), the "+N" that pops
 // where points are scored and flies into the score, and the red blurred frame that shows the cow's
 // stress. The splash and the frame are his SVGs (Figma exports); numbers are live text in his font
 // (Modulator Var, public/fonts/ModulatorVar.otf, 2026-12-17).
@@ -14,8 +14,8 @@ export const JUICY = {
     scoreBounce: 0.35, // the score grows by this much for each +N it takes in ...
     bounceStiffness: 260, // ... and springs back
     bounceDamping: 14,
-    scoreX: 32, // px: the score's top left corner from the screen's (Émilien, 2026-12-17: 32, 32) ...
-    scoreY: 32,
+    scoreRight: 32, // px: the score's top right corner from the screen's (Émilien, 2026-12-17: top right, 32, 32) ...
+    scoreTop: 32,
     scoreSize: 1, // ... its size (1: his mock-up's, splash 111 px wide, digits 83 px tall) ...
     scoreWeight: 320, // ... the digits' weight (his font's axis, 25 to 500: 320 matches his mock-up's width)
     scoreGlow: 0.45, // the red glow round the score: its strength ...

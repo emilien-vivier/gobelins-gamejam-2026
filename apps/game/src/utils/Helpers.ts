@@ -11,7 +11,7 @@ export default class Helpers extends EventEmitter {
     constructor() {
         super()
         this.active = import.meta.env.DEV || window.location.hash.includes('debug')
-        // On the right: the score sits top left on the game's screen.
+        // On the right, over the score (top right): it only shows for debugging.
         this.GUI = new GUI({ title: 'debug', closeFolders: true })
         this.GUI.show(window.location.hash.includes('debug') || (import.meta.env.DEV && window.location.pathname.startsWith('/storybook')))
 
