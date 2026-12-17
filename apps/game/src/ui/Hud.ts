@@ -1,5 +1,5 @@
 import { GAME_CONFIG } from '../common/gameConfig'
-import { endHalf, near, pointKind, TUTORIAL, type GameEvent, type State } from '../game/logic'
+import { endHalf, near, pointKind, streakMultiplier, TUTORIAL, type GameEvent, type State } from '../game/logic'
 import PointsFlyers from './PointsFlyers'
 import StressFrame from './StressFrame'
 import type MilkingStation from '../objects/milking/MilkingStation'
@@ -44,10 +44,10 @@ export default class Hud {
         for (const ev of events) {
             if (ev.type === 'zoneHit' && ev.points > 0) {
                 const p = station.pointScreen(ev.at)
-                this.flyers.add(ev.points, p.x, p.y)
+                this.flyers.add(ev.points, p.x, p.y, ev.tier)
             }
         }
-        this.flyers.update(dt, S.score)
+        this.flyers.update(dt, S.score, S.phase === 'play' || S.phase === 'title' ? streakMultiplier(S.streak) : 1)
         this.stress.update(dt, S.phase === 'play' || S.phase === 'title' ? S.stress / GAME_CONFIG.stress.limit : 0)
 
         // short messages (a failure's reason, the tutorial's TRY AGAIN / WELL DONE)

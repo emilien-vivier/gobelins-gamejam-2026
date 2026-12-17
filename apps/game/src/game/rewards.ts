@@ -57,3 +57,15 @@ export function rollScore(shown: number, target: number, rollTime: number, dt: n
     const step = Math.max(1, (target - shown) * Math.min(1, (4 * dt) / rollTime))
     return Math.min(target, shown + step)
 }
+
+/**
+ * A spring's pop-in, 0 at `t` = 0, then past 1 (the overshoot) and back, settling on 1: how the tier
+ * badges appear. `freq` (rad/s) sets how fast it swings, `damp` (1/s) how fast it settles.
+ */
+export const springPop = (t: number, freq: number, damp: number) => (t <= 0 ? 0 : 1 - Math.exp(-damp * t) * Math.cos(freq * t))
+
+/** `points` shared between `n` milk drops as evenly as whole numbers allow, the bigger shares first; they always add up to `points`. */
+export function splitPoints(points: number, n: number): number[] {
+    const count = Math.max(1, Math.floor(n)), base = Math.floor(points / count), extra = points - base * count
+    return Array.from({ length: count }, (_, i) => base + (i < extra ? 1 : 0))
+}

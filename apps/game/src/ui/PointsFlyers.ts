@@ -1,5 +1,8 @@
-import { JUICY } from './juicy'
+import { BADGES, JUICY } from './juicy'
 import { rollScore } from '../game/rewards'
+import type { Tier } from '../game/logic'
+import TierBadge from './TierBadge'
+import StreakBadge, { type Anchor } from './StreakBadge'
 
 /** The score on its milk splash (his SVG, top gradient of each shape; the digits are live text). */
 export function scoreSvg(text: string): string {
@@ -41,9 +44,13 @@ const easeIn = (t: number) => t * t * t
 
 interface Flyer { el: HTMLElement; points: number; x: number; y: number; t: number; scale: number }
 
-/** The +N that pop where points were scored and fly to the score, which counts them on arrival. */
+/**
+ * What flies from a validated zone to the score, which counts the points on arrival: his speed tier
+ * badge, whose milk drops carry the points (Émilien, 2026-12-17), or the +N (BADGES.on off, or a hit with no tier).
+ */
 export default class PointsFlyers {
     private flyers: Flyer[] = []
+    private badges: TierBadge[] = []
     private layer: HTMLElement
     private score: HTMLElement
     private shown = -1
@@ -53,29 +60,45 @@ export default class PointsFlyers {
     /** Set by the rewards each frame: +N size and score bounce (times), and the score's count-up time (s). */
     public boost = { scale: 1, bounce: 1, rollTime: 0 }
 
+    private streak: StreakBadge
+    private anchor: Anchor | null = null // the last tier badge: a new streak's badge pops beside it
+
     constructor(layer: HTMLElement, score: HTMLElement) {
         this.layer = layer
         this.score = score
+        this.streak = new StreakBadge(layer)
     }
 
-    /** Points scored at (x, y) on screen. */
-    add(points: number, x: number, y: number) {
+    /** Points scored at (x, y) on screen, at this speed tier (none: the +N alone). */
+    add(points: number, x: number, y: number, tier?: Tier) {
+        const badge = !!tier && BADGES.on
+        if (badge) {
+            const b = new TierBadge(this.layer, TierBadge.forTier(tier, points, this.boost.scale), x + BADGES.sideOffset, y)
+            this.badges.push(b)
+            this.anchor = { x: b.x, y: b.y, w: b.size.w, h: b.size.h }
+        }
+        if (badge && !BADGES.showPoints) return
         const el = document.createElement('div')
         el.className = 'flyer'
         el.textContent = '+' + points
         this.layer.append(el)
-        this.flyers.push({ el, points, x: x + JUICY.sideOffset, y, t: 0, scale: this.boost.scale })
+        // Next to a badge, the +N is looks only: the badge's drops carry the points.
+        this.flyers.push({ el, points: badge ? 0 : points, x: x + JUICY.sideOffset, y, t: 0, scale: this.boost.scale })
     }
 
     reset() {
         for (const f of this.flyers) f.el.remove()
+        for (const b of this.badges) b.remove()
         this.flyers = []
+        this.badges = []
+        this.streak.reset()
         this.bump = this.bumpVel = this.rolled = 0
         this.shown = -1
     }
 
-    /** `total`: the game's score; the score shown leaves out what is still flying. */
-    update(dt: number, total: number) {
+    /** `total`: the game's score; the score shown leaves out what is still flying. `streak`: the INFATIGABLE streak's multiplier now (1 = none). */
+    update(dt: number, total: number, streak = 1) {
+        this.streak.update(dt, BADGES.on ? streak : 1, this.anchor)
         const r = this.score.getBoundingClientRect()
         const tx = r.left + r.width * 0.62, ty = r.top + r.height * 0.45 // the score's digits on the splash
         let flying = 0
@@ -86,7 +109,7 @@ export default class PointsFlyers {
             if (fly >= 1) {
                 f.el.remove()
                 this.flyers.splice(i, 1)
-                this.bumpVel += JUICY.scoreBounce * this.boost.bounce * JUICY.bounceStiffness / 10 // every +N that lands kicks the bounce again
+                if (f.points > 0) this.kick() // every +N that lands kicks the bounce again
                 continue
             }
             flying += f.points
@@ -101,6 +124,13 @@ export default class PointsFlyers {
             f.el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%) scale(${s})`
             f.el.style.opacity = String(o)
         }
+        // The badges: each drop that lands kicks the score's bounce too.
+        for (let i = this.badges.length - 1; i >= 0; i--) {
+            const b = this.badges[i]
+            if (b.update(dt, tx, ty) > 0) this.kick()
+            if (b.done) this.badges.splice(i, 1)
+            else flying += b.flying
+        }
         // The score counts up to what has landed (the rewards' roll-up) instead of jumping.
         const landed = Math.max(0, total - flying)
         this.rolled = rollScore(this.rolled, landed, this.boost.rollTime, dt)
@@ -114,5 +144,9 @@ export default class PointsFlyers {
         this.bumpVel += (-J.bounceStiffness * this.bump - J.bounceDamping * this.bumpVel) * h
         this.bump += this.bumpVel * h
         this.score.style.transform = `scale(${Math.max(0.6, 1 + this.bump)})`
+    }
+
+    private kick() {
+        this.bumpVel += (JUICY.scoreBounce * this.boost.bounce * JUICY.bounceStiffness) / 10
     }
 }
