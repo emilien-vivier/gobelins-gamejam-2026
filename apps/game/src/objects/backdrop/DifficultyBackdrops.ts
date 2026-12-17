@@ -71,8 +71,11 @@ export default class DifficultyBackdrops {
         })
     }
 
-    /** The background node: the images (the next one sliding down over the last), or `fallback` (the studio gradient) when off. */
-    node(fallback: Node<'vec3'>) {
+    /**
+     * The background node: the images (the next one sliding down over the last), or `fallback` (the studio gradient) when off.
+     * `over` draws something over the backgrounds but under the title card (the bonuses' spiral).
+     */
+    node(fallback: Node<'vec3'>, over: (back: Node<'vec3'>) => Node<'vec3'> = (back) => back) {
         // "cover": keep the image's proportions, crop what sticks out of the window.
         const r = this.u.screenAspect
         const scale = vec2(r.div(IMAGE_ASPECT).min(1), float(IMAGE_ASPECT).div(r).min(1))
@@ -85,7 +88,7 @@ export default class DifficultyBackdrops {
             const t = texture(this.textures[i])
             images = images.add(t.sample(slid).rgb.mul(this.isTo[i]).mul(covered)).add(t.sample(uv).rgb.mul(this.isFrom[i]).mul(covered.oneMinus()))
         }
-        const back = mix(fallback, images, this.u.images)
+        const back = over(mix(fallback, images, this.u.images))
         // The title's back layer, in its rectangle of the screen (x, y, width, height in screen UV).
         const rect = this.u.titleRect, tuv = screenUV.sub(rect.xy).div(rect.zw)
         const title = texture(this.titleTexture).sample(tuv)

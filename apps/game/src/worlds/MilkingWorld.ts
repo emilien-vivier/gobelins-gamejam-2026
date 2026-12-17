@@ -12,6 +12,7 @@ import MilkingStation from '../objects/milking/MilkingStation'
 import StudioBackdrop from '../objects/backdrop/StudioBackdrop'
 import DifficultyBackdrops from '../objects/backdrop/DifficultyBackdrops'
 import MoodLighting from '../objects/backdrop/MoodLighting'
+import BonusSpiral from '../objects/backdrop/BonusSpiral'
 import Input from '../utils/Input'
 import { NO_FX, type StageFx } from '../objects/rewards/Rewards'
 
@@ -27,6 +28,7 @@ import { NO_FX, type StageFx } from '../objects/rewards/Rewards'
 export default class MilkingWorld extends World {
     public station: MilkingStation
     public backdrops = new DifficultyBackdrops() // Émilien's backgrounds by difficulty, over the studio gradient
+    public spiral = new BonusSpiral() // the bonuses' spiral, over the backgrounds (hidden without a bonus)
     public input: Input
 
     // Visual values (dev rule C6), each with a GUI control (C7).
@@ -47,7 +49,7 @@ export default class MilkingWorld extends World {
         super()
         this.experience = experience
         const scene = experience.scene, items = experience.ressources.items
-        this.backgroundNode = this.backdrops.node(this.studio.node)
+        this.backgroundNode = this.backdrops.node(this.studio.node, (back) => this.spiral.node(back))
 
         this.lighting = new MoodLighting(scene, experience.renderer.instance)
         this.cow = new Cow(items.CH_Cow_A)
@@ -101,7 +103,7 @@ export default class MilkingWorld extends World {
         camera.calm = fx.calm
         camera.update(dt)
         camera.frame(this.station.focus, studio, S.shake + fx.shake)
-        this.cow.update(dt, S.stress / GAME_CONFIG.stress.limit)
+        this.cow.update(dt * this.station.speeds.world, S.stress / GAME_CONFIG.stress.limit)
         this.station.update(S, dt)
     }
 

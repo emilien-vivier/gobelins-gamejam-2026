@@ -1,4 +1,5 @@
 import type GUI from 'lil-gui'
+import Sparkles, { type SparkleLook } from './Sparkles'
 
 /**
  * The target zones as flat 2D icons over the canvas (Émilien's icon sheet, 2026-12-15): a ring
@@ -12,6 +13,14 @@ import type GUI from 'lil-gui'
  */
 
 const SVG = 'http://www.w3.org/2000/svg'
+
+/** `a` blended towards `b` by `k` (0..1), both '#rrggbb'. */
+export function mixHex(a: string, b: string, k: number) {
+    const ca = parseInt(a.slice(1, 7), 16), cb = parseInt(b.slice(1, 7), 16)
+    const ch = (c: number, s: number) => (c >> s) & 255
+    const out = [16, 8, 0].map((s) => Math.round(ch(ca, s) + (ch(cb, s) - ch(ca, s)) * Math.min(1, Math.max(0, k))))
+    return '#' + out.map((v) => v.toString(16).padStart(2, '0')).join('')
+}
 const RING = 113.5 // ring radius, sheet units (main disc: 100)
 const DOT = 32 // centre dot radius (12 for a 37.4 disc in the colour sheet)
 const SMALL = 61 // second disc of a double
@@ -183,11 +192,18 @@ export default class ZoneIcons {
     shakeTime = 0.4 // s: a missed or failed zone shakes sideways while it fades out
     shakeAmount = 10 // px, at the start
     shakeSpeed = 9 // shakes per second
+    /**
+     * The bonuses (Émilien, 2026-12-17), set each frame by the game: the icon turns `color` (gold for
+     * x10, blue for slow-mo) as `amount` goes 0 to 1, glows, and light particles rise round it.
+     */
+    bonus = { amount: 0, color: '#ffc83d', glow: 10 }
+    sparkleLook: SparkleLook = { perSecond: 30, size: 3.2, life: 1.1, rise: 45, spread: 1.05, twinkle: 3 }
 
     private svg: SVGSVGElement
     private current: Icon
     private next: Icon
     private ghost?: { g: SVGGElement; start: number } // the zone that was just missed, shaking out
+    private sparkles: Sparkles
 
     constructor(after: Element) {
         this.svg = el('svg', { 'aria-hidden': 'true' })
@@ -196,10 +212,17 @@ export default class ZoneIcons {
         this.next = new Icon(this.svg, defs)
         this.current = new Icon(this.svg, defs)
         after.after(this.svg)
+        this.sparkles = new Sparkles(this.svg)
         this.hide()
     }
 
-    hide() { this.current.hide(); this.next.hide(); this.shake() }
+    hide() {
+        this.current.hide()
+        this.next.hide()
+        this.shake()
+        this.svg.style.filter = ''
+        this.sparkles.update(null, 0, 0, this.bonus.color, this.sparkleLook)
+    }
 
     /** The zone on screen was missed or failed: a copy of it shakes and fades out instead of vanishing. */
     fail() {
@@ -223,6 +246,10 @@ export default class ZoneIcons {
         this.shake()
         if (!zone) return this.hide()
         const scale = zone.radius / RING
+        // The bonus's tint, glow and particles.
+        const b = this.bonus, color = b.amount > 0 ? mixHex(this.color, b.color, b.amount) : this.color
+        this.svg.style.filter = b.amount > 0 && b.glow > 0 ? `drop-shadow(0 0 ${(b.glow * b.amount).toFixed(1)}px ${b.color})` : ''
+        this.sparkles.update(zone.at, zone.radius, b.amount, b.color, this.sparkleLook)
         const style: IconStyle = {
             body: this.bodyOpacity, fill: this.fillOpacity, dot: this.dotOpacity,
             ring: zone.inside ? this.ringWidthInside : this.ringWidth, ringOpacity: 1,
@@ -246,11 +273,11 @@ export default class ZoneIcons {
         switch (zone.kind) {
             case 'click':
             case 'hold':
-                this.current.draw(zone.at, scale, 0, style, this.color, big, bigRing, '', parts, { ...dot, y: 0 }, zone.fill, left)
+                this.current.draw(zone.at, scale, 0, style, color, big, bigRing, '', parts, { ...dot, y: 0 }, zone.fill, left)
                 break
             case 'slide': {
                 const shape = slidePath(d + this.tailOver) + (firstHold ? HEX : '')
-                this.current.draw(zone.at, scale, angle, style, this.color, shape, bigRing, '', parts, { ...dot, hex: !done && firstHold }, zone.fill, left)
+                this.current.draw(zone.at, scale, angle, style, color, shape, bigRing, '', parts, { ...dot, hex: !done && firstHold }, zone.fill, left)
                 break
             }
             case 'double': {
@@ -259,7 +286,7 @@ export default class ZoneIcons {
                 const small = secondHold ? moved(HEX, SMALL_HEX, d) : disc(d, SMALL)
                 const smallRing = secondHold ? moved(HEX_RING, SMALL_HEX, d) : disc(d, SMALL_RING)
                 const shape = doublePath(d) + small + (firstHold ? HEX : '')
-                this.current.draw(zone.at, scale, angle, style, this.color, shape, bigRing, smallRing, parts, dot, zone.fill, left)
+                this.current.draw(zone.at, scale, angle, style, color, shape, bigRing, smallRing, parts, dot, zone.fill, left)
                 break
             }
         }

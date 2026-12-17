@@ -32,6 +32,9 @@ const SLIDE_LOOP = { start: 0.4, end: 5, crossfade: 0.3 }
 // Small synth sounds, as in the 2D prototype. The audio context starts on the first click.
 export default class GameAudio {
     private ac: AudioContext | null = null
+    /** Every sound goes through this low-pass, wide open, so the slow-mo bonus can muffle them all. */
+    private muffle: BiquadFilterNode | null = null
+    private get dest(): AudioNode { return this.muffle ?? this.ac!.destination }
     /**
      * Press and slide sounds (debug panel "audio"): a click on each press, the slide while sliding.
      * `set` switches live between Émilien's metal pipes and the latex test set; kept in this browser.
@@ -91,7 +94,7 @@ export default class GameAudio {
             src.buffer = looped
             src.loop = true
             gain.gain.value = 0
-            src.connect(gain).connect(ac.destination)
+            src.connect(gain).connect(this.dest)
             src.start()
             this.slides.wav = { src, gain }
         } catch (e) {
@@ -103,6 +106,10 @@ export default class GameAudio {
         if (this.ac) return
         try {
             this.ac = new AudioContext()
+            this.muffle = this.ac.createBiquadFilter()
+            this.muffle.type = 'lowpass'
+            this.muffle.frequency.value = 20000
+            this.muffle.connect(this.ac.destination)
             this.loadSet(this.metal.set)
             void this.loadSquirt()
             void this.loadMoo()
@@ -133,7 +140,7 @@ export default class GameAudio {
             src.buffer = buffer(renderSound(defs.slide, 7))
             src.loop = true
             gain.gain.value = 0
-            src.connect(gain).connect(ac.destination)
+            src.connect(gain).connect(this.dest)
             src.start()
             this.slides[set] = { src, gain }
         }, 50)
@@ -153,7 +160,7 @@ export default class GameAudio {
         // so the same press never sounds quite the same.
         src.playbackRate.value = pressRate(this.metal.pressPitch + extra, this.metal.pressPitchRandom, Math.random)
         g.gain.value = this.metal.volume
-        src.connect(g).connect(ac.destination)
+        src.connect(g).connect(this.dest)
         src.start(0, c.offset)
     }
 
@@ -183,7 +190,7 @@ export default class GameAudio {
             const src = ac.createBufferSource(), gain = ac.createGain()
             src.buffer = this.holdBuf
             gain.gain.value = this.metal.volume
-            src.connect(gain).connect(ac.destination)
+            src.connect(gain).connect(this.dest)
             src.start()
             src.onended = () => { if (this.holdVoice?.src === src) this.holdVoice = null }
             this.holdVoice = { src, gain }
@@ -219,7 +226,7 @@ export default class GameAudio {
         src.buffer = m.buf
         src.playbackRate.value = pressRate(0, this.mooFx.pitchRandom, Math.random)
         gain.gain.value = this.mooFx.volume
-        src.connect(gain).connect(ac.destination)
+        src.connect(gain).connect(this.dest)
         src.start(0, m.offset)
         src.onended = () => { if (this.mooVoice?.src === src) this.mooVoice = null }
         this.mooVoice = { src, gain }
@@ -261,7 +268,7 @@ export default class GameAudio {
         src.buffer = s.buf
         src.playbackRate.value = pressRate(extra, this.squirtFx.pitchRandom, Math.random)
         gain.gain.value = this.squirtFx.volume
-        src.connect(gain).connect(ac.destination)
+        src.connect(gain).connect(this.dest)
         src.start(0, s.offset)
         src.onended = () => { if (this.squirtVoice?.src === src) this.squirtVoice = null }
         this.squirtVoice = { src, gain }
@@ -275,9 +282,19 @@ export default class GameAudio {
         o.frequency.value = f
         g.gain.setValueAtTime(vol, ac.currentTime)
         g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + d)
-        o.connect(g).connect(ac.destination)
+        o.connect(g).connect(this.dest)
         o.start()
         o.stop(ac.currentTime + d)
+    }
+
+    /**
+     * The slow-mo bonus muffles every sound: `amount` 0 (open) to 1 (cut at `cutoff` Hz; 0 = never
+     * muffled). Geometric, so the muffling sounds even all the way down. No new sound is added.
+     */
+    slowMo(amount: number, cutoff: number) {
+        if (!this.ac || !this.muffle) return
+        const to = cutoff > 0 ? 20000 * Math.pow(Math.min(20000, cutoff) / 20000, Math.min(1, Math.max(0, amount))) : 20000
+        this.muffle.frequency.setTargetAtTime(to, this.ac.currentTime, 0.02)
     }
 
     // No milk jet hum any more (Émilien, 2026-12-16): its note rose as the bucket filled.

@@ -51,6 +51,13 @@ export default class MilkingStation {
     // Rigged udder, design units. Its front right teat is the one milked: the udder is placed so this
     // teat hangs where the ring runs. `lift` raises the udder; the teat then lengthens so its tip
     // stays just under the ring's lowest point. `turn` (degrees) brings the milked teat to the front.
+    /**
+     * Slow-mo bonus (set each frame by the game; neutral otherwise): the milk, its drops and the
+     * udder's bounce run at these speeds (1 = normal), and the drops stretch along their speed by
+     * `dropStreak` (motion blur on the milk only). The hand keeps real time.
+     */
+    public speeds = { world: 1, udder: 1 }
+    public dropStreak = 0
     public riggedUdder = { scale: 0.55, lift: 0.17, turn: 45, teatWidth: 1, teatEven: 0.6, ringScale: 1.25 }
     public params = {
         handScale: 1.25, // the arm's size; the hand itself is fitted to the teat
@@ -220,7 +227,7 @@ export default class MilkingStation {
         // Udder jelly; the first udder's teat follows its bottom.
         const udder = this.udder, p = this.params
         this.grain.tick() // grain size in world units, whatever the arm and udder scales
-        udder.update(dt, S.flow)
+        udder.update(dt * this.speeds.udder, S.flow)
         this.udderPivot.scale.set(udder.scaleXZ, udder.scaleY, udder.scaleXZ)
         this.udderPivot.rotation.z = udder.tilt
         const tipY = p.ringBottom - 0.06
@@ -260,7 +267,7 @@ export default class MilkingStation {
         const groundRig = -this.layoutParams.rigY / this.layoutParams.rigScale
         // Without a bucket the milk falls out of the picture.
         const surface = this.bucketShown ? groundRig + b.bottom + fill * (b.top - b.bottom) : groundRig - 2
-        this.updateStream(S, dt, surface)
+        this.updateStream(S, dt * this.speeds.world, surface)
     }
 
     /** Radius of the milked teat where the hand is, before the squeeze, in the rig. */
@@ -364,6 +371,10 @@ export default class MilkingStation {
             drop.vy -= 8 * dt
             drop.mesh.position.x += drop.vx * dt
             drop.mesh.position.y += drop.vy * dt
+            // Stretched along its speed (the sphere's y axis turned onto it): a streak instead of a dot.
+            const stretch = 1 + this.dropStreak * Math.hypot(drop.vx, drop.vy)
+            drop.mesh.scale.y = drop.mesh.scale.x * stretch
+            drop.mesh.rotation.z = stretch > 1.001 ? Math.atan2(-drop.vx, drop.vy) : 0
             if (drop.mesh.position.y < surface) {
                 drop.live = false
                 drop.mesh.visible = false
