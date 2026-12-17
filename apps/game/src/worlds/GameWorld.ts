@@ -8,6 +8,7 @@ import GameAudio, { type AudioSet, type SquirtChoice } from '../audio/GameAudio'
 import Hud from '../ui/Hud'
 import TitleCards, { TITLE_LOOK } from '../ui/TitleCards'
 import { JUICY } from '../ui/juicy'
+import Rewards from '../objects/rewards/Rewards'
 
 // Every finished game is logged for the balance analysis (tests/mini-game/analyze.py, rule T2):
 // the dev server writes it to tests/mini-game/logs/; a build keeps the last ones in the browser
@@ -32,6 +33,8 @@ export default class GameWorld extends MilkingWorld {
     public S: State = createState()
     public audio = new GameAudio()
     public titles: TitleCards
+    /** The further you go, the more rewarded it feels (Émilien, 2026-12-17). */
+    public rewards = new Rewards(document.getElementById('flash'))
 
     private hud = new Hud()
     private log = new GameLog('player')
@@ -77,12 +80,12 @@ export default class GameWorld extends MilkingWorld {
         if (this.tutorialOptions.firstLaunch && !localStorage.getItem(TUTORIAL_SEEN)) startTutorial(this.S)
         else this.newGame()
 
-        if (import.meta.env.DEV) Object.assign(window, { __mg: { world: this, S: this.S, audio: this.audio, titles: this.titles } })
+        if (import.meta.env.DEV) Object.assign(window, { __mg: { world: this, S: this.S, audio: this.audio, titles: this.titles, rewards: this.rewards } })
     }
 
     protected onPress() {
         this.audio.init() // the browser only allows sound after a press
-        if (!this.pause.on) this.audio.click() // a click on each press (Émilien's sounds)
+        if (!this.pause.on) this.audio.click(this.rewards.pressPitch(this.S)) // a click on each press (Émilien's sounds), one note up per combo hit
     }
 
     /** A new game, at once: no title or end screen (Émilien, 2026-12-15). */
@@ -90,6 +93,7 @@ export default class GameWorld extends MilkingWorld {
         const events = resetGame(this.S)
         this.hud.reset()
         this.titles.reset()
+        this.rewards.reset()
         this.log.record(this.S, events)
         for (const e of events) this.audio.play(e)
     }
@@ -140,6 +144,8 @@ export default class GameWorld extends MilkingWorld {
             return
         }
         const tutorial = S.phase === 'tutorial'
+        // The zone being played before the rules run: a hit's reward depends on what it asked.
+        const zone = { type: S.zone.type, first: S.zone.first, big: S.zone.big }
         const events: GameEvent[] = update(S, this.input.sample(), dt)
         for (const e of events) this.audio.play(e)
         for (const e of events) if (e.type === 'modeUp') this.titles.show(e.mode)
@@ -162,13 +168,16 @@ export default class GameWorld extends MilkingWorld {
         this.audio.slide((S.phase === 'play' || S.phase === 'tutorial') && S.squeezed, S.vel)
         // His squirt when milk starts coming out (the jet becomes visible).
         const flowing = S.flow > GAME_CONFIG.milk.flowVisible
-        if (flowing && !this.wasFlowing) this.audio.squirt()
+        if (flowing && !this.wasFlowing) this.audio.squirt(this.rewards.squirtPitch(S))
         this.wasFlowing = flowing
         // His hold sound while a hold point fills (its progress went up this frame).
         this.audio.hold(S.zone.held > this.prevHeld)
         this.prevHeld = S.zone.held
-        this.stage(S, dt, events)
-        this.hud.update(S, this.station, events, dt)
+        // The rewards: effects that grow with the combo and the time survived. During a hit-stop
+        // the picture freezes (seen = 0) while the rules above keep running.
+        const seen = this.rewards.update(S, events, zone, dt, { burst: (n, speed, size) => this.station.burst(n, speed, size), flyers: this.hud.flyers })
+        this.stage(S, seen, events, this.rewards.fx)
+        this.hud.update(S, this.station, events, seen)
     }
 
     private addGui(gui: GUI) {
@@ -194,6 +203,7 @@ export default class GameWorld extends MilkingWorld {
         audioGui.add(audio.metal, 'mute').name('mute press & slide')
         audioGui.add(audio.metal, 'slideSpeedFull', 0.2, 5, 0.05).name('slide: full sound at speed')
 
+        this.rewards.addGui(gui)
         bind(gui.addFolder('juicy (looks)'), JUICY)
         bind(gui.addFolder('title cards (looks)'), TITLE_LOOK)
 

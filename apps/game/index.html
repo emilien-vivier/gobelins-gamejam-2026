@@ -16,6 +16,7 @@ canvas{display:block;width:100vw;height:100vh;cursor:ns-resize;user-select:none;
 #juicy .titleFront{position:absolute;pointer-events:none;height:auto}
 #juicy .flyer{position:absolute;left:0;top:0;font:400 64px/1 Modulator,system-ui,sans-serif;white-space:nowrap;background:linear-gradient(#AB0000,#FF4800);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(4px 7px 10px rgba(130,0,0,.25));will-change:transform}
 #stress{inset:0;opacity:0}
+#flash{inset:0;opacity:0;background:radial-gradient(circle at 50% 55%,#fffdf7 0%,#ffecd1 45%,rgba(255,179,119,.5) 100%)} /* the rewards' cream flash */
 #stress svg{width:100%;height:100%;display:block}
 .hud{position:fixed;pointer-events:none;font-weight:800}
 #tutorial{left:50%;top:56px;transform:translateX(-50%);font-size:22px;font-weight:900;color:#2b2a33;text-shadow:0 0 4px #fffdf7,0 0 8px #fffdf7;white-space:nowrap}
@@ -34,6 +35,7 @@ canvas{display:block;width:100vw;height:100vh;cursor:ns-resize;user-select:none;
 <body>
 <canvas></canvas>
 <div class="hud" id="stress"></div>
+<div class="hud" id="flash"></div>
 <div class="hud" id="score"></div>
 <div class="hud" id="juicy"></div>
 <div class="hud" id="tutorial" hidden></div>

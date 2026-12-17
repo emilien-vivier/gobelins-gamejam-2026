@@ -1,4 +1,5 @@
 import { JUICY } from './juicy'
+import { rollScore } from '../game/rewards'
 
 /** The score on its milk splash (his SVG, top gradient of each shape; the digits are live text). */
 export function scoreSvg(text: string): string {
@@ -38,7 +39,7 @@ const SPLASH =
 const easeOutBack = (t: number) => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2
 const easeIn = (t: number) => t * t * t
 
-interface Flyer { el: HTMLElement; points: number; x: number; y: number; t: number }
+interface Flyer { el: HTMLElement; points: number; x: number; y: number; t: number; scale: number }
 
 /** The +N that pop where points were scored and fly to the score, which counts them on arrival. */
 export default class PointsFlyers {
@@ -48,6 +49,9 @@ export default class PointsFlyers {
     private shown = -1
     private bump = 0
     private bumpVel = 0
+    private rolled = 0 // the score shown while it counts up
+    /** Set by the rewards each frame: +N size and score bounce (times), and the score's count-up time (s). */
+    public boost = { scale: 1, bounce: 1, rollTime: 0 }
 
     constructor(layer: HTMLElement, score: HTMLElement) {
         this.layer = layer
@@ -60,13 +64,14 @@ export default class PointsFlyers {
         el.className = 'flyer'
         el.textContent = '+' + points
         this.layer.append(el)
-        this.flyers.push({ el, points, x: x + JUICY.sideOffset, y, t: 0 })
+        this.flyers.push({ el, points, x: x + JUICY.sideOffset, y, t: 0, scale: this.boost.scale })
     }
 
     reset() {
         for (const f of this.flyers) f.el.remove()
         this.flyers = []
-        this.bump = this.bumpVel = 0
+        this.bump = this.bumpVel = this.rolled = 0
+        this.shown = -1
     }
 
     /** `total`: the game's score; the score shown leaves out what is still flying. */
@@ -81,22 +86,25 @@ export default class PointsFlyers {
             if (fly >= 1) {
                 f.el.remove()
                 this.flyers.splice(i, 1)
-                this.bumpVel += JUICY.scoreBounce * JUICY.bounceStiffness / 10 // every +N that lands kicks the bounce again
+                this.bumpVel += JUICY.scoreBounce * this.boost.bounce * JUICY.bounceStiffness / 10 // every +N that lands kicks the bounce again
                 continue
             }
             flying += f.points
-            let x = f.x, y = f.y, s = J.scale * easeOutBack(Math.min(1, f.t / J.popTime)), o = 1
+            let x = f.x, y = f.y, s = J.scale * f.scale * easeOutBack(Math.min(1, f.t / J.popTime)), o = 1
             if (fly > 0) {
                 const k = easeIn(fly)
                 x += (tx - x) * k
                 y += (ty - y) * k
-                s = J.scale * (1 + (J.endScale - 1) * k)
+                s = J.scale * f.scale * (1 + (J.endScale - 1) * k)
                 o = 1 - Math.max(0, (fly - 0.7) / 0.3) // fades out as it enters the score
             }
             f.el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%) scale(${s})`
             f.el.style.opacity = String(o)
         }
-        const shown = Math.max(0, total - flying)
+        // The score counts up to what has landed (the rewards' roll-up) instead of jumping.
+        const landed = Math.max(0, total - flying)
+        this.rolled = rollScore(this.rolled, landed, this.boost.rollTime, dt)
+        const shown = Math.floor(this.rolled)
         if (shown !== this.shown) {
             this.shown = shown
             this.score.innerHTML = scoreSvg(String(shown))

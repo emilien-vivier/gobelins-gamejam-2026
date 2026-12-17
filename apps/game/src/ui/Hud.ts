@@ -31,7 +31,7 @@ export default class Hud {
     private el = {
         tutorial: $('tutorial'), floats: $('floats'),
     }
-    private flyers = new PointsFlyers($('juicy'), $('score'))
+    public flyers = new PointsFlyers($('juicy'), $('score'))
     private stress = new StressFrame($('stress'))
 
     /** A new game: nothing left flying, the score back to 0. */
