@@ -65,5 +65,5 @@ export const BADGES = {
     streakGrow: 1.05, // ... and it grows by this for each +0.1 (Émilien) ...
     streakGrowMax: 2, // ... up to this many times its size (Claude's cap, to confirm: reached at x2.8; x10 would be 70 times)
     streakTextX: 0.43, // the text's centre in his violet blob, share of its width (Émilien: a bit left) ...
-    streakTextY: 0.55, // ... and of its height (a bit lower)
+    streakTextY: 0.52, // ... and of its height (Émilien: a bit lower than the centre, then a tiny bit back up)
 }
