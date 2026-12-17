@@ -101,13 +101,13 @@ export type Cfg = typeof GAME_CONFIG
 
 // The arcade ring controller (controller/paf_controller, Émilien's Arduino UNO R4): a laser
 // distance sensor reads the ring's height in the tube (mm), a pressure sensor how hard it is
-// squeezed (0..1023). Calibration defaults from his tube (30..110 mm, about 500 squeezed); the
+// squeezed (0..1023). Calibration defaults from his tube (60..130 mm, Émilien 2026-12-17; about 500 squeezed); the
 // debug panel ("controller") changes them live and this browser remembers them.
 export const CONTROLLER_CONFIG = {
     baudRate: 115200, // must match the firmware's BAUD_RATE
     cabinetName: 'paf_controller', // on the Axis cabinet: the name the board announces (firmware CONTROLLER_NAME)
-    positionTop: 30, // mm read with the hand at the top of the teat (game position 0)
-    positionBottom: 110, // mm read at the tip (game position 1)
+    positionTop: 60, // mm read with the hand at the top of the teat (game position 0)
+    positionBottom: 130, // mm read at the tip (game position 1)
     positionMaxValid: 2000, // above: the laser sees nothing (8190), the last position is kept
     pressureRest: 0, // raw pressure that counts as 0 (raise it if a resting ring reads a few points)
     pressureFull: 500, // raw pressure of a full squeeze (game pressure 1)

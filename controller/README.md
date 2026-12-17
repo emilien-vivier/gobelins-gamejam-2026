@@ -15,7 +15,7 @@ The arcade ring controller: a ring slides along a tube (the teat) and can be squ
 | laser XSHUT, GPIO1 | not connected (XSHUT to GND turns the laser off) |
 | pressure sensor | A0 (an FSR needs a 10 kΩ resistor from A0 to GND, its other leg on 5V) |
 
-The laser looks along the tube at the ring: in Émilien's tube it reads about 30 mm (top) to 110 mm (bottom). About 8190 means it sees nothing. Under about 30 mm its readings get unreliable.
+The laser looks along the tube at the ring: in Émilien's tube it reads about 60 mm (top) to 130 mm (bottom) (his values, 2026-12-17; the game's defaults). About 8190 means it sees nothing. Under about 30 mm its readings get unreliable.
 
 ## Upload
 
