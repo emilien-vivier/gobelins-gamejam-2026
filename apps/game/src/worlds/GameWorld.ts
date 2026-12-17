@@ -231,9 +231,9 @@ export default class GameWorld extends MilkingWorld {
         // Test (Émilien, 2026-12-16): a mode's title card and background slide, without playing up to it.
         const jump = gui.addFolder('scene test: jump to mode')
         jump.add({ go: () => this.jumpToMode(0) }, 'go').name('easy')
-        jump.add({ go: () => this.jumpToMode(1) }, 'go').name('medium (le traiteur)')
-        jump.add({ go: () => this.jumpToMode(2) }, 'go').name('hard (la trayeuse)')
-        jump.add({ go: () => this.jumpToMode(3) }, 'go').name('milkmaid (la laitière)')
+        jump.add({ go: () => this.jumpToMode(1) }, 'go').name('medium (lait gendaire)')
+        jump.add({ go: () => this.jumpToMode(2) }, 'go').name('hard (la crème)')
+        jump.add({ go: () => this.jumpToMode(3) }, 'go').name('milkmaid (orgasmilk)')
 
         this.addSceneGui(gui)
     }
