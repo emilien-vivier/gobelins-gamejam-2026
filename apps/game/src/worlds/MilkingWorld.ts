@@ -13,6 +13,7 @@ import StudioBackdrop from '../objects/backdrop/StudioBackdrop'
 import DifficultyBackdrops from '../objects/backdrop/DifficultyBackdrops'
 import MoodLighting from '../objects/backdrop/MoodLighting'
 import Input from '../utils/Input'
+import { NO_FX, type StageFx } from '../objects/rewards/Rewards'
 
 /**
  * The milking scene, shared by the game (GameWorld) and the zone storybook (StorybookWorld): the
@@ -87,18 +88,19 @@ export default class MilkingWorld extends World {
         return this.station.tubeScreenRange()
     }
 
-    /** Shows the game's state: backgrounds, lights, camera, cow and milking station. */
-    protected stage(S: State, dt: number, events: GameEvent[]) {
+    /** Shows the game's state: backgrounds, lights, camera, cow and milking station. `fx`: the rewards' boosts (the game only). */
+    protected stage(S: State, dt: number, events: GameEvent[], fx: StageFx = NO_FX) {
         const camera = this.experience.camera, studio = this.params.studioBackground
         this.backdrops.update(S.phase === 'tutorial' ? 0 : S.mode, dt)
         this.lighting.update(studio && this.backdrops.on ? this.backdrops.currentWeights() : null)
         for (const e of events) {
-            if (e.type === 'zoneHit') camera.kick(e.perfect ? 0.8 : 0.5)
+            if (e.type === 'zoneHit') camera.kick((e.perfect ? 0.8 : 0.5) * fx.kick)
             else if (e.type === 'stressUp') camera.kick(1.2)
         }
-        this.station.react(events)
+        this.station.react(events, fx.bounce)
+        camera.calm = fx.calm
         camera.update(dt)
-        camera.frame(this.station.focus, studio, S.shake)
+        camera.frame(this.station.focus, studio, S.shake + fx.shake)
         this.cow.update(dt, S.stress / GAME_CONFIG.stress.limit)
         this.station.update(S, dt)
     }

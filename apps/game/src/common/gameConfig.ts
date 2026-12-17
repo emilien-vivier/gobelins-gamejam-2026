@@ -98,3 +98,65 @@ export const GAME_CONFIG = {
 }
 
 export type Cfg = typeof GAME_CONFIG
+
+// Rewards (Émilien, 2026-12-17: "the further you go, the more rewarded it should feel"). One value,
+// the intensity (0 calm to 1 on fire), rises with the combo and the time survived; every reward
+// effect grows with it, between its `…Min` (intensity 0) and its `…Max` (intensity 1). Looks and
+// sounds only: nothing here changes the rules or the score. All Claude's values, to confirm.
+// Debug panel folder "rewards", with an on/off switch.
+export const REWARDS_CONFIG = {
+    on: true,
+    // The intensity: comboWeight x (combo / comboFull) + timeWeight x (time survived / timeFull), at most 1.
+    comboFull: 20, // combo where the combo part is full
+    timeFull: 120, // seconds survived where the time part is full (about the last mode, "La laitière")
+    comboWeight: 0.6,
+    timeWeight: 0.4,
+    riseRate: 6, // how fast the shown intensity follows when it goes up (per second) ...
+    fallRate: 1.2, // ... and down, after a broken combo: the warmth fades, it does not drop at once
+    // Rising notes: each hit of a combo plays the press and the squirt one note higher (a major
+    // pentatonic scale), back to the bottom when the combo breaks.
+    pitchOn: true,
+    pitchNotes: 8, // notes before it stays on the top one
+    // Milk burst: extra drops thrown from the teat on each validated zone.
+    burstMin: 4,
+    burstMax: 28,
+    burstSpeedMin: 1,
+    burstSpeedMax: 1.8,
+    burstSizeMin: 1, // size of the burst's drops, times a jet drop's
+    burstSizeMax: 2,
+    // Bigger moves (hold, slide, double, the mode's big hold) and perfects give more of everything.
+    bigMoveBoost: 0.6, // a hold, slide or double: effects x (1 + this)
+    perfectBoost: 0.3,
+    // Hit-stop: the picture freezes for a blink on the bigger moves (the rules keep running, so timing is untouched).
+    hitStopMin: 0.03, // s
+    hitStopMax: 0.08,
+    // Camera: the existing zoom kick grows, and bigger moves shake it.
+    kickMin: 1, // times the camera's zoom kick
+    kickMax: 1.8,
+    shakeMin: 0, // camera shake on a bigger move (game shake units, as a miss is 1)
+    shakeMax: 0.5,
+    // Udder bounce on a hit, times its usual kick.
+    bounceMin: 1,
+    bounceMax: 1.7,
+    // The +N and the score.
+    flyerScaleMin: 1, // size of the flying +N
+    flyerScaleMax: 1.6,
+    scoreBounceMin: 1, // the score's bounce when a +N lands, times its usual one
+    scoreBounceMax: 1.8,
+    rollTime: 0.3, // s: the score counts up to its new value instead of jumping (0 = jumps)
+    // Milestones: every `milestoneEvery` hits of a combo, a flash, a big burst, a longer freeze and an octave-up squirt. No text.
+    milestoneEvery: 10,
+    milestoneFlash: 0.45, // opacity of the cream flash
+    milestoneBurst: 45,
+    milestoneStop: 0.12, // s of freeze
+    flashTime: 0.6, // s for a full-strength flash to fade (a 0.45 one fades in 0.27 s)
+    // The mode's big hold: calm before, release after. While it waits, the camera slowly closes in; done, it releases with a flash.
+    calmZoom: 5, // degrees of field of view taken off while the big hold waits
+    calmRate: 0.6, // how fast it closes in: fully in 1 / this seconds
+    releaseFlash: 0.6,
+    releaseBurst: 70,
+    releaseStop: 0.18,
+    releaseShake: 1,
+}
+
+export type RewardsCfg = typeof REWARDS_CONFIG

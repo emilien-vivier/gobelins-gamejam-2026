@@ -30,6 +30,9 @@ export default class Camera {
         narrowExtraFov: 12, // degrees added on narrow screens (aspect under 1.1), so the teat fits
     }
 
+    /** Degrees of field of view taken off, so the camera closes in (the rewards' calm before a big hold). */
+    public calm = 0
+
     private sizes: Sizes
     private punch = 0
 
@@ -87,7 +90,7 @@ export default class Camera {
             camera.lookAt(f.lookX, f.lookY, f.lookZ)
         }
         const narrow = this.sizes.width / this.sizes.height < 1.1 ? this.params.narrowExtraFov : 0
-        camera.fov = (studioBackground ? s.fov : f.fov) - this.params.punchAmount * this.punch + narrow
+        camera.fov = (studioBackground ? s.fov : f.fov) - this.params.punchAmount * this.punch - this.calm + narrow
         camera.updateProjectionMatrix()
         camera.updateMatrixWorld()
         if (shake > 0) {

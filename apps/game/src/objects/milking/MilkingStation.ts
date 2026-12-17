@@ -132,7 +132,7 @@ export default class MilkingStation {
         this.stream = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1, 8), new THREE.MeshBasicMaterial({ color: '#fffdf7', transparent: true }))
         this.rig.add(this.stream)
         const dropGeometry = new THREE.SphereGeometry(0.025, 8, 6), dropMaterial = new THREE.MeshBasicMaterial({ color: '#fffdf7' })
-        for (let i = 0; i < 120; i++) {
+        for (let i = 0; i < 240; i++) { // the rewards' bursts need more than the jet
             const mesh = new THREE.Mesh(dropGeometry, dropMaterial)
             mesh.visible = false
             this.rig.add(mesh)
@@ -202,11 +202,11 @@ export default class MilkingStation {
         return this.camera.toScreen(this.toWorld(0, this.ringRigY(pos), 0))
     }
 
-    /** The udder's reactions to the game's events. */
-    public react(events: GameEvent[]) {
+    /** The udder's reactions to the game's events; `bounce` scales its kick on a hit (the rewards). */
+    public react(events: GameEvent[], bounce = 1) {
         for (const e of events) {
             if (e.type === 'zoneMiss' || e.type === 'zoneDirty') this.icons.fail()
-            if (e.type === 'zoneHit') this.udder.kick(e.perfect ? this.udder.perfectKick : this.udder.hitKick)
+            if (e.type === 'zoneHit') this.udder.kick((e.perfect ? this.udder.perfectKick : this.udder.hitKick) * bounce)
             else if (e.type === 'stressUp') this.udder.kick(this.udder.stressKick)
         }
     }
@@ -315,6 +315,21 @@ export default class MilkingStation {
         )
     }
 
+    /** A burst of `count` milk drops thrown from the teat's tip, `speed` times as fast as the jet's, `size` times as big (the rewards). */
+    public burst(count: number, speed: number, size = 1) {
+        for (let n = 0; n < count; n++) {
+            const drop = this.drops.find((d) => !d.live)
+            if (!drop) break
+            const angle = Math.random() * Math.PI * 2
+            drop.live = true
+            drop.mesh.visible = true
+            drop.mesh.position.set(this.tip.x, this.tip.y, 0)
+            drop.mesh.scale.setScalar(size * (0.6 + Math.random() * 0.8))
+            drop.vx = Math.cos(angle) * (0.4 + Math.random() * 0.8) * speed
+            drop.vy = (0.6 + Math.random() * 1.2) * speed // upwards first, a fountain, then falls
+        }
+    }
+
     private updateStream(S: State, dt: number, surface: number) {
         const shown = this.params.flowShown
         this.streamAlpha += ((S.flow > shown ? 1 : 0) - this.streamAlpha) * Math.min(1, dt * 24)
@@ -333,6 +348,7 @@ export default class MilkingStation {
                 drop.live = true
                 drop.mesh.visible = true
                 drop.mesh.position.set(tipX + (Math.random() - 0.5) * 0.06, tip, (Math.random() - 0.5) * 0.06)
+                drop.mesh.scale.setScalar(1)
                 drop.vx = (Math.random() - 0.5) * 0.6
                 drop.vy = -(0.6 + Math.random() * 1)
             }

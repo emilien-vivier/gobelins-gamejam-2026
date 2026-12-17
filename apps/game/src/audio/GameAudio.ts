@@ -140,7 +140,8 @@ export default class GameAudio {
     }
 
     /** A press: one of the click variations, never the same twice in a row. */
-    click() {
+    /** A press; `extra`: semitones added (the rewards' rising notes). */
+    click(extra = 0) {
         const ac = this.ac
         const clicks = this.clicks[this.metal.set]
         if (!ac || this.metal.mute || !clicks?.length) return
@@ -150,7 +151,7 @@ export default class GameAudio {
         src.buffer = c.buf
         // Pitch (Émilien, 2026-12-16): a set shift plus a random one on each press, in semitones,
         // so the same press never sounds quite the same.
-        src.playbackRate.value = pressRate(this.metal.pressPitch, this.metal.pressPitchRandom, Math.random)
+        src.playbackRate.value = pressRate(this.metal.pressPitch + extra, this.metal.pressPitchRandom, Math.random)
         g.gain.value = this.metal.volume
         src.connect(g).connect(ac.destination)
         src.start(0, c.offset)
@@ -246,7 +247,7 @@ export default class GameAudio {
      * Milk starts coming out: his squirt, once per jet. A new jet cuts the previous squirt short
      * (40 ms fade) instead of piling copies up; a random pitch keeps jets from sounding the same.
      */
-    squirt() {
+    squirt(extra = 0) {
         const ac = this.ac, kind = this.squirtFx.kind
         const synth = kind === 'wav' ? null : this.squirtSynth[kind]
         const s = synth ? { buf: synth[Math.floor(Math.random() * synth.length)], offset: 0 } : this.squirtBuf
@@ -258,7 +259,7 @@ export default class GameAudio {
         }
         const src = ac.createBufferSource(), gain = ac.createGain()
         src.buffer = s.buf
-        src.playbackRate.value = pressRate(0, this.squirtFx.pitchRandom, Math.random)
+        src.playbackRate.value = pressRate(extra, this.squirtFx.pitchRandom, Math.random)
         gain.gain.value = this.squirtFx.volume
         src.connect(gain).connect(ac.destination)
         src.start(0, s.offset)
