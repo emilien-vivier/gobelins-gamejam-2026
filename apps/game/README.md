@@ -27,7 +27,7 @@ pnpm sim:game          # bot games, no rendering (see tests/mini-game/README.md)
 - **No tiers, no transition** (Émilien, 2026-12-16): the difficulty just keeps rising with the time survived, smoothly, one level's worth every 20 s (up to 20): less time to reach a zone (`zone.durPerLevel`) and smaller zones. The moves come in one after another, in the order of Émilien's difficulty sheet: click, slide click and hold from the start, then slide hold from 0:30, double click-hold from 1:00, hold to hold from 1:30 (`variants.unlockEvery`). Each new move fades in over 15 s (`variants.fadeIn`) to its weight (`GAME_CONFIG.variants`: click 3, the others 1), then grows 25% per 20 s, up to 3 times. Nothing is announced; the HUD shows only the time. GUI folders "gameplay · variants" and "gameplay · endless".
 - The bucket (hidden on the pink background) fills over 30 milk, then stays full; it is looks only.
 - The udder squashes and wobbles (damped springs) on every validated box, while milk flows, and when the cow is hurt. The player's hand follows the position and its fingers close when you squeeze.
-- A real controller connects through Web Serial (115200 baud, lines of numbers); the panel at the bottom left picks the channels and range. Same behaviour as the prototype.
+- **The arcade controller** (Émilien's Arduino, `controller/`): connects through Web Serial in Chrome or Edge ("Connect the controller" in the bar at the bottom, or debug folder "controller"). It speaks Émilien's line protocol (`type:ready…`, `type:alternative__key:sensor__pressure:…__position:…`, read in `src/game/serialProtocol.ts`); the laser's height in mm (30 to 110 by default) becomes the ring position, the pressure (0 to 500 by default) the squeeze. Once allowed, it reconnects on its own on the next load and when plugged back in. The mouse and Space work until its first values arrive and again when it is unplugged. A squeeze past `zoneTypes.pressOn` plays the press sound, as a click does. Calibration and live values in the debug folder "controller", remembered in the browser; `?fakeController` (dev) plays the protocol without hardware. Prototype controllers sending plain lines of numbers still work (channels picked in the bar). See [`controller/README.md`](../../controller/README.md).
 
 ## Game logs and balance
 
@@ -62,6 +62,7 @@ src/
     rewards/Rewards.ts    reward effects that grow with the combo and the time survived (GUI folder "rewards")
   game/
     logic.ts              the rules: pure, no DOM or three.js (tested in tests/logic.test.ts)
+    serialProtocol.ts     the controller's line protocol and calibration mapping (tests/serialProtocol.test.ts)
     GameLog.ts            one game's log for the balance analysis
     rewards.ts            pure helpers of the rewards: intensity, rising notes, milestones, score roll-up (tests/rewards.test.ts)
   common/
@@ -73,7 +74,8 @@ src/
     Camera.ts             studio and farm framings, shake and field-of-view punch
     Renderer.ts           WebGPURenderer, no tone mapping; draws through PostFx (@gob/post)
     Ressources.ts         asset loader (meshopt-ready), emits 'ready'
-    Input.ts              mouse, Space and the Web Serial ring controller
+    Input.ts              mouse, Space and the ring controller (mapping, calibration, GUI folder "controller")
+    SerialLink.ts         Web Serial link: port, ping/ready handshake, auto reconnect, fake controller
     Sizes.ts, Time.ts     window size ('resize') and the loop ('tick')
     Helpers.ts            lil-gui debug panel, emits 'toggle'
     EventEmitter.ts       tiny event emitter
@@ -84,7 +86,7 @@ src/
 
 - **Sounds** (`src/audio/GameAudio.ts`): exactly Émilien's set (2026-12-17, from his debug panel), nothing else. His `public/sounds/press.wav` on each press (leading silence skipped; "press pitch" 0 and "press pitch random ±" 2 semitones, plus the rewards' rising notes), his `public/sounds/hold.wav` while a hold point fills (faded out in 0.08 s when the hold stops), his `public/sounds/slide.wav` whenever the hand is pressed and moving, in any zone (its 0.4 to 5 s part looped, the end crossfaded into the start; louder and slightly faster with the hand's speed, full at 1.5 teat lengths per second), the "wet, bubbles" synth squirt (`src/audio/squirtSound.ts`, 4 noise variations) each time milk starts coming out (random pitch ±2 semitones), and his `public/sounds/moo.wav` on every missed or failed zone (random pitch ±1 semitone). A new squirt or moo cuts the last one short (40 ms fade). Volumes 0.8. Removed (in the git history): the metal pipes and latex synth sets and the set switch, his `squirt.wav` and the other synth squirts, the 8-bit blips. Debug folder "audio": the values above, volumes and mutes.
 - **Rewards** (Émilien, 2026-12-17: the further you go, the more rewarded it should feel; `src/objects/rewards/Rewards.ts`, values in `REWARDS_CONFIG` in `common/gameConfig.ts`, all Claude's, to confirm): one intensity, 0 to 1, made of the combo (60%, full at 20 hits) and the time survived (40%, full at 2:00); it rises fast and falls slowly when the combo breaks. Every effect grows with it: the press and the squirt rise one note per combo hit (major pentatonic, 8 notes, back down when the combo breaks); each validated zone throws a burst of milk drops from the teat (4 to 28 drops, faster and bigger as it grows); holds, slides, doubles and the big hold also freeze the picture for a blink (hit-stop, 30 to 80 ms, the rules keep running) and shake the camera; the camera's zoom kick (×1 to ×1.8) and the udder's bounce (×1 to ×1.7) grow; the +N grows (×1 to ×1.6), the score bounces harder and counts up instead of jumping (0.3 s). Every 10 combo hits, a milestone: a cream flash, 45 drops, a 0.12 s freeze and the squirt an octave up; no text. The mode's big hold: the camera slowly closes in (5°) while it waits, then releases with a flash, 70 drops, a 0.18 s freeze and a shake. Looks and sounds only: rules and score untouched. Debug: folder "rewards" (on/off, the live intensity, every value).
-- **Debug GUI** (rule C7, `experience.helpers.GUI`): shown in dev, `#debug` in a build, `H` toggles it (and the controller bar). Folders: camera, renderer, post-processing, gameplay · (one per `GAME_CONFIG` group), audio, rewards, juicy and title card looks, game logs, pause, tutorial, scene test, background (pink gradient, difficulty backgrounds, moods), milking, udder, first-person hand, plastic grain, cow, scenery, lights & environment, plastic looks.
+- **Debug GUI** (rule C7, `experience.helpers.GUI`): shown in dev, `#debug` in a build, `H` toggles it (and the controller bar). Folders: camera, renderer, controller, post-processing, gameplay · (one per `GAME_CONFIG` group), audio, rewards, juicy and title card looks, game logs, pause, tutorial, scene test, background (pink gradient, difficulty backgrounds, moods), milking, udder, first-person hand, plastic grain, cow, scenery, lights & environment, plastic looks.
 
 ## Udder models
 
