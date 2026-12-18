@@ -99,5 +99,5 @@ Then: blockout at scale and approve the silhouette, detail in small steps, UV an
 
 - Git, pull request, code and test rules: [`rules/dev.md`](rules/dev.md).
 - Any decision about the game, the code or the models goes in [`decision-log.md`](decision-log.md) as a dated bullet.
-- For the presentation: [`docs/workflow.md`](docs/workflow.md) (how humans and Claude agents work together), [`docs/decisions.md`](docs/decisions.md) (key decisions and why), [`docs/presentation-outline.md`](docs/presentation-outline.md) (talking points).
+- For the presentation: [`docs/workflow.md`](docs/workflow.md) (how humans and Claude agents work together), [`docs/decisions.md`](docs/decisions.md) (key decisions and why), [`docs/presentation-outline.md`](docs/presentation-outline.md) (talking points), [`docs/architecture.md`](docs/architecture.md) (code and project architecture, the plastic material, the udder, the optimisations, with diagrams; in French).
 - The project history, day by day, is in [`journey/`](journey/README.md). Every PR that changes behaviour, rules or workflow adds to today's log and updates the docs it affects ([W4](rules/dev.md#agent-workflow)).
