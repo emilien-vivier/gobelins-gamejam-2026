@@ -6,8 +6,8 @@ export type Screen = 'title' | 'menu' | 'pause'
 /** The buttons of each screen, in order; the first is selected when the screen opens (Émilien). */
 export const SCREEN_BUTTONS = {
     title: [],
-    menu: ['START', 'LEADERBOARD'],
-    pause: ['RESUME', 'BACK TO MENU'],
+    menu: ['JOUER', 'CLASSEMENT'],
+    pause: ['REPRENDRE', 'RETOUR AU MENU'],
 } as const satisfies Record<Screen, readonly string[]>
 
 export type Direction = 'left' | 'right' | 'up' | 'down'

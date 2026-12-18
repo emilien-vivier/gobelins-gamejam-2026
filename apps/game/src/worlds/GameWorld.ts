@@ -140,13 +140,13 @@ export default class GameWorld extends MilkingWorld {
             return menu.open('pause')
         }
         switch (menu.choice) {
-            case 'START': return this.start()
-            case 'RESUME': return menu.close()
-            case 'BACK TO MENU':
+            case 'JOUER': return this.start()
+            case 'REPRENDRE': return menu.close()
+            case 'RETOUR AU MENU':
                 // The game left is not logged (Claude's choice): only lost games are.
                 this.newGame()
                 return menu.open('menu')
-            case 'LEADERBOARD': return // to do: what it shows is Émilien's call
+            case 'CLASSEMENT': return // to do: what it shows is Émilien's call
         }
     }
 
