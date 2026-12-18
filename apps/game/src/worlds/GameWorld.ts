@@ -73,10 +73,15 @@ export default class GameWorld extends MilkingWorld {
         localStorage.setItem(PLAYER, this.who.name)
         this.log.player = this.who.name || undefined
 
-        // The controller bar shows with the debug panel: it is a dev tool, not part of the game's screen.
+        // The controller bar (and its serial debug readout) shows with the debug panel: it is a dev tool, not part of the game's screen.
         const helpers = experience.helpers
-        this.controllerBar.hidden = !helpers.visible
-        helpers.on('toggle', () => { this.controllerBar.hidden = !helpers.visible })
+        const controllerDbg = document.getElementById('dbg') as HTMLElement
+        const syncDevBar = () => {
+            this.controllerBar.hidden = !helpers.visible
+            if (!helpers.visible) controllerDbg.hidden = true
+        }
+        syncDevBar()
+        helpers.on('toggle', syncDevBar)
 
         window.addEventListener('keydown', (event) => {
             if (typing(event)) return

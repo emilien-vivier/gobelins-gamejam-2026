@@ -56,7 +56,7 @@ export default class Input {
     private serialDown = false
     private numbers: NumbersState = { vals: [], ip: 0, iq: 3, auto: true, seen: [], inr: [], cnt: 0, n: 0 }
     private el = {
-        st: $('st'), conn: $<HTMLButtonElement>('bConn'), inv: $<HTMLButtonElement>('bInv'),
+        ui: $('ui'), st: $('st'), conn: $<HTMLButtonElement>('bConn'), inv: $<HTMLButtonElement>('bInv'),
         selP: $<HTMLSelectElement>('selP'), selQ: $<HTMLSelectElement>('selQ'), dbg: $('dbg'),
         cfg: { positionTop: $<HTMLInputElement>('cTop'), positionBottom: $<HTMLInputElement>('cBot'), pressureRest: $<HTMLInputElement>('cRest'), pressureFull: $<HTMLInputElement>('cFull') },
     }
@@ -241,7 +241,7 @@ export default class Input {
         for (const k of Object.keys(el.cfg) as (keyof typeof el.cfg)[]) {
             if (document.activeElement !== el.cfg[k]) el.cfg[k].value = String(CONTROLLER_CONFIG[k])
         }
-        if (!on) { el.dbg.hidden = true; return }
+        if (!on || el.ui.hidden) { el.dbg.hidden = true; return }
         el.dbg.hidden = false
         const f = (x: number) => (Number.isNaN(x) ? '-' : Number.isInteger(x) ? String(x) : x.toFixed(2))
         let t = (this.link.controller ? `controller: ${this.link.controller}` : `link: ${this.link.state}`) + `   ${this.link.linesPerSecond} lines/s\n`
