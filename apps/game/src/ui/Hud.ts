@@ -1,3 +1,4 @@
+import type * as THREE from 'three/webgpu'
 import { GAME_CONFIG } from '../common/gameConfig'
 import { endHalf, near, pointKind, streakMultiplier, type GameEvent, type State } from '../game/logic'
 import PointsFlyers from './PointsFlyers'
@@ -35,7 +36,15 @@ export default class Hud {
     /** His onboarding clouds (Émilien, 2026-12-17): the move's word beside the zone. */
     public onboarding = new Onboarding($('juicy'))
     public flyers = new PointsFlyers($('juicy'), $('score'))
-    private stress = new StressFrame($('stress'))
+    private stress: StressFrame
+
+    constructor(scene: THREE.Scene) {
+        this.stress = new StressFrame(scene)
+    }
+
+    resize(width: number, height: number) {
+        this.stress.resize(width, height)
+    }
 
     /** A new game: nothing left flying, the score back to 0. */
     reset() {
