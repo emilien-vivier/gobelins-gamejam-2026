@@ -38,7 +38,7 @@ export default class GameWorld extends MilkingWorld {
     /** The further you go, the more rewarded it feels (Émilien, 2026-12-17). */
     public rewards = new Rewards(document.getElementById('flash'))
 
-    private hud = new Hud()
+    private hud: Hud
     private log = new GameLog('player')
     // Who is playing, so each tester's games can be analysed apart: ?player=name in the URL, or the
     // debug panel's "game logs" folder; kept in the browser between games.
@@ -67,6 +67,7 @@ export default class GameWorld extends MilkingWorld {
 
     constructor(experience: Experience) {
         super(experience)
+        this.hud = new Hud(experience.scene)
         // Émilien's title cards between modes: back layer behind the udder, front layer in the HUD.
         this.titles = new TitleCards(this.backdrops, document.getElementById('juicy') as HTMLElement)
         localStorage.setItem(PLAYER, this.who.name)
@@ -196,6 +197,11 @@ export default class GameWorld extends MilkingWorld {
         link.href = URL.createObjectURL(new Blob([kept.map((g) => JSON.stringify(g)).join('\n') + '\n'], { type: 'application/x-ndjson' }))
         link.download = `player-${new Date().toISOString().slice(0, 10)}.jsonl`
         link.click()
+    }
+
+    public resize() {
+        super.resize()
+        this.hud.resize(this.experience.sizes.width, this.experience.sizes.height)
     }
 
     public update() {
