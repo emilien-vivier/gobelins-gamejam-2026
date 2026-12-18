@@ -29,7 +29,7 @@ const typing = (event: KeyboardEvent) => event.target instanceof HTMLInputElemen
  * The game: endless milking (Émilien, 2026-12-15). The rules (game/logic.ts) run each frame on the
  * controller's input, then the scene, the sounds and the HUD show the result. It opens on his title,
  * then his menu (Émilien, 2026-12-17); A1 in game opens his pause screen. A lost game is logged and
- * a new one starts at once. The first game after the page loads starts with his onboarding: press, hold, slide.
+ * the menu comes back (Émilien, 2026-12-18). The first game after the page loads starts with his onboarding: press, hold, slide.
  */
 export default class GameWorld extends MilkingWorld {
     public S: State = createState()
@@ -225,10 +225,13 @@ export default class GameWorld extends MilkingWorld {
             }
         } else this.log.record(S, events)
         if (events.some((e) => e.type === 'lose')) {
-            // A game with no zone done was nobody playing (it restarts on its own): not logged.
+            // A game with no zone done was nobody playing: not logged.
             const game = this.log.finish(S)
             if (game.zones.some((z) => z.result === 'hit')) this.saveGame(game)
-            this.newGame(true) // the cow is too stressed: log the game, start again straight away
+            // The cow is too stressed: the game is logged and the menu comes back (Émilien, 2026-12-18).
+            this.newGame()
+            this.quiet()
+            this.menu.open('menu')
         }
         // The slide sound whenever the hand is pressed and moves, whatever the zone (Émilien, 2026-12-16):
         // its volume follows the hand's speed, so it fades out when the hand stops or lets go.
