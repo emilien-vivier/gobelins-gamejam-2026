@@ -228,7 +228,6 @@ export default class GameWorld extends MilkingWorld {
         const events: GameEvent[] = update(S, this.input.sample(), dt)
         for (const e of events) this.audio.play(e)
         for (const e of events) if (e.type === 'modeUp') this.titles.show(e.mode)
-        this.titles.update(dt)
         if (tutorial) {
             // The tutorial is never logged; once every move is done, the first game starts.
             if (events.some((e) => e.type === 'tutorialDone')) {
@@ -258,6 +257,7 @@ export default class GameWorld extends MilkingWorld {
         // The rewards: effects that grow with the combo and the time survived. During a hit-stop
         // the picture freezes (seen = 0) while the rules above keep running.
         const seen = this.rewards.update(S, events, zone, dt, { burst: (n, speed, size) => this.station.burst(n, speed, size), flyers: this.hud.flyers })
+        this.titles.update(seen)
         this.stage(S, seen, events, this.rewards.fx)
         this.hud.update(S, this.station, events, seen)
     }

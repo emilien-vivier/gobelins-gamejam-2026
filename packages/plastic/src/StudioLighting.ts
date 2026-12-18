@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu'
 import type GUI from 'lil-gui'
 import { createStudioEnvScene } from './studioEnv'
-import type { PlasticScene } from './types'
+import type { PlasticScene, StudioEnv } from './types'
 
 /**
  * The lighting the plastic look was tuned under (Plastic look tuner, `scene` block of the
@@ -28,6 +28,8 @@ export default class StudioLighting {
     public skyFill = new THREE.DirectionalLight()
     public bounce = new THREE.DirectionalLight()
     public catcher: THREE.Mesh<THREE.PlaneGeometry, THREE.ShadowNodeMaterial>
+    /** When set, called instead of replacing `scene.environment` directly (used by MoodLighting's pre-baked PMREM blend). */
+    public onEnvRebuild: (() => void) | null = null
 
     private scene: THREE.Scene
     private settings: PlasticScene
@@ -40,7 +42,13 @@ export default class StudioLighting {
      * `settings` is the look file's `scene` block, edited in place by the GUI. Takes the
      * scene and renderer (not the Experience) so the Plastic look tuner can use it too.
      */
-    constructor(scene: THREE.Scene, renderer: THREE.WebGPURenderer, settings: PlasticScene, ground: { width: number; depth: number }) {
+    constructor(
+        scene: THREE.Scene,
+        renderer: THREE.WebGPURenderer,
+        settings: PlasticScene,
+        ground: { width: number; depth: number },
+        options?: { autoEnv?: boolean },
+    ) {
         this.scene = scene
         this.settings = settings
 
@@ -65,7 +73,7 @@ export default class StudioLighting {
 
         this.pmrem = new THREE.PMREMGenerator(renderer)
         // PMREM needs the WebGPU backend, which starts asynchronously.
-        renderer.init().then(() => this.rebuildEnv())
+        if (options?.autoEnv !== false) renderer.init().then(() => this.rebuildEnv())
         this.apply()
     }
 
@@ -102,15 +110,25 @@ export default class StudioLighting {
         this.envTimer = window.setTimeout(() => this.rebuildEnv(), 120)
     }
 
-    public rebuildEnv() {
-        if (this.disposed) return
-        const envScene = createStudioEnvScene(this.settings.env)
+    /** Builds a PMREM render target for the given studio environment colours. Caller owns disposal. */
+    public bakeEnv(env: StudioEnv = this.settings.env): THREE.RenderTarget {
+        const envScene = createStudioEnvScene(env)
         const target = this.pmrem.fromScene(envScene, this.shadow.envBlur)
         envScene.traverse((object) => {
             if (!(object instanceof THREE.Mesh)) return
             object.geometry.dispose()
             object.material.dispose()
         })
+        return target
+    }
+
+    public rebuildEnv() {
+        if (this.disposed) return
+        if (this.onEnvRebuild) {
+            this.onEnvRebuild()
+            return
+        }
+        const target = this.bakeEnv(this.settings.env)
         this.scene.environment = target.texture
         this.envTarget?.dispose()
         this.envTarget = target

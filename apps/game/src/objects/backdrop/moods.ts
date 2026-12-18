@@ -17,7 +17,9 @@ export interface Mood {
     bounce: { color: string; intensity: number }
 }
 
-export const MOODS: Record<'easy' | 'medium' | 'hard' | 'milkmaid', Mood> = {
+export type MoodName = 'easy' | 'medium' | 'hard' | 'milkmaid'
+
+export const MOODS: Record<MoodName, Mood> = {
     // Pale pink with black spots: soft, almost neutral, a pink sheen.
     easy: {
         envIntensity: 1,
@@ -90,16 +92,16 @@ export function applyMood(settings: PlasticScene, m: Mood): boolean {
 }
 
 /** Debug panel: one folder per background, every value editable. */
-export function addMoodsGui(parent: GUI, state: { on: boolean; envSteps: number }, onEnv: () => void) {
+export function addMoodsGui(parent: GUI, state: { on: boolean }, onEnv: (name: MoodName) => void) {
     const f = parent.addFolder('background moods (lights & reflections)').close()
     f.add(state, 'on').name('follow the backgrounds')
-    f.add(state, 'envSteps', 1, 20, 1).name('reflection updates per crossfade')
-    for (const [name, m] of Object.entries(MOODS)) {
+    for (const [name, m] of Object.entries(MOODS) as [MoodName, Mood][]) {
         const g = f.addFolder(name).close()
+        const rebuild = () => onEnv(name)
         g.add(m, 'envIntensity', 0, 3, 0.01).name('reflection strength')
-        g.addColor(m.env, 'horizon').name('reflection horizon').onChange(onEnv)
-        g.addColor(m.env, 'sky').name('reflection sky').onChange(onEnv)
-        g.addColor(m.env, 'ground').name('reflection ground').onChange(onEnv)
+        g.addColor(m.env, 'horizon').name('reflection horizon').onChange(rebuild)
+        g.addColor(m.env, 'sky').name('reflection sky').onChange(rebuild)
+        g.addColor(m.env, 'ground').name('reflection ground').onChange(rebuild)
         g.addColor(m.sun, 'color').name('key colour')
         g.add(m.sun, 'intensity', 0, 10, 0.05).name('key strength')
         g.addColor(m.rim, 'color').name('rim colour')

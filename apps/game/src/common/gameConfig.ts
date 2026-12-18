@@ -196,7 +196,7 @@ export const REWARDS_CONFIG = {
     calmRate: 0.6, // how fast it closes in: fully in 1 / this seconds
     releaseFlash: 0.6,
     releaseBurst: 70,
-    releaseStop: 0.18,
+    releaseStop: 0.06,
     releaseShake: 1,
 }
 
