@@ -174,13 +174,13 @@ flowchart TD
     MW --> SW["StorybookWorld<br/>une zone à la fois"]
 
     MW --> STATION["MilkingStation<br/>pis, tétine, main, gouttes, seau, icônes"]
-    MW --> COW["Cow"]
-    MW --> SCEN["Scenery<br/>clôture, ferme"]
+    MW --> COW["Cow<br/>cachée par défaut"]
+    MW --> SCEN["Scenery<br/>sol, clôture, ferme<br/>cachés par défaut"]
     MW --> BACK["DifficultyBackdrops<br/>+ StudioBackdrop"]
     MW --> MOOD["MoodLighting<br/>lumière par fond"]
     MW --> QUAL["Quality<br/>qualité adaptative"]
     MW --> INPUT["Input<br/>souris, Espace, manette"]
-    MW --> PIECE["Piece x 8<br/>un .glb + son PlasticLook"]
+    MW --> PIECE["Piece x 8<br/>un .glb + son PlasticLook<br/>tous chargés, pas tous visibles"]
 
     STATION --> BOUNCE["UdderBounce<br/>ressorts"]
     STATION --> TEAT["MilkedTeat<br/>tétine remodelée"]
@@ -198,6 +198,17 @@ flowchart TD
     GW --> CABIN["CabinetInput"]
     GW --> LOG["GameLog"]
 ```
+
+**Ce qu'on voit vraiment en jeu.** Par défaut, le fond est le fond studio rose avec les fonds de difficulté d'Émilien (`studioBackground: true` dans `MilkingWorld`). Dans ce mode, la scène 3D visible ne contient que :
+
+- le pis riggé `PR_Udder_B` (sa tétine avant droite est la tétine traitée) ;
+- le bras `CH_Hand_A` ;
+- le jet et les gouttes de lait ;
+- les lumières (studio + ambiance du fond).
+
+Le fond (images, carte de titre, couche arrière du GO!) n'est pas un objet 3D : c'est le `backgroundNode` de la scène, un shader dessiné derrière tout. Les icônes des zones, le score, les badges, le menu sont en DOM par-dessus le canvas.
+
+Sont **chargés mais cachés** : la vache `CH_Cow_A`, le décor `Scenery` (sol vert, rangée de `PR_Fence_A`, ferme `EN_House_A`), le seau `PR_MilkBucket_A` (caché sur le fond rose), l'anneau `PR_MilkRing_A` (caché, il ne sert que de tolérance), l'ancien pis `PR_Udder_A` et sa tétine `PR_Teat_A` (remplacés par le pis riggé). La vache et le décor ne réapparaissent qu'en décochant « pink studio background » dans le panneau de debug (dossier « background ») : c'est le décor de ferme d'avant le fond rose.
 
 La séparation la plus importante :
 
