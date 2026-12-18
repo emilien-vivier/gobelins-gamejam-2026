@@ -16,6 +16,9 @@ export const TITLES: Record<number, { name: string; width: number; height: numbe
     3: { name: 'orgasmilk', width: 1006, height: 112 }, // "Orgasmilk": the milkmaid background
 }
 
+/** His "GO!" when a game starts (Émilien, 2026-12-17): the same two layers, shorter, with a camera shake. */
+export const GO_CARD = { name: 'go', width: 336, height: 112 }
+
 /** Looks of the title cards (debug panel). Claude's values, to confirm. */
 export const TITLE_LOOK = {
     widthFrac: 0.62, // the title's width, as a share of the window's
@@ -24,6 +27,9 @@ export const TITLE_LOOK = {
     inTime: 0.35, // seconds to come in (grows from popScale, fades in) ...
     outTime: 0.4, // ... and to go (fades out, shrinks a little)
     popScale: 1.35,
+    goTime: 1.1, // s "GO!" stays, fades included (the game does not wait for it) ...
+    goWidthFrac: 0.4, // ... its width, share of the window's ...
+    goShake: 0.45, // ... and the camera shake it starts with (game shake units; a hit is 0.25, a miss 0.5)
 }
 
 const easeOutBack = (t: number) => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2
@@ -33,6 +39,7 @@ export default class TitleCards {
     private images: Record<string, HTMLImageElement> = {}
     private t = -1 // seconds since the card started; -1 = none shown
     private current: (typeof TITLES)[number] | null = null
+    private total = 0 // s the card shown stays
 
     private backdrops: DifficultyBackdrops
 
@@ -44,7 +51,7 @@ export default class TitleCards {
         this.front.hidden = true
         layer.append(this.front)
         // Load the back layers now, so a card can be drawn at once when its mode starts.
-        for (const t of Object.values(TITLES)) {
+        for (const t of [...Object.values(TITLES), GO_CARD]) {
             const img = new Image()
             img.src = `/titles/${t.name}-back.svg`
             this.images[t.name] = img
@@ -54,15 +61,25 @@ export default class TitleCards {
     /** Where the title sits now, in pixels. */
     private rect(scale: number) {
         const c = this.current!, L = TITLE_LOOK
-        const w = Math.min(innerWidth * L.widthFrac, c.width * L.maxScale) * scale, h = (w * c.height) / c.width
+        const frac = c === GO_CARD ? L.goWidthFrac : L.widthFrac
+        const w = Math.min(innerWidth * frac, c.width * L.maxScale) * scale, h = (w * c.height) / c.width
         return { x: innerWidth / 2 - w / 2, y: innerHeight * L.centerY - h / 2, w, h }
     }
 
     /** A mode starts: its title card. */
     show(mode: number) {
         const c = TITLES[mode]
-        if (!c) return
+        if (c) this.showCard(c, GAME_CONFIG.modes.titleTime)
+    }
+
+    /** A game starts: his "GO!". */
+    go() {
+        this.showCard(GO_CARD, TITLE_LOOK.goTime)
+    }
+
+    private showCard(c: (typeof TITLES)[number], total: number) {
         this.current = c
+        this.total = total
         this.t = 0
         this.front.src = `/titles/${c.name}-front.svg`
         // The back layer, drawn once, stretched to the canvas: the canvas keeps one size (its GPU texture
@@ -89,9 +106,10 @@ export default class TitleCards {
     update(dt: number) {
         if (this.t < 0 || !this.current) return
         this.t += dt
-        const L = TITLE_LOOK, total = GAME_CONFIG.modes.titleTime
+        const L = TITLE_LOOK, total = this.total
         if (this.t >= total) return this.reset()
-        const tin = Math.min(1, this.t / L.inTime), tout = Math.max(0, (this.t - (total - L.outTime)) / L.outTime)
+        const inTime = Math.min(L.inTime, total / 3), outTime = Math.min(L.outTime, total / 3)
+        const tin = Math.min(1, this.t / inTime), tout = Math.max(0, (this.t - (total - outTime)) / outTime)
         const alpha = Math.min(tin * 1.5, 1) * (1 - tout)
         const scale = (L.popScale + (1 - L.popScale) * easeOutBack(tin)) * (1 - 0.1 * tout)
         const r = this.rect(scale)

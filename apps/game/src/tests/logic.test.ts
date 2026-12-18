@@ -352,7 +352,7 @@ describe('tutorial', () => {
         const S = createState()
         startTutorial(S)
         expect(S.phase).toBe('tutorial')
-        expect(TUTORIAL.map((t) => t.name)).toEqual(['Click', 'Hold', 'Slide', 'Hold, then slide', 'Click, slide, hold', 'Hold, slide, hold'])
+        expect(TUTORIAL.map((t) => t.label)).toEqual(['PRESS', 'HOLD', 'HOLD AND SLIDE'])
         expect(run(S, 600, 0.5, 0)).toEqual([]) // 10 s waiting: no miss
         expect(S.stress).toBe(0)
         expect(run(S, 1, 0.5, 1)).toEqual(['zoneHit'])
@@ -379,7 +379,7 @@ describe('tutorial', () => {
             bot.events(ev)
             seen.push(...ev.map((e) => e.type))
         }
-        expect(seen.filter((e) => e === 'zoneHit')).toHaveLength(6)
+        expect(seen.filter((e) => e === 'zoneHit')).toHaveLength(3)
         expect(seen.filter((e) => e === 'tutorialDone')).toHaveLength(1)
     })
 })
