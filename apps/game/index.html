@@ -12,7 +12,7 @@ html.cabinet,html.cabinet *{cursor:none!important} /* on the arcade cabinet noth
 /* His font (Émilien, 2026-12-17): Modulator Var, a weight axis 25 to 500 (wider and chunkier as it grows). */
 @font-face{font-family:Modulator;src:url(/fonts/ModulatorVar.woff2) format("woff2");font-weight:25 500;font-display:block}
 /* Juicy (Émilien, 2026-12-16): the score, the +N flying to it, the stress frame. */
-#score{right:32px;top:32px;transform-origin:60% 50%} /* top right, 32 px in (Émilien, 2026-12-17); JUICY.scoreRight/scoreTop */
+#score{right:32px;top:32px;transform-origin:100% 0%} /* top right, 32 px in (Émilien, 2026-12-17); grows inward on bounce so it never clips off screen */
 #score svg{display:block;overflow:visible}
 #juicy{inset:0;overflow:hidden}
 #juicy .titleFront{position:absolute;pointer-events:none;height:auto}
