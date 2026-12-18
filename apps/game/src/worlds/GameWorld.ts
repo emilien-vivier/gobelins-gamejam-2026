@@ -223,9 +223,10 @@ export default class GameWorld extends MilkingWorld {
         if (this.frozen || this.menu.screen) {
             // Frozen: what the controller does is read and dropped; the frame is still drawn, so the debug panel's changes show.
             // Behind the title and the menu (a fresh game, not paused), let the scene finish settling (background slide back to easy, udder, drops).
-            const sceneDt = this.frozen || this.menu.screen === 'pause' ? 0 : dt
+            const paused = this.frozen || this.menu.screen === 'pause'
+            const sceneDt = paused ? 0 : dt
             this.input.sample()
-            this.stage(S, sceneDt, [])
+            this.stage(S, sceneDt, [], undefined, paused)
             this.hud.update(S, this.station, [], sceneDt)
             return
         }

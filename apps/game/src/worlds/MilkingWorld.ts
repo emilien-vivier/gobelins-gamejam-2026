@@ -98,7 +98,7 @@ export default class MilkingWorld extends World {
     }
 
     /** Shows the game's state: backgrounds, lights, camera, cow and milking station. `fx`: the rewards' boosts (the game only). */
-    protected stage(S: State, dt: number, events: GameEvent[], fx: StageFx = NO_FX) {
+    protected stage(S: State, dt: number, events: GameEvent[], fx: StageFx = NO_FX, paused = false) {
         const camera = this.experience.camera, studio = this.params.studioBackground
         this.quality.update(this.experience.time.delta)
         this.backdrops.update(S.phase === 'tutorial' ? 0 : S.mode, dt)
@@ -110,7 +110,7 @@ export default class MilkingWorld extends World {
         this.station.react(events, fx.bounce)
         camera.calm = fx.calm
         camera.update(dt)
-        camera.frame(this.station.focus, studio, dt > 0 ? S.shake + fx.shake : 0)
+        camera.frame(this.station.focus, studio, paused ? 0 : S.shake + fx.shake)
         this.cow.update(dt, S.stress / GAME_CONFIG.stress.limit)
         this.station.update(S, dt)
     }
