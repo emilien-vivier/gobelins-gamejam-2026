@@ -349,7 +349,7 @@ export const TUTORIAL: { label: string; spec: ZoneSpec }[] = [
 ]
 
 export function startTutorial(S: State) {
-    Object.assign(S, { phase: 'tutorial', tutorial: 0, milk: 0, combo: 0, streak: 0, stress: 0, jet: 0, level: 0, diff: 0, mode: 0, elapsed: 0, score: 0 })
+    Object.assign(S, { phase: 'tutorial', tutorial: 0, milk: 0, combo: 0, streak: 0, stress: 0, shake: 0, flow: 0, jet: 0, level: 0, diff: 0, mode: 0, elapsed: 0, score: 0 })
     S.zone.big = false
     S.floats.length = 0
     tutorialZone(S)
@@ -365,7 +365,7 @@ function tutorialZone(S: State) {
 export function resetGame(S: State, rng: Rng = Math.random): GameEvent[] {
     const ev: GameEvent[] = []
     Object.assign(S, {
-        level: 0, diff: 0, mode: 0, elapsed: 0, score: 0, stress: 0, milk: 0, flow: 0, jet: 0,
+        level: 0, diff: 0, mode: 0, elapsed: 0, score: 0, stress: 0, shake: 0, milk: 0, flow: 0, jet: 0,
         phase: 'intro', t: 0, combo: 0, streak: 0,
     })
     S.zone.big = false

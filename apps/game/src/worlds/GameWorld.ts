@@ -115,6 +115,7 @@ export default class GameWorld extends MilkingWorld {
     /** A new game, at once: no title or end screen (Émilien, 2026-12-15). */
     private newGame(go = false) {
         const events = resetGame(this.S)
+        this.experience.camera.reset()
         this.hud.reset()
         this.titles.reset()
         this.rewards.reset()
@@ -221,9 +222,11 @@ export default class GameWorld extends MilkingWorld {
         if (this.menu.screen === 'title' && this.menu.elapsed > MENU.titleTime) this.menu.open('menu')
         if (this.frozen || this.menu.screen) {
             // Frozen: what the controller does is read and dropped; the frame is still drawn, so the debug panel's changes show.
+            // Behind the title and the menu (a fresh game, not paused), let the scene finish settling (background slide back to easy, udder, drops).
+            const sceneDt = this.frozen || this.menu.screen === 'pause' ? 0 : dt
             this.input.sample()
-            this.stage(S, 0, [])
-            this.hud.update(S, this.station, [], 0)
+            this.stage(S, sceneDt, [])
+            this.hud.update(S, this.station, [], sceneDt)
             return
         }
         const tutorial = S.phase === 'tutorial'
@@ -245,9 +248,15 @@ export default class GameWorld extends MilkingWorld {
             const game = this.log.finish(S)
             if (game.zones.some((z) => z.result === 'hit')) this.saveGame(game)
             // The cow is too stressed: the game is logged and the menu comes back (Émilien, 2026-12-18).
+            // Return before staging the losing frame's events so its stress kick does not hit the fresh scene.
             this.newGame()
             this.quiet()
+            this.wasFlowing = false
+            this.prevHeld = 0
             this.menu.open('menu')
+            this.stage(S, dt, [])
+            this.hud.update(S, this.station, [], dt)
+            return
         }
         // The slide sound whenever the hand is pressed and moves, whatever the zone (Émilien, 2026-12-16):
         // its volume follows the hand's speed, so it fades out when the hand stops or lets go.

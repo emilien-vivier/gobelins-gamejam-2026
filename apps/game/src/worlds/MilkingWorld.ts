@@ -110,7 +110,7 @@ export default class MilkingWorld extends World {
         this.station.react(events, fx.bounce)
         camera.calm = fx.calm
         camera.update(dt)
-        camera.frame(this.station.focus, studio, S.shake + fx.shake)
+        camera.frame(this.station.focus, studio, dt > 0 ? S.shake + fx.shake : 0)
         this.cow.update(dt, S.stress / GAME_CONFIG.stress.limit)
         this.station.update(S, dt)
     }
