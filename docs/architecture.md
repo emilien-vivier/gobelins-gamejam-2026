@@ -576,7 +576,7 @@ Repérées par l'audit, non faites, à décider :
 
 - Garder en cache une carte d'environnement par fond (plus de mémoire vidéo, plus de reconstruction).
 - Convertir les sons WAV (2.3 Mo) en mp3 ou ogg.
-- Ne pas charger la vache et la ferme (870 Ko) quand le fond studio les cache.
+- Ne pas charger la vache et la ferme quand le fond studio les cache. Ce que ces objets cachés coûtent aujourd'hui : **au chargement**, le téléchargement (vache 356 Ko, ferme 496 Ko, clôture, seau, anneau, ancien pis et tétine environ 150 Ko), le décodage et la création de leurs matériaux ; **à chaque image**, aucun dessin (three.js saute tout objet `visible = false`, donc ni draw call ni shader, et sa géométrie n'est pas envoyée au GPU tant qu'il n'a jamais été dessiné), mais l'animation idle de la vache tourne quand même (`Cow.update` appelle `mixer.update`), et three.js recalcule les matrices de tous les objets, cachés compris. C'est petit à côté du rendu.
 
 ---
 
