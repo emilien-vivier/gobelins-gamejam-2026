@@ -67,6 +67,12 @@ export default class Camera {
         this.punch = Math.max(this.punch, amount)
     }
 
+    /** Clears any active zoom kick or calm zoom (e.g. when resetting a game). */
+    public reset() {
+        this.punch = 0
+        this.calm = 0
+    }
+
     public update(dt: number) {
         this.punch = Math.max(0, this.punch - dt * 5)
     }

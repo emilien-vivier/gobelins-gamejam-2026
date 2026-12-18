@@ -1,0 +1,5 @@
+# Netlify: hosts the game's production build, the public URL the Axis arcade cabinet's hub needs
+# (see "Arcade cabinet (Axis)" in apps/game/README.md). Netlify installs with pnpm at the root.
+[build]
+  command = "pnpm build:game"
+  publish = "apps/game/dist"

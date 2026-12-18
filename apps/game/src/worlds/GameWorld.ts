@@ -73,10 +73,15 @@ export default class GameWorld extends MilkingWorld {
         localStorage.setItem(PLAYER, this.who.name)
         this.log.player = this.who.name || undefined
 
-        // The controller bar shows with the debug panel: it is a dev tool, not part of the game's screen.
+        // The controller bar (and its serial debug readout) shows with the debug panel: it is a dev tool, not part of the game's screen.
         const helpers = experience.helpers
-        this.controllerBar.hidden = !helpers.visible
-        helpers.on('toggle', () => { this.controllerBar.hidden = !helpers.visible })
+        const controllerDbg = document.getElementById('dbg') as HTMLElement
+        const syncDevBar = () => {
+            this.controllerBar.hidden = !helpers.visible
+            if (!helpers.visible) controllerDbg.hidden = true
+        }
+        syncDevBar()
+        helpers.on('toggle', syncDevBar)
 
         window.addEventListener('keydown', (event) => {
             if (typing(event)) return
@@ -86,6 +91,9 @@ export default class GameWorld extends MilkingWorld {
             else if (key === 't' && !this.menu.screen) startTutorial(this.S)
         })
 
+        // On the arcade cabinet: Home's "quit?" overlay and the cabinet's sleep hold the game still,
+        // like the dev pause but without its PAUSE tag (axis-api draws its own overlay).
+        experience.cabinet.on('hold', (on: boolean) => { if (on) this.quiet() })
         // The cabinet (Émilien, 2026-12-17): joystick 1 moves through the buttons, A1 validates, and
         // in game A1 opens the pause screen. Every cabinet control has a key on a computer (CABINET_KEYS).
         this.cabinet.on('button', (key: string, id: number) => { if (key === 'a' && id === 1) this.pressA1() })
@@ -101,12 +109,13 @@ export default class GameWorld extends MilkingWorld {
 
     protected onPress() {
         this.audio.init() // the browser only allows sound after a press
-        if (!this.pause.on && !this.menu.screen) this.audio.click(this.rewards.pressPitch(this.S)) // a click on each press (Émilien's sounds), one note up per combo hit
+        if (!this.frozen && !this.menu.screen) this.audio.click(this.rewards.pressPitch(this.S)) // a click on each press (Émilien's sounds), one note up per combo hit
     }
 
     /** A new game, at once: no title or end screen (Émilien, 2026-12-15). */
     private newGame(go = false) {
         const events = resetGame(this.S)
+        this.experience.camera.reset()
         this.hud.reset()
         this.titles.reset()
         this.rewards.reset()
@@ -132,13 +141,13 @@ export default class GameWorld extends MilkingWorld {
             return menu.open('pause')
         }
         switch (menu.choice) {
-            case 'START': return this.start()
-            case 'RESUME': return menu.close()
-            case 'BACK TO MENU':
+            case 'JOUER': return this.start()
+            case 'REPRENDRE': return menu.close()
+            case 'RETOUR AU MENU':
                 // The game left is not logged (Claude's choice): only lost games are.
                 this.newGame()
                 return menu.open('menu')
-            case 'LEADERBOARD': return // to do: what it shows is Émilien's call
+            case 'CLASSEMENT': return // to do: what it shows is Émilien's call
         }
     }
 
@@ -169,6 +178,9 @@ export default class GameWorld extends MilkingWorld {
         this.pausedTag.hidden = !on
         this.quiet()
     }
+
+    /** The dev pause, or the cabinet holding the game (Home overlay, sleep). */
+    private get frozen() { return this.pause.on || this.experience.cabinet.held }
 
     /** Jumps straight to a mode's transition (its title card and background slide), without playing up to it. */
     private jumpToMode(mode: number) {
@@ -206,13 +218,15 @@ export default class GameWorld extends MilkingWorld {
 
     public update() {
         const S = this.S, dt = Math.min(0.05, Math.max(0.001, this.experience.time.delta / 1000))
-        if (!this.pause.on) this.menu.update(dt) // also while closed: its overlay fades out
+        if (!this.frozen) this.menu.update(dt) // also while closed: its overlay fades out
         if (this.menu.screen === 'title' && this.menu.elapsed > MENU.titleTime) this.menu.open('menu')
-        if (this.pause.on || this.menu.screen) {
+        if (this.frozen || this.menu.screen) {
             // Frozen: what the controller does is read and dropped; the frame is still drawn, so the debug panel's changes show.
+            // Behind the title and the menu (a fresh game, not paused), let the scene finish settling (background slide back to easy, udder, drops).
+            const sceneDt = this.frozen || this.menu.screen === 'pause' ? 0 : dt
             this.input.sample()
-            this.stage(S, 0, [])
-            this.hud.update(S, this.station, [], 0)
+            this.stage(S, sceneDt, [])
+            this.hud.update(S, this.station, [], sceneDt)
             return
         }
         const tutorial = S.phase === 'tutorial'
@@ -222,7 +236,6 @@ export default class GameWorld extends MilkingWorld {
         const events: GameEvent[] = update(S, this.input.sample(), dt)
         for (const e of events) this.audio.play(e)
         for (const e of events) if (e.type === 'modeUp') this.titles.show(e.mode)
-        this.titles.update(dt)
         if (tutorial) {
             // The tutorial is never logged; once every move is done, the first game starts.
             if (events.some((e) => e.type === 'tutorialDone')) {
@@ -235,9 +248,15 @@ export default class GameWorld extends MilkingWorld {
             const game = this.log.finish(S)
             if (game.zones.some((z) => z.result === 'hit')) this.saveGame(game)
             // The cow is too stressed: the game is logged and the menu comes back (Émilien, 2026-12-18).
+            // Return before staging the losing frame's events so its stress kick does not hit the fresh scene.
             this.newGame()
             this.quiet()
+            this.wasFlowing = false
+            this.prevHeld = 0
             this.menu.open('menu')
+            this.stage(S, dt, [])
+            this.hud.update(S, this.station, [], dt)
+            return
         }
         // The slide sound whenever the hand is pressed and moves, whatever the zone (Émilien, 2026-12-16):
         // its volume follows the hand's speed, so it fades out when the hand stops or lets go.
@@ -252,6 +271,7 @@ export default class GameWorld extends MilkingWorld {
         // The rewards: effects that grow with the combo and the time survived. During a hit-stop
         // the picture freezes (seen = 0) while the rules above keep running.
         const seen = this.rewards.update(S, events, zone, dt, { burst: (n, speed, size) => this.station.burst(n, speed, size), flyers: this.hud.flyers })
+        this.titles.update(seen)
         this.stage(S, seen, events, this.rewards.fx)
         this.hud.update(S, this.station, events, seen)
     }

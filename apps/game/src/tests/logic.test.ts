@@ -232,11 +232,11 @@ describe('endless mode', () => {
         expect(variantWeights(45)).toMatchObject({ slideHold: 1.1875, clickHold: 0, holdHold: 0 })
         expect(variantWeights(1000)).toEqual({ click: 3, slideClick: 1, hold: 1, slideHold: 3, clickHold: 3, holdHold: 3 })
     })
-    it('a new game starts with a calm cow, level 0, no milk', () => {
+    it('a new game starts with a calm cow, level 0, no milk, no shake', () => {
         const S = playing()
-        Object.assign(S, { stress: 70, level: 7, elapsed: 120, milk: 9, score: 90, phase: 'over' })
+        Object.assign(S, { stress: 70, shake: 0.5, level: 7, elapsed: 120, milk: 9, score: 90, phase: 'over' })
         expect(resetGame(S, () => 0.5).map((e) => e.type)).toEqual(['start'])
-        expect([S.stress, S.level, S.elapsed, S.milk, S.score, S.phase]).toEqual([0, 0, 0, 0, 0, 'intro'])
+        expect([S.stress, S.shake, S.level, S.elapsed, S.milk, S.score, S.phase]).toEqual([0, 0, 0, 0, 0, 0, 'intro'])
     })
 })
 
@@ -352,7 +352,7 @@ describe('tutorial', () => {
         const S = createState()
         startTutorial(S)
         expect(S.phase).toBe('tutorial')
-        expect(TUTORIAL.map((t) => t.label)).toEqual(['PRESS', 'HOLD', 'HOLD AND SLIDE'])
+        expect(TUTORIAL.map((t) => t.label)).toEqual(['PRESSE', 'MAINTIENS', 'MAINTIENS ET GLISSE'])
         expect(run(S, 600, 0.5, 0)).toEqual([]) // 10 s waiting: no miss
         expect(S.stress).toBe(0)
         expect(run(S, 1, 0.5, 1)).toEqual(['zoneHit'])

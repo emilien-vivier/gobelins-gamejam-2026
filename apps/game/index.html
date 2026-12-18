@@ -1,17 +1,18 @@
 <!doctype html>
-<html lang="en">
+<html lang="fr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Milking mini-game</title>
+<title>Branle-bas de combat</title>
 <style>
 html,body{margin:0;height:100%;background:#f4efe6;overflow:hidden;touch-action:none;overscroll-behavior:none;font-family:system-ui,sans-serif;color:#2b2a33}
 canvas{display:block;width:100vw;height:100vh;cursor:ns-resize;user-select:none;-webkit-user-select:none}
 [hidden]{display:none!important}
+html.cabinet,html.cabinet *{cursor:none!important} /* on the arcade cabinet nothing points: no cursor in the middle of the screen */
 /* His font (Émilien, 2026-12-17): Modulator Var, a weight axis 25 to 500 (wider and chunkier as it grows). */
 @font-face{font-family:Modulator;src:url(/fonts/ModulatorVar.woff2) format("woff2");font-weight:25 500;font-display:block}
 /* Juicy (Émilien, 2026-12-16): the score, the +N flying to it, the stress frame. */
-#score{right:32px;top:32px;transform-origin:60% 50%} /* top right, 32 px in (Émilien, 2026-12-17); JUICY.scoreRight/scoreTop */
+#score{right:32px;top:32px;transform-origin:100% 0%} /* top right, 32 px in (Émilien, 2026-12-17); grows inward on bounce so it never clips off screen */
 #score svg{display:block;overflow:visible}
 #juicy{inset:0;overflow:hidden}
 #juicy .titleFront{position:absolute;pointer-events:none;height:auto}
@@ -54,7 +55,7 @@ canvas{display:block;width:100vw;height:100vh;cursor:ns-resize;user-select:none;
 <div class="hud" id="juicy"></div>
 <div class="hud" id="paused" hidden>FROZEN (debug panel)</div>
 <div class="hud" id="floats"></div>
-<div id="ui"><button id="bConn">Connect the controller</button><button id="bInv" disabled>Reverse direction</button><label>Position <select id="selP" disabled></select></label><label>Pressure <select id="selQ" disabled></select></label><label>top <input id="cTop" type="number" step="any"></label><label>bottom <input id="cBot" type="number" step="any"></label><label>rest <input id="cRest" type="number" step="any"></label><label>max <input id="cFull" type="number" step="any"></label><span id="st"></span></div>
+<div id="ui" hidden><button id="bConn">Connect the controller</button><button id="bInv" disabled>Reverse direction</button><label>Position <select id="selP" disabled></select></label><label>Pressure <select id="selQ" disabled></select></label><label>top <input id="cTop" type="number" step="any"></label><label>bottom <input id="cBot" type="number" step="any"></label><label>rest <input id="cRest" type="number" step="any"></label><label>max <input id="cFull" type="number" step="any"></label><span id="st"></span></div>
 <pre id="dbg" hidden></pre>
 <script type="module" src="/src/main.ts"></script>
 </body>

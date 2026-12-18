@@ -15,7 +15,7 @@ The arcade ring controller: a ring slides along a tube (the teat) and can be squ
 | laser XSHUT, GPIO1 | not connected (XSHUT to GND turns the laser off) |
 | pressure sensor | A0 (an FSR needs a 10 kΩ resistor from A0 to GND, its other leg on 5V) |
 
-The laser looks along the tube at the ring: in Émilien's tube it reads about 30 mm (top) to 110 mm (bottom). About 8190 means it sees nothing. Under about 30 mm its readings get unreliable.
+The laser looks along the tube at the ring: in Émilien's tube it reads about 60 mm (top) to 130 mm (bottom) (his values, 2026-12-17; the game's defaults). About 8190 means it sees nothing. Under about 30 mm its readings get unreliable.
 
 ## Upload
 
@@ -24,6 +24,8 @@ The laser looks along the tube at the ring: in Émilien's tube it reads about 30
 3. Upload. In the serial monitor (115200 baud, "New line"), send `type:ping`: the board answers `type:ready__controller:paf_controller`. "Sensor init failed" means the laser does not answer on I²C: check the wiring first.
 
 Close the serial monitor before playing: only one program can open the port at a time.
+
+**On the Axis arcade cabinet**, plug the board into the cabinet: its launcher opens the port, sends the same `type:ping` and keeps the board once it answers `type:ready__controller:paf_controller`, then passes its lines to the game (see "Arcade cabinet (Axis)" in `apps/game/README.md`). Nothing to click in the game. The launcher tries 115200 baud first, our speed. If the board's name changes in the firmware, change `CONTROLLER_CONFIG.cabinetName` too.
 
 ## Protocol (115200 baud, one message per line, ending in `\r\n`)
 

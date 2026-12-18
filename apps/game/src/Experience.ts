@@ -5,6 +5,7 @@ import Helpers from './utils/Helpers'
 import Camera from './utils/Camera'
 import Renderer from './utils/Renderer'
 import Ressources from './utils/Ressources'
+import Cabinet from './utils/Cabinet'
 import sources from './common/sources'
 import type World from './classes/World'
 
@@ -17,6 +18,8 @@ export default class Experience {
     public sizes = new Sizes()
     public time = new Time()
     public helpers = new Helpers()
+    /** The Axis arcade cabinet (inputs, Home and sleep); idle on a computer. Made now: the launcher looks for axis-api as the page loads. */
+    public cabinet = new Cabinet()
     public camera: Camera
     public renderer: Renderer
     public ressources: Ressources

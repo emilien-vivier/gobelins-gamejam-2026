@@ -1,5 +1,6 @@
 import { CONTROLLER_CONFIG } from '../common/gameConfig'
 import { LineBuffer, PING_LINE } from '../game/serialProtocol'
+import type Cabinet from './Cabinet'
 
 // The link to the arcade ring controller: Web Serial in Chrome or Edge, or a fake controller that
 // plays the same protocol, for working without the hardware (dev, bots). It only moves text: lines
@@ -7,7 +8,10 @@ import { LineBuffer, PING_LINE } from '../game/serialProtocol'
 //
 // Web Serial asks the player to pick the port once, after a click (a browser rule). Chrome then
 // remembers it for this site, so the next loads, and a controller plugged back in, reconnect on
-// their own: the cabinet needs that click only once.
+// their own.
+//
+// On the Axis arcade cabinet the launcher holds the port and passes the board's lines on
+// (utils/Cabinet.ts): `attachCabinet` takes them, and Web Serial stays unused.
 
 /* Minimal Web Serial typings (the DOM lib does not ship them). */
 interface SerialPortLike extends EventTarget {
@@ -21,7 +25,7 @@ interface SerialLike extends EventTarget {
     getPorts(): Promise<SerialPortLike[]>
 }
 
-export type LinkState = 'off' | 'connecting' | 'waiting' | 'ready' | 'fake'
+export type LinkState = 'off' | 'connecting' | 'waiting' | 'ready' | 'fake' | 'cabinet'
 
 export default class SerialLink {
     public state: LinkState = 'off'
@@ -143,10 +147,44 @@ export default class SerialLink {
         try { await writer.write(new TextEncoder().encode(text)) } catch { /* port closing */ } finally { writer.releaseLock() }
     }
 
+    /** The cabinet's launcher relays the controller: it opened the port and did the handshake. */
+    attachCabinet(cabinet: Cabinet) {
+        const start = (name: string) => {
+            if (this.state === 'cabinet') return
+            if (this.port) void this.disconnect()
+            this.stopFake()
+            this.state = 'cabinet'
+            this.controller = name
+            this.lines.clear()
+            this.onOpen()
+            this.onStatus(`Controller "${name}" ready (cabinet)`)
+        }
+        cabinet.on('controller', (connected: boolean, name: string) => {
+            if (connected) start(name)
+            else if (this.state === 'cabinet') this.setOff(`Cabinet: controller "${name}" unplugged. Plug it back in: it reconnects on its own.`)
+        })
+        cabinet.on('line', (line: string) => {
+            // A line without a "connected" first (a launcher that missed it) still means it is there.
+            if (this.state !== 'cabinet') start(CONTROLLER_CONFIG.cabinetName)
+            this.lineCount++
+            this.onLine(line)
+        })
+        // Shown in the controller bar (#debug in the URL): what the cabinet is waiting for.
+        const waiting = () => {
+            if (this.state === 'off') this.onStatus(`Cabinet: waiting for the controller "${CONTROLLER_CONFIG.cabinetName}" (the launcher pings every USB board plugged in)`)
+        }
+        cabinet.on('machine', waiting)
+        if (cabinet.machine) waiting()
+        cabinet.on('other', (name: string) => {
+            if (this.state === 'off') this.onStatus(`Cabinet: a board "${name}" is connected, but the game waits for "${CONTROLLER_CONFIG.cabinetName}" (CONTROLLER_CONFIG.cabinetName)`)
+        })
+        if (cabinet.controller) start(cabinet.controller)
+    }
+
     /** Called by Input when the controller said who it is. */
     ready(name: string) {
         this.controller = name
-        if (this.state === 'fake') return
+        if (this.state === 'fake' || this.state === 'cabinet') return
         this.state = 'ready'
         clearTimeout(this.pingTimer)
         this.onStatus(`Controller "${name}" ready`)

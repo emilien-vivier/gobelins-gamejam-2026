@@ -162,16 +162,18 @@ export default class PointsFlyers {
             this.score.innerHTML = scoreSvg(value)
             fitScoreWidth(this.score)
         }
-        // The bounce: a spring, so several +N in a row keep it going.
+        // The bounce: a spring, so several +N in a row keep it going, capped so rapid drops stay in bounds.
         const J = JUICY, h = Math.min(dt, 1 / 30)
         this.bumpVel += (-J.bounceStiffness * this.bump - J.bounceDamping * this.bumpVel) * h
         this.bump += this.bumpVel * h
+        if (this.bump > 0.55 && this.bumpVel > 0) this.bumpVel = 0
         this.score.style.right = JUICY.scoreRight + 'px'
         this.score.style.top = JUICY.scoreTop + 'px'
         this.score.style.transform = `scale(${Math.max(0.6, 1 + this.bump)})`
     }
 
     private kick() {
-        this.bumpVel += (JUICY.scoreBounce * this.boost.bounce * JUICY.bounceStiffness) / 10
+        const impulse = (JUICY.scoreBounce * this.boost.bounce * JUICY.bounceStiffness) / 10
+        this.bumpVel = Math.min(impulse, this.bumpVel + impulse)
     }
 }

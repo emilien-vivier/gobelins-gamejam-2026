@@ -3,12 +3,13 @@ import type { Controls } from '../game/logic'
 import { CONTROLLER_CONFIG, GAME_CONFIG } from '../common/gameConfig'
 import { mapPosition, mapPressure, parseLine, validPosition, type SerialMessage } from '../game/serialProtocol'
 import SerialLink from './SerialLink'
+import type Cabinet from './Cabinet'
 
 // Controller layer. The mouse simulates the arcade ring controller:
 //   pointer height = ring position along the teat, held click (or Space) = pressure.
 // The real controller (controller/paf_controller: laser height in mm + pressure) plugs in through
-// Web Serial (SerialLink) and replaces the mouse once its first values arrive; the mouse and Space
-// work again as soon as it is unplugged. Its protocol is read in game/serialProtocol.ts.
+// Web Serial (SerialLink), or through the Axis cabinet's launcher (Cabinet), and replaces the mouse
+// once its first values arrive; the mouse and Space work again as soon as it is unplugged. Its protocol is read in game/serialProtocol.ts.
 // A prototype controller that sends plain lines of numbers still works: the position and pressure
 // channels are detected on their own (position stays in 20..120, pressure is the one that goes
 // highest) or picked by hand in the two lists.
@@ -55,7 +56,7 @@ export default class Input {
     private serialDown = false
     private numbers: NumbersState = { vals: [], ip: 0, iq: 3, auto: true, seen: [], inr: [], cnt: 0, n: 0 }
     private el = {
-        st: $('st'), conn: $<HTMLButtonElement>('bConn'), inv: $<HTMLButtonElement>('bInv'),
+        ui: $('ui'), st: $('st'), conn: $<HTMLButtonElement>('bConn'), inv: $<HTMLButtonElement>('bInv'),
         selP: $<HTMLSelectElement>('selP'), selQ: $<HTMLSelectElement>('selQ'), dbg: $('dbg'),
         cfg: { positionTop: $<HTMLInputElement>('cTop'), positionBottom: $<HTMLInputElement>('cBot'), pressureRest: $<HTMLInputElement>('cRest'), pressureFull: $<HTMLInputElement>('cFull') },
     }
@@ -64,7 +65,7 @@ export default class Input {
     private range: () => [number, number]
     private onPress: () => void
 
-    constructor(canvas: HTMLCanvasElement, range: () => [number, number], onPress: () => void) {
+    constructor(canvas: HTMLCanvasElement, range: () => [number, number], onPress: () => void, cabinet?: Cabinet) {
         this.range = range
         this.onPress = onPress
         const set = (e: PointerEvent) => {
@@ -94,6 +95,7 @@ export default class Input {
 
         this.load()
         this.link = new SerialLink((line) => this.onLine(line), (text) => this.status(text), () => this.onOpen())
+        if (cabinet) this.link.attachCabinet(cabinet)
         this.initBar()
         if (import.meta.env.DEV && new URLSearchParams(location.search).has('fakeController')) this.link.startFake()
     }
@@ -239,7 +241,7 @@ export default class Input {
         for (const k of Object.keys(el.cfg) as (keyof typeof el.cfg)[]) {
             if (document.activeElement !== el.cfg[k]) el.cfg[k].value = String(CONTROLLER_CONFIG[k])
         }
-        if (!on) { el.dbg.hidden = true; return }
+        if (!on || el.ui.hidden) { el.dbg.hidden = true; return }
         el.dbg.hidden = false
         const f = (x: number) => (Number.isNaN(x) ? '-' : Number.isInteger(x) ? String(x) : x.toFixed(2))
         let t = (this.link.controller ? `controller: ${this.link.controller}` : `link: ${this.link.state}`) + `   ${this.link.linesPerSecond} lines/s\n`

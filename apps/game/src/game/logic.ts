@@ -343,13 +343,13 @@ function updateZone(S: State, wasSqueezed: boolean, ev: GameEvent[], dt: number)
  * comes back, a done one moves on. No text besides the cloud.
  */
 export const TUTORIAL: { label: string; spec: ZoneSpec }[] = [
-    { label: 'PRESS', spec: { type: 'click', center: 0.5, end: 0.5, first: 'click' } },
-    { label: 'HOLD', spec: { type: 'click', center: 0.45, end: 0.45, first: 'hold' } },
-    { label: 'HOLD AND SLIDE', spec: { type: 'slide', center: 0.25, end: 0.7, first: 'click' } },
+    { label: 'PRESSE', spec: { type: 'click', center: 0.5, end: 0.5, first: 'click' } },
+    { label: 'MAINTIENS', spec: { type: 'click', center: 0.45, end: 0.45, first: 'hold' } },
+    { label: 'MAINTIENS ET GLISSE', spec: { type: 'slide', center: 0.25, end: 0.7, first: 'click' } },
 ]
 
 export function startTutorial(S: State) {
-    Object.assign(S, { phase: 'tutorial', tutorial: 0, milk: 0, combo: 0, streak: 0, stress: 0, jet: 0, level: 0, diff: 0, mode: 0, elapsed: 0, score: 0 })
+    Object.assign(S, { phase: 'tutorial', tutorial: 0, milk: 0, combo: 0, streak: 0, stress: 0, shake: 0, flow: 0, jet: 0, level: 0, diff: 0, mode: 0, elapsed: 0, score: 0 })
     S.zone.big = false
     S.floats.length = 0
     tutorialZone(S)
@@ -365,7 +365,7 @@ function tutorialZone(S: State) {
 export function resetGame(S: State, rng: Rng = Math.random): GameEvent[] {
     const ev: GameEvent[] = []
     Object.assign(S, {
-        level: 0, diff: 0, mode: 0, elapsed: 0, score: 0, stress: 0, milk: 0, flow: 0, jet: 0,
+        level: 0, diff: 0, mode: 0, elapsed: 0, score: 0, stress: 0, shake: 0, milk: 0, flow: 0, jet: 0,
         phase: 'intro', t: 0, combo: 0, streak: 0,
     })
     S.zone.big = false

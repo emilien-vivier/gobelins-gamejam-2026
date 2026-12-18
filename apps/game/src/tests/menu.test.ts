@@ -3,8 +3,8 @@ import { moveSelection, SCREEN_BUTTONS } from '../game/menu'
 
 describe('menu selection', () => {
     it('opens on the first button', () => {
-        expect(SCREEN_BUTTONS.menu[0]).toBe('START')
-        expect(SCREEN_BUTTONS.pause[0]).toBe('RESUME')
+        expect(SCREEN_BUTTONS.menu[0]).toBe('JOUER')
+        expect(SCREEN_BUTTONS.pause[0]).toBe('REPRENDRE')
     })
     it('down and right go to the next button, up and left back', () => {
         expect(moveSelection(0, 2, 'down')).toBe(1)
