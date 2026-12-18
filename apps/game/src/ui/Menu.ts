@@ -1,3 +1,4 @@
+import { springPop } from '../game/rewards'
 import { moveSelection, SCREEN_BUTTONS, type Direction, type Screen } from '../game/menu'
 import { TIER_ART, TIER_COLORS } from './TierBadge'
 import type { Tier } from '../game/logic'
@@ -19,7 +20,11 @@ export const MENU = {
     secondX: 0.542,
     secondY: 0.875,
     size: 1, // the buttons' size: 1 = his mock-ups' (a START cloud 15% of the screen's width)
-    fadeIn: 0.3, // s the buttons take to fade in when a screen opens
+    popFreq: 17, // the pop-in spring (as the tier badges, Émilien 2026-12-18): how fast it swings (rad/s) ...
+    popDamp: 6.5, // ... and how fast it settles
+    wobble: 7, // degrees each button swings on its pop and when selected (as the tier badges)
+    stagger: 0.08, // s between two buttons popping in
+    selectPop: 0.4, // how hard a button bounces when selected (same spring & wobble as the pop-in)
     selected: 1.06, // the selected button's scale ...
     other: 0.94, // ... the other's ...
     otherOpacity: 0.65, // ... and its opacity
@@ -35,7 +40,16 @@ export const MENU = {
 /** Which of his clouds and colours each button wears: the first as TIMIDE (gold), the second as ÇA CHAUFFE (red), as on his mock-ups. */
 const LOOK: Tier[] = ['timide', 'chauffe']
 
-interface Button { el: HTMLElement; word: HTMLElement; fit: boolean; w: number; k: number } // k: 0 (other) to 1 (selected), eased
+interface Button {
+    el: HTMLElement
+    word: HTMLElement
+    fit: boolean
+    w: number
+    k: number // 0 (other) to 1 (selected), eased
+    spin: number // which way it swings on pop
+    selectT: number // s since it was selected (-1: not yet)
+    selectSpin: number // which way it swings on select
+}
 
 export default class Menu {
     public screen: Screen | null = null
@@ -81,7 +95,16 @@ export default class Menu {
 <span class="word" style="left:${art.cx * 100}%;top:${art.cy * 100}%;font-weight:300;background-image:linear-gradient(90deg,${a},${b} 45%,${c})">${label}</span>`
             el.style.transform = 'scale(0)'
             this.layer.append(el)
-            this.buttons.push({ el, word: el.querySelector('.word') as HTMLElement, fit: true, w: art.w, k: i === 0 ? 1 : 0 })
+            this.buttons.push({
+                el,
+                word: el.querySelector('.word') as HTMLElement,
+                fit: true,
+                w: art.w,
+                k: i === 0 ? 1 : 0,
+                spin: i % 2 ? -1 : 1,
+                selectT: -1,
+                selectSpin: i % 2 ? -1 : 1,
+            })
         })
     }
 
@@ -94,7 +117,14 @@ export default class Menu {
 
     move(direction: Direction) {
         if (!this.screen) return
-        this.selected = moveSelection(this.selected, this.buttons.length, direction)
+        const next = moveSelection(this.selected, this.buttons.length, direction)
+        if (next === this.selected) return
+        this.selected = next
+        const b = this.buttons[next]
+        if (b) {
+            b.selectT = 0
+            b.selectSpin = -b.selectSpin
+        }
     }
 
     update(dt: number) {
@@ -116,17 +146,27 @@ export default class Menu {
             this.title.style.fontWeight = String(M.titleWeight)
             this.title.style.opacity = String(Math.max(0, a))
         }
-        // His mock-ups are 16:9: the buttons follow the screen's width. The selection eases between
-        // the two states (scale, opacity, halo): no spring, no breathing (Émilien: sober).
-        const unit = (W / 1440) * M.size, appear = Math.min(1, this.t / Math.max(0.01, M.fadeIn))
+        // His mock-ups are 16:9: the buttons follow the screen's width. They pop in and bounce on
+        // select like the tier badges (spring overshoot and rotation wobble, Émilien 2026-12-18).
+        const unit = (W / 1440) * M.size
         const ease = 1 - Math.exp(-dt / Math.max(0.01, M.ease / 3))
         this.buttons.forEach((b, i) => {
             if (b.fit) this.fitWord(b)
             const at = i === 0 ? [M.firstX, M.firstY] : [M.secondX, M.secondY]
             b.k += ((i === this.selected ? 1 : 0) - b.k) * ease
-            const s = unit * (M.other + (M.selected - M.other) * b.k)
-            b.el.style.transform = `translate(${at[0] * W}px, ${at[1] * H}px) translate(-50%, -50%) scale(${s})`
-            b.el.style.opacity = String(appear * (M.otherOpacity + (1 - M.otherOpacity) * b.k))
+            const bt = Math.max(0, this.t - i * M.stagger)
+            const pop = Math.max(0, springPop(bt, M.popFreq, M.popDamp))
+            let rot = M.wobble * b.spin * Math.exp(-M.popDamp * bt) * Math.sin(M.popFreq * bt)
+            let bounce = 1
+            if (b.selectT >= 0) {
+                b.selectT += dt
+                const wave = Math.exp(-M.popDamp * b.selectT) * Math.sin(M.popFreq * b.selectT)
+                bounce += M.selectPop * wave
+                rot += M.wobble * b.selectSpin * wave
+            }
+            const s = Math.max(0, unit * pop * bounce * (M.other + (M.selected - M.other) * b.k))
+            b.el.style.transform = `translate(${at[0] * W}px, ${at[1] * H}px) translate(-50%, -50%) rotate(${rot}deg) scale(${s})`
+            b.el.style.opacity = pop > 0 ? String(M.otherOpacity + (1 - M.otherOpacity) * b.k) : '0'
             b.el.style.filter = `drop-shadow(0 0 ${22 * b.k}px rgba(255,236,214,${M.glow * b.k}))`
             b.el.style.zIndex = i === this.selected ? '3' : '2'
         })
